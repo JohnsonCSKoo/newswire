@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Newswire: a configurable Chrome reader for Hacker News</title>
+    <meta
+      name="description"
+      content="Read Hacker News articles and comments side by side with a draggable divider, 8 layout presets, inline reading, offline caching, and keyboard shortcuts."
+    />
+    <meta name="theme-color" content="#FAF9F6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111315" media="(prefers-color-scheme: dark)" />
+    <link rel="canonical" href="https://johnsoncskoo.github.io/newswire/" />
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/icon/32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="assets/icon/16.png" />
+    <link rel="apple-touch-icon" sizes="128x128" href="assets/icon/128.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Newswire" />
+    <meta property="og:title" content="Newswire: a configurable Chrome reader for Hacker News" />
+    <meta
+      property="og:description"
+      content="Read Hacker News articles and comments side by side with 8 presets, inline reading, offline caching, and local-first storage."
+    />
+    <meta property="og:url" content="https://johnsoncskoo.github.io/newswire/" />
+    <meta
+      property="og:image"
+      content="https://johnsoncskoo.github.io/newswire/assets/og-image.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="stylesheet" href="styles.css" />
+    <script>
+      document.documentElement.classList.add('js');
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap site-header__inner">
+        <a class="brand" href="#top" aria-label="Newswire home">
+          <img class="brand__mark" src="assets/icon/32.png" alt="" width="32" height="32" />
+          <span>Newswire</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary">
+          <ul class="site-nav__links">
+            <li><a class="nav-link" href="#presets">Presets</a></li>
+            <li><a class="nav-link" href="#reading">Reading</a></li>
+            <li><a class="nav-link" href="#privacy">Privacy</a></li>
+            <li><a class="nav-link" href="#install">Install</a></li>
+          </ul>
+          <a
+            class="btn btn--primary btn--compact btn--header"
+            href="https://github.com/JohnsonCSKoo/newswire"
+            >Get on GitHub</a
+          >
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero" id="top" aria-labelledby="hero-heading">
+        <div class="wrap">
+          <div class="hero__head">
+            <h1 class="hero__title" id="hero-heading">
+              A configurable Chrome reader for Hacker News
+            </h1>
+            <div class="hero__aside">
+              <p class="lead">
+                Read the article and its comments side by side with a draggable divider, or open
+                stories inline in the feed. Switch between 8 built-in layouts and cache the front
+                page for offline reading.
+              </p>
+              <div class="hero__actions">
+                <a class="btn btn--primary" href="https://github.com/JohnsonCSKoo/newswire"
+                  >Get on GitHub</a
+                >
+                <a class="btn btn--secondary" href="#install">Install from source</a>
+              </div>
+              <p class="hero__meta">Open source (BSD 3-Clause) · Runs locally in Chrome</p>
+            </div>
+          </div>
+
+          <div class="shot-frame shot-frame--hero">
+            <picture>
+              <source
+                media="(prefers-color-scheme: dark)"
+                srcset="assets/shots/thread-classic-plus-dark.webp"
+              />
+              <img
+                src="assets/shots/thread-classic-plus.webp"
+                alt="Newswire split view showing an extracted article on the left beside its Hacker News comment thread on the right, separated by a draggable divider"
+                width="2560"
+                height="1600"
+                fetchpriority="high"
+              />
+            </picture>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section--alt" id="presets" aria-labelledby="presets-heading">
+        <div class="wrap">
+          <div class="section__head">
+            <h2 id="presets-heading">Eight presets for the front page</h2>
+            <p class="lead">
+              Switch layouts from the top bar without losing your place, or duplicate any preset in
+              settings to adjust fonts, density, and colours.
+            </p>
+          </div>
+
+          <div class="preset-tabs" role="tablist" aria-label="Feed layout presets">
+            <button
+              class="preset-tab"
+              type="button"
+              role="tab"
+              id="tab-classic-plus"
+              aria-selected="true"
+              aria-controls="panel-classic-plus"
+              data-preset="classic-plus"
+              tabindex="0"
+            >
+              <span class="preset-tab__swatches" aria-hidden="true">
+                <span class="preset-tab__dot" style="background: #f6f6ef"></span>
+                <span class="preset-tab__dot" style="background: #141412"></span>
+                <span class="preset-tab__dot" style="background: #b53b00"></span>
+              </span>
+              <span class="preset-tab__label">Classic+</span>
+            </button>
+
+            <button
+              class="preset-tab"
+              type="button"
+              role="tab"
+              id="tab-compact"
+              aria-selected="false"
+              aria-controls="panel-compact"
+              data-preset="compact"
+              tabindex="-1"
+            >
+              <span class="preset-tab__swatches" aria-hidden="true">
+                <span class="preset-tab__dot" style="background: #faf9f6"></span>
+                <span class="preset-tab__dot" style="background: #181715"></span>
+                <span class="preset-tab__dot" style="background: #12529c"></span>
+              </span>
+              <span class="preset-tab__label">Compact</span>
+            </button>
+
+            <button
+              class="preset-tab"
+              type="button"
+              role="tab"
+              id="tab-reader"
+              aria-selected="false"
+              aria-controls="panel-reader"
+              data-preset="reader"
+              tabindex="-1"
+            >
+              <span class="preset-tab__swatches" aria-hidden="true">
+                <span class="preset-tab__dot" style="background: #fcfbf8"></span>
+                <span class="preset-tab__dot" style="background: #1d1b18"></span>
+                <span class="preset-tab__dot" style="background: #9e3a14"></span>
+              </span>
+              <span class="preset-tab__label">Reader</span>
+            </button>
+
+            <button
+              class="preset-tab"
+              type="button"
+              role="tab"
+              id="tab-comments-first"
+              aria-selected="false"
+              aria-controls="panel-comments-first"
+              data-preset="comments-first"
+              tabindex="-1"
+            >
+              <span class="preset-tab__swatches" aria-hidden="true">
+                <span class="preset-tab__dot" style="background: #faf9f6"></span>
+                <span class="preset-tab__dot" style="background: #bd3f00"></span>
+                <span class="preset-tab__dot" style="background: #176640"></span>
+              </span>
+              <span class="preset-tab__label">Comments-first</span>
+            </button>
+
+            <button
+              class="preset-tab"
+              type="button"
+              role="tab"
+              id="tab-content-first"
+              aria-selected="false"
+              aria-controls="panel-content-first"
+              data-preset="content-first"
+              tabindex="-1"
+            >
+              <span class="preset-tab__swatches" aria-hidden="true">
+                <span class="preset-tab__dot" style="background: #ffffff"></span>
+                <span class="preset-tab__dot" style="background: #181715"></span>
+                <span class="preset-tab__dot" style="background: #bd3f00"></span>
+              </span>
+              <span class="preset-tab__label">Content-first</span>
+            </button>
+
+            <button
+              class="preset-tab"
+              type="button"
+              role="tab"
+              id="tab-night-amoled"
+              aria-selected="false"
+              aria-controls="panel-night-amoled"
+              data-preset="night-amoled"
+              tabindex="-1"
+            >
+              <span class="preset-tab__swatches" aria-hidden="true">
+                <span class="preset-tab__dot" style="background: #000000"></span>
+                <span class="preset-tab__dot" style="background: #e8e6e0"></span>
+                <span class="preset-tab__dot" style="background: #ec6e32"></span>
+              </span>
+              <span class="preset-tab__label">Night / AMOLED</span>
+            </button>
+
+            <button
+              class="preset-tab"
+              type="button"
+              role="tab"
+              id="tab-high-contrast-eink"
+              aria-selected="false"
+              aria-controls="panel-high-contrast-eink"
+              data-preset="high-contrast-eink"
+              tabindex="-1"
+            >
+              <span class="preset-tab__swatches" aria-hidden="true">
+                <span class="preset-tab__dot" style="background: #ffffff"></span>
+                <span class="preset-tab__dot" style="background: #000000"></span>
+                <span class="preset-tab__dot" style="background: #595959"></span>
+              </span>
+              <span class="preset-tab__label">High-contrast / E-ink</span>
+            </button>
+
+            <button
+              class="preset-tab"
+              type="button"
+              role="tab"
+              id="tab-focus"
+              aria-selected="false"
+              aria-controls="panel-focus"
+              data-preset="focus"
+              tabindex="-1"
+            >
+              <span class="preset-tab__swatches" aria-hidden="true">
+                <span class="preset-tab__dot" style="background: #f7f7f5"></span>
+                <span class="preset-tab__dot" style="background: #2f4858"></span>
+                <span class="preset-tab__dot" style="background: #dfe1dc"></span>
+              </span>
+              <span class="preset-tab__label">Focus</span>
+            </button>
+          </div>
+
+          <div class="preset-bar" aria-live="polite">
+            <p class="preset-bar__desc" id="preset-desc">
+              Compact numbered rows with Inter type, muted domains, light and dark themes, and a
+              50/50 split view.
+            </p>
+            <span class="preset-bar__spec" id="preset-spec">1 / 8 · Table · Compact</span>
+          </div>
+
+          <div class="preset-stage">
+            <div
+              class="preset-panel"
+              role="tabpanel"
+              id="panel-classic-plus"
+              aria-labelledby="tab-classic-plus"
+              data-active="true"
+            >
+              <picture>
+                <source
+                  media="(prefers-color-scheme: dark)"
+                  srcset="assets/shots/feed-classic-plus-dark.webp"
+                />
+                <img
+                  src="assets/shots/feed-classic-plus.webp"
+                  alt="Newswire Classic+ preset showing compact numbered Hacker News feed rows in Inter"
+                  width="2560"
+                  height="1600"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </picture>
+            </div>
+
+            <div
+              class="preset-panel"
+              role="tabpanel"
+              id="panel-compact"
+              aria-labelledby="tab-compact"
+              data-active="false"
+            >
+              <img
+                src="assets/shots/feed-compact.webp"
+                alt="Newswire Compact preset showing full-width single-line rows with inline site badges"
+                width="2560"
+                height="1600"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+
+            <div
+              class="preset-panel"
+              role="tabpanel"
+              id="panel-reader"
+              aria-labelledby="tab-reader"
+              data-active="false"
+            >
+              <img
+                src="assets/shots/feed-reader.webp"
+                alt="Newswire Reader preset showing a narrow single column with Newsreader serif titles and no ranks or scores"
+                width="2560"
+                height="1600"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+
+            <div
+              class="preset-panel"
+              role="tabpanel"
+              id="panel-comments-first"
+              aria-labelledby="tab-comments-first"
+              data-active="false"
+            >
+              <img
+                src="assets/shots/feed-comments-first.webp"
+                alt="Newswire Comments-first preset showing a comfortable feed list with stacked vote counts and site badges"
+                width="2560"
+                height="1600"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+
+            <div
+              class="preset-panel"
+              role="tabpanel"
+              id="panel-content-first"
+              aria-labelledby="tab-content-first"
+              data-active="false"
+            >
+              <img
+                src="assets/shots/feed-content-first.webp"
+                alt="Newswire Content-first preset showing a three-column card grid with Newsreader serif titles and site badges"
+                width="2560"
+                height="1600"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+
+            <div
+              class="preset-panel"
+              role="tabpanel"
+              id="panel-night-amoled"
+              aria-labelledby="tab-night-amoled"
+              data-active="false"
+            >
+              <img
+                src="assets/shots/feed-night-amoled.webp"
+                alt="Newswire Night AMOLED preset showing pure black background with dark list surfaces and warm off-white text"
+                width="2560"
+                height="1600"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+
+            <div
+              class="preset-panel"
+              role="tabpanel"
+              id="panel-high-contrast-eink"
+              aria-labelledby="tab-high-contrast-eink"
+              data-active="false"
+            >
+              <img
+                src="assets/shots/feed-high-contrast-eink.webp"
+                alt="Newswire High-contrast E-ink preset showing pure black ink on white with sharp borders and Atkinson Hyperlegible type"
+                width="2560"
+                height="1600"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+
+            <div
+              class="preset-panel"
+              role="tabpanel"
+              id="panel-focus"
+              aria-labelledby="tab-focus"
+              data-active="false"
+            >
+              <img
+                src="assets/shots/feed-focus.webp"
+                alt="Newswire Focus preset showing a narrow slate column without ranks, vote scores, or comment counts"
+                width="2560"
+                height="1600"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="reading" aria-labelledby="reading-heading">
+        <div class="wrap">
+          <div class="split">
+            <div class="split__copy">
+              <h2 id="reading-heading">Read articles without leaving the feed</h2>
+              <p class="lead">
+                Open a story inline right inside the front page, or pair it with its discussion in a
+                resizable split view.
+              </p>
+              <ul class="detail-list">
+                <li class="detail-list__item">
+                  <h3>Inline expansion</h3>
+                  <p>
+                    Read extracted text and embedded figures in place, then collapse the pane or
+                    jump directly into the comment thread.
+                  </p>
+                </li>
+                <li class="detail-list__item">
+                  <h3>Draggable split divider</h3>
+                  <p>
+                    Drag the divider between article and comments to favour reading or discussion,
+                    or toggle Article, Both, and Comments from the toolbar.
+                  </p>
+                </li>
+                <li class="detail-list__item">
+                  <h3>Return to Classic HN</h3>
+                  <p>
+                    Use the Classic HN button in the top bar at any time to view the unmodified
+                    Hacker News page.
+                  </p>
+                </li>
+              </ul>
+            </div>
+
+            <div class="shot-frame">
+              <img
+                src="assets/shots/inline.webp"
+                alt="Newswire inline reader showing an extracted article with an embedded spectrum chart expanded inside the Hacker News feed"
+                width="2560"
+                height="1600"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section--alt" id="threads" aria-labelledby="threads-heading">
+        <div class="wrap">
+          <div class="split">
+            <div class="split__copy">
+              <h2 id="threads-heading">Comments that remember where you stopped</h2>
+              <p class="lead">
+                Navigate hundred-comment threads without losing track of folded branches or fresh
+                replies.
+              </p>
+              <ul class="detail-list">
+                <li class="detail-list__item">
+                  <h3>Remembered collapses and new replies</h3>
+                  <p>
+                    Branches you fold stay folded when you revisit a thread, and comments posted
+                    since your last visit are marked as new.
+                  </p>
+                </li>
+                <li class="detail-list__item">
+                  <h3>Filter and search in place</h3>
+                  <p>
+                    Filter a thread to new replies or original poster comments, search within the
+                    discussion, and jump between top-level comments.
+                  </p>
+                </li>
+              </ul>
+            </div>
+
+            <div class="shot-frame">
+              <picture>
+                <source
+                  media="(prefers-color-scheme: dark)"
+                  srcset="assets/shots/thread-night-amoled.webp"
+                />
+                <img
+                  src="assets/shots/thread-comments-first.webp"
+                  alt="Newswire thread view with colour depth rails, All, New, and OP filter tabs, in-thread search, and top-level jump buttons"
+                  width="2560"
+                  height="1600"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </picture>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="tools" aria-labelledby="tools-heading">
+        <div class="wrap">
+          <div class="split">
+            <div class="split__copy">
+              <h2 id="tools-heading">Keyboard shortcuts and command palette</h2>
+              <p class="lead">
+                Move through stories, switch feeds, and change presets without reaching for the
+                pointer.
+              </p>
+              <dl class="key-list">
+                <div class="key-list__row">
+                  <dt><kbd>j</kbd><span class="key-sep">/</span><kbd>k</kbd></dt>
+                  <dd>Next and previous story</dd>
+                </div>
+                <div class="key-list__row">
+                  <dt><kbd>v</kbd></dt>
+                  <dd>Open split view</dd>
+                </div>
+                <div class="key-list__row">
+                  <dt><kbd>r</kbd></dt>
+                  <dd>Open reader view</dd>
+                </div>
+                <div class="key-list__row">
+                  <dt><kbd>Ctrl+K</kbd><span class="key-sep">/</span><kbd>Cmd+K</kbd></dt>
+                  <dd>Open command palette</dd>
+                </div>
+              </dl>
+            </div>
+
+            <div class="shot-frame">
+              <img
+                src="assets/shots/palette.webp"
+                alt="Newswire command palette modal showing keyboard chords for feed navigation, refreshing, settings, and switching to Classic HN"
+                width="2560"
+                height="1600"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+          </div>
+
+          <div class="ledger" aria-label="Additional tools">
+            <div class="ledger__row">
+              <h3 class="ledger__title">Offline reading</h3>
+              <p class="ledger__body">
+                Cache the front page (both comment threads and extracted articles) in one click from
+                the toolbar and read on a flight or without a connection.
+              </p>
+            </div>
+            <div class="ledger__row">
+              <h3 class="ledger__title">Filters, saved stories, and backup</h3>
+              <p class="ledger__body">
+                Filter the feed by keywords, domains, or usernames. Keep a local Saved list, and
+                export or import your full configuration at any time.
+              </p>
+            </div>
+            <div class="ledger__row">
+              <h3 class="ledger__title">Optional summaries</h3>
+              <p class="ledger__body">
+                Off by default. Summarize an article or comment thread using Chrome's built-in
+                on-device model, a local Ollama instance, or your own API key.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section--alt" id="privacy" aria-labelledby="privacy-heading">
+        <div class="wrap">
+          <div class="privacy-grid">
+            <div class="privacy-grid__intro">
+              <h2 id="privacy-heading">Privacy and permissions</h2>
+              <p class="lead">
+                No account, no backend server of ours, and no analytics. Everything lives in your
+                browser.
+              </p>
+            </div>
+
+            <dl class="privacy-list">
+              <div class="privacy-list__item">
+                <dt>Local storage</dt>
+                <dd>
+                  Presets, filters, saved stories, collapse memory, and cached front pages stay
+                  inside Chrome on your machine.
+                </dd>
+              </div>
+              <div class="privacy-list__item">
+                <dt>Optional site access</dt>
+                <dd>
+                  Reading or caching linked articles inside Hacker News needs an optional
+                  site-access permission that Chrome asks you to approve on first use.
+                </dd>
+              </div>
+              <div class="privacy-list__item">
+                <dt>Cloud summaries</dt>
+                <dd>
+                  Summaries are off by default. If you configure a cloud provider, only the article
+                  or thread text being summarised is sent to that provider.
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="install" aria-labelledby="install-heading">
+        <div class="wrap">
+          <div class="section__head">
+            <h2 id="install-heading">Install from source</h2>
+            <p class="lead">
+              Newswire is not on the Chrome Web Store. Build it locally with Node 22.11 or newer and
+              load the unpacked extension in Chrome.
+            </p>
+          </div>
+
+          <div class="install-grid">
+            <div class="code-card">
+              <div class="code-card__bar">
+                <span>Build in terminal</span>
+                <button
+                  class="code-card__copy"
+                  type="button"
+                  id="copy-install"
+                  aria-label="Copy build commands"
+                >
+                  Copy
+                </button>
+              </div>
+              <pre
+                class="code-card__pre"
+              ><code id="install-commands">git clone https://github.com/JohnsonCSKoo/newswire.git
+cd newswire
+npm install
+npm run build</code></pre>
+            </div>
+
+            <ol class="steps-list">
+              <li class="steps-list__item">
+                <span>Open <code>chrome://extensions</code> in Chrome.</span>
+              </li>
+              <li class="steps-list__item">
+                <span>Turn on <strong>Developer mode</strong> in the top right corner.</span>
+              </li>
+              <li class="steps-list__item">
+                <span>Click <strong>Load unpacked</strong>.</span>
+              </li>
+              <li class="steps-list__item">
+                <span>Choose the <code>.output/chrome-mv3</code> folder.</span>
+              </li>
+            </ol>
+          </div>
+
+          <div class="install-cta">
+            <a class="btn btn--primary" href="https://github.com/JohnsonCSKoo/newswire"
+              >Get on GitHub</a
+            >
+            <span class="install-cta__note">Requires Node 22.11+ · Chrome MV3</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="site-footer__top">
+          <div class="site-footer__brand">
+            <img
+              class="brand__mark"
+              src="assets/icon/32.png"
+              alt=""
+              width="32"
+              height="32"
+              loading="lazy"
+            />
+            <strong>Newswire</strong>
+            <span>BSD 3-Clause Licence · Copyright Johnson Khoo</span>
+          </div>
+          <div class="site-footer__links">
+            <a class="text-link" href="https://github.com/JohnsonCSKoo/newswire">GitHub</a>
+            <a class="text-link" href="#presets">Presets</a>
+            <a class="text-link" href="#privacy">Privacy</a>
+            <a class="text-link" href="#install">Install</a>
+          </div>
+        </div>
+        <div class="site-footer__legal">
+          <span>Independent project. Not affiliated with Y Combinator or Hacker News.</span>
+          <span>Self-hosted fonts: Newsreader, Inter, and JetBrains Mono (SIL OFL 1.1).</span>
+        </div>
+      </div>
+    </footer>
+
+    <script src="app.js" defer></script>
+  </body>
+</html>
