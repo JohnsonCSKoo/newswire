@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { placeTooltip } from './components/Tooltip';
 import type { Preset } from '../../core/types';
 import {
   Button,
@@ -253,6 +254,48 @@ describe('Primitive components & accessibility', () => {
     );
     retryBtn?.click();
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the tooltip in the top layer, outside clipping parents', () => {
+    const showPopover = vi.fn();
+    HTMLElement.prototype.showPopover = showPopover;
+    try {
+      act(() => {
+        render(
+          <IconButton aria-label="Save" tooltip="Save story">
+            x
+          </IconButton>,
+          container,
+        );
+      });
+      const wrap = container.querySelector('.nw-tooltip-wrap')!;
+      expect(container.querySelector('[role="tooltip"]')).toBeNull();
+
+      act(() => void wrap.dispatchEvent(new MouseEvent('mouseenter')));
+      const tip = container.querySelector('[role="tooltip"]')!;
+      expect(tip.textContent).toBe('Save story');
+      expect(tip.getAttribute('popover')).toBe('manual');
+      expect(showPopover).toHaveBeenCalledOnce();
+      expect(wrap.getAttribute('aria-describedby')).toBe(tip.id);
+
+      act(() => void wrap.dispatchEvent(new MouseEvent('mouseleave')));
+      expect(container.querySelector('[role="tooltip"]')).toBeNull();
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
+    }
+  });
+
+  it('keeps tooltips inside the window', () => {
+    const tip = { width: 100, height: 20 };
+    const view = { width: 400, height: 300 };
+    const at = (left: number, top: number) => ({ left, top, bottom: top + 30, width: 30 });
+
+    expect(placeTooltip(at(200, 100), tip, view, 'top')).toEqual({ top: 74, left: 165 });
+    // No room above: goes below. No room below: goes above.
+    expect(placeTooltip(at(200, 10), tip, view, 'top').top).toBe(46);
+    expect(placeTooltip(at(200, 265), tip, view, 'bottom').top).toBe(239);
+    expect(placeTooltip(at(0, 100), tip, view, 'top').left).toBe(4);
+    expect(placeTooltip(at(370, 100), tip, view, 'top').left).toBe(296);
   });
 
   it('supports keyboard navigation in Tabs', () => {
