@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en" data-preset="night-amoled" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Newswire — Command Palette</title>
+    <link rel="stylesheet" href="../tokens.css" />
+    <link rel="stylesheet" href="../presets.css" />
+    <link rel="stylesheet" href="mock-ui.css" />
+    <style>
+      .nw-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: var(--nw-z-modal);
+        background: rgb(10 11 13 / 0.56);
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        padding: 88px 16px 24px;
+      }
+
+      .nw-palette {
+        width: 100%;
+        max-width: 620px;
+        background: var(--nw-surface);
+        border: 1px solid var(--nw-border-strong);
+        border-radius: var(--nw-r-lg);
+        box-shadow: var(--nw-shadow-modal);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        max-height: calc(100vh - 112px);
+      }
+
+      .nw-palette__input-wrap {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--nw-border);
+        background: var(--nw-surface);
+      }
+      .nw-palette__input {
+        flex: 1;
+        border: 0;
+        background: transparent;
+        color: var(--nw-text);
+        font-size: var(--nw-text-base);
+        outline: none;
+        min-width: 0;
+      }
+      .nw-palette__input::placeholder {
+        color: var(--nw-text-muted);
+      }
+
+      .nw-palette__list {
+        overflow-y: auto;
+        padding: 8px;
+      }
+
+      .nw-palette__group {
+        padding: 8px 10px 4px;
+        font-size: var(--nw-text-xs);
+        font-weight: var(--nw-weight-semibold);
+        color: var(--nw-text-muted);
+      }
+
+      .nw-palette__item {
+        width: 100%;
+        text-align: left;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 40px;
+        padding: 8px 10px;
+        border: 1px solid transparent;
+        border-radius: var(--nw-r-sm);
+        background: transparent;
+        color: var(--nw-text);
+        font-size: var(--nw-text-sm);
+        cursor: pointer;
+      }
+      .nw-palette__item:hover,
+      .nw-palette__item[aria-selected='true'] {
+        background: var(--nw-surface-raised);
+        border-color: var(--nw-border-strong);
+      }
+      .nw-palette__item[aria-selected='true'] {
+        border-left: 3px solid var(--nw-accent);
+      }
+      .nw-palette__meta {
+        font-size: var(--nw-text-xs);
+        color: var(--nw-text-muted);
+        margin-left: 8px;
+      }
+
+      .nw-palette__foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 8px 14px;
+        border-top: 1px solid var(--nw-border);
+        background: var(--nw-surface-raised);
+        font-size: var(--nw-text-xs);
+        color: var(--nw-text-muted);
+      }
+
+      @media (max-width: 640px) {
+        .nw-backdrop {
+          padding: 64px 10px 16px;
+        }
+        .nw-palette__item {
+          min-height: 44px;
+        }
+        .nw-palette__meta {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Underlying live feed behind the command palette -->
+    <header class="nw-topbar">
+      <div class="nw-topbar__inner">
+        <a class="nw-brand" href="01-feed.html">
+          <span class="nw-brand__mark" aria-hidden="true">N</span>
+          <span>Newswire</span>
+        </a>
+        <nav class="nw-nav" aria-label="Feeds">
+          <a class="nw-nav__item" href="01-feed.html" aria-current="page">Top</a>
+          <a class="nw-nav__item" href="#new">New</a>
+          <a class="nw-nav__item" href="#best">Best</a>
+          <a class="nw-nav__item" href="06-offline-cache.html">Saved</a>
+        </nav>
+        <div class="nw-topbar__tools">
+          <select id="nw-preset-select" class="nw-select" aria-label="Switch preset">
+            <option value="classic-plus">Classic+</option>
+            <option value="compact">Compact</option>
+            <option value="reader">Reader</option>
+            <option value="comments-first">Comments-first</option>
+            <option value="content-first">Content-first</option>
+            <option value="night-amoled" selected>Night / AMOLED</option>
+            <option value="high-contrast-eink">High-contrast / E-ink</option>
+            <option value="focus">Focus</option>
+          </select>
+          <button
+            id="nw-theme-toggle"
+            class="nw-icon-btn"
+            type="button"
+            aria-label="Switch to light mode"
+            aria-pressed="true"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="4" />
+              <path
+                d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+              />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="nw-main" aria-hidden="true" style="opacity: 0.42">
+      <ol class="nw-feed">
+        <li class="nw-story">
+          <span class="nw-story__rank">1</span>
+          <span class="nw-vote">▲ 418</span>
+          <div class="nw-story__body">
+            <div class="nw-story__title-row">
+              <span class="nw-story__title"
+                >SQLite on NVMe: Why fsync Latency Drops 4× with WAL2 Checkpointing</span
+              >
+              <span class="nw-story__domain">sqlite.org</span>
+            </div>
+            <div class="nw-story__meta">
+              <span>418 pts</span><span>drh_fan</span><span>184 comments</span>
+            </div>
+          </div>
+          <div class="nw-story__actions"><span class="nw-comments-chip">184 comments</span></div>
+        </li>
+        <li class="nw-story">
+          <span class="nw-story__rank">2</span>
+          <span class="nw-vote">▲ 312</span>
+          <div class="nw-story__body">
+            <div class="nw-story__title-row">
+              <span class="nw-story__title"
+                >Zero-Allocation JSON Streaming in 600 Lines of Zig</span
+              >
+              <span class="nw-story__domain">ziglang.dev</span>
+            </div>
+            <div class="nw-story__meta">
+              <span>312 pts</span><span>m_keller</span><span>97 comments</span>
+            </div>
+          </div>
+          <div class="nw-story__actions"><span class="nw-comments-chip">97 comments</span></div>
+        </li>
+        <li class="nw-story">
+          <span class="nw-story__rank">3</span>
+          <span class="nw-vote">▲ 269</span>
+          <div class="nw-story__body">
+            <div class="nw-story__title-row">
+              <span class="nw-story__title"
+                >Show HN: PgTrace — Wire-Protocol Profiler for PostgreSQL Without Extensions</span
+              >
+              <span class="nw-story__domain">github.com/pgtrace</span>
+            </div>
+            <div class="nw-story__meta">
+              <span>269 pts</span><span>tomasz_r</span><span>74 comments</span>
+            </div>
+          </div>
+          <div class="nw-story__actions"><span class="nw-comments-chip">74 comments</span></div>
+        </li>
+      </ol>
+    </main>
+
+    <!-- Command Palette Dialog -->
+    <div class="nw-backdrop">
+      <section
+        class="nw-palette nw-shell"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
+      >
+        <div class="nw-palette__input-wrap">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            style="color: var(--nw-text-muted); flex-shrink: 0"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <label class="nw-sr-only" for="cmd-input">Type a command, preset, or story title</label>
+          <input
+            id="cmd-input"
+            class="nw-palette__input"
+            type="text"
+            placeholder="Type a command, preset, or story title"
+            value="split"
+          />
+          <kbd class="nw-kbd">Esc</kbd>
+        </div>
+
+        <div class="nw-palette__list" role="listbox" aria-label="Matching commands">
+          <div class="nw-palette__group">Current page</div>
+          <button
+            class="nw-palette__item"
+            type="button"
+            role="option"
+            aria-selected="true"
+            onclick="location.href = '03-split-view.html'"
+          >
+            <div>
+              <strong>Open split view for focused story</strong>
+              <span class="nw-palette__meta">Article left · Comments right</span>
+            </div>
+            <kbd class="nw-kbd">o</kbd>
+          </button>
+          <button class="nw-palette__item" type="button" role="option" aria-selected="false">
+            <div>
+              <span>Cycle split layout</span>
+              <span class="nw-palette__meta">List · Split · Article · Comments</span>
+            </div>
+            <kbd class="nw-kbd">l</kbd>
+          </button>
+          <button class="nw-palette__item" type="button" role="option" aria-selected="false">
+            <div>
+              <span>Expand article inline</span>
+              <span class="nw-palette__meta">Reader extraction in feed</span>
+            </div>
+            <kbd class="nw-kbd">x</kbd>
+          </button>
+
+          <div class="nw-palette__group">Presets &amp; layout</div>
+          <button
+            class="nw-palette__item"
+            type="button"
+            role="option"
+            aria-selected="false"
+            data-cmd-preset="reader"
+          >
+            <div>
+              <span>Switch preset: Reader</span>
+              <span class="nw-palette__meta">66ch serif · Inline default</span>
+            </div>
+            <kbd class="nw-kbd">Alt+T</kbd>
+          </button>
+          <button
+            class="nw-palette__item"
+            type="button"
+            role="option"
+            aria-selected="false"
+            data-cmd-preset="comments-first"
+          >
+            <div>
+              <span>Switch preset: Comments-first</span>
+              <span class="nw-palette__meta">38/62 split · 2px colour rails</span>
+            </div>
+            <span class="nw-badge">Preset</span>
+          </button>
+          <button
+            class="nw-palette__item"
+            type="button"
+            role="option"
+            aria-selected="false"
+            data-cmd-preset="high-contrast-eink"
+          >
+            <div>
+              <span>Switch preset: High-contrast / E-ink</span>
+              <span class="nw-palette__meta">21:1 AAA · Zero motion</span>
+            </div>
+            <span class="nw-badge">Preset</span>
+          </button>
+
+          <div class="nw-palette__group">Offline &amp; AI</div>
+          <button
+            class="nw-palette__item"
+            type="button"
+            role="option"
+            aria-selected="false"
+            onclick="location.href = '06-offline-cache.html'"
+          >
+            <div>
+              <span>Cache current thread offline</span>
+              <span class="nw-palette__meta">Save 184 comments + article</span>
+            </div>
+            <kbd class="nw-kbd">Shift+C</kbd>
+          </button>
+          <button class="nw-palette__item" type="button" role="option" aria-selected="false">
+            <div>
+              <span>Summarize thread on-device</span>
+              <span class="nw-palette__meta">Chrome Summarizer · Cited IDs</span>
+            </div>
+            <kbd class="nw-kbd">Shift+S</kbd>
+          </button>
+        </div>
+
+        <div class="nw-palette__foot">
+          <div style="display: flex; align-items: center; gap: 12px">
+            <span><kbd class="nw-kbd">↑↓</kbd> Navigate</span>
+            <span><kbd class="nw-kbd">↵</kbd> Run</span>
+            <span><kbd class="nw-kbd">Esc</kbd> Close</span>
+          </div>
+          <span>8 commands</span>
+        </div>
+      </section>
+    </div>
+
+    <script src="mock-switcher.js"></script>
+    <script>
+      document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('[data-cmd-preset]').forEach((btn) => {
+          btn.addEventListener('click', () =>
+            window.NewswireMock.applyPreset(btn.dataset.cmdPreset),
+          );
+        });
+      });
+    </script>
+  </body>
+</html>

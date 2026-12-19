@@ -1,0 +1,117 @@
+import type { AiProviderId } from '@core/types';
+import { ANTHROPIC_DEFAULT_MODEL, createAnthropicProvider } from './anthropic';
+import { createChromeAiProvider, type ChromeAiGlobalLike } from './chrome-ai';
+import { createOllamaProvider, OLLAMA_DEFAULT_MODEL } from './ollama';
+import {
+  createGoogleProvider,
+  createOpenAiProvider,
+  createOpenRouterProvider,
+  GOOGLE_DEFAULT_MODEL,
+  OPENAI_DEFAULT_MODEL,
+  OPENROUTER_DEFAULT_MODEL,
+} from './openai-compat';
+import type { SummaryProvider } from './types';
+
+export {
+  SummarizeError,
+  type ProviderContext,
+  type ProviderGenerateRequest,
+  type ProviderGenerateResult,
+  type SummarizeErrorCode,
+  type SummaryProvider,
+} from './types';
+export {
+  createChromeAiProvider,
+  type ChromeAiGlobalLike,
+  type ChromeBuiltinSummarizerApi,
+  type ChromeSummarizerCreateOptions,
+  type ChromeSummarizerSession,
+} from './chrome-ai';
+export { ANTHROPIC_API_URL, ANTHROPIC_DEFAULT_MODEL, createAnthropicProvider } from './anthropic';
+export {
+  GOOGLE_OPENAI_COMPAT_BASE_URL,
+  OPENAI_BASE_URL,
+  OPENROUTER_BASE_URL,
+  createGoogleProvider,
+  createOpenAiCompatProvider,
+  createOpenAiProvider,
+  createOpenRouterProvider,
+  type OpenAiCompatConfig,
+} from './openai-compat';
+export { OLLAMA_DEFAULT_MODEL, createOllamaProvider, type OllamaProviderOptions } from './ollama';
+
+export interface ProviderMeta {
+  id: AiProviderId;
+  label: string;
+  privacyNote: string;
+  requiresApiKey: boolean;
+  defaultModel: string;
+}
+
+/** Provider labels and privacy notes aligned with docs/design/COPY.md. */
+export const PROVIDER_META: Record<AiProviderId, ProviderMeta> = {
+  'chrome-builtin': {
+    id: 'chrome-builtin',
+    label: 'Chrome built-in',
+    privacyNote: 'Chrome built-in runs on-device with no network calls.',
+    requiresApiKey: false,
+    defaultModel: 'chrome-summarizer',
+  },
+  ollama: {
+    id: 'ollama',
+    label: 'Ollama',
+    privacyNote: 'Runs against your local Ollama instance.',
+    requiresApiKey: false,
+    defaultModel: OLLAMA_DEFAULT_MODEL,
+  },
+  anthropic: {
+    id: 'anthropic',
+    label: 'Anthropic',
+    privacyNote: 'API key stored in local storage only; never synced or exported.',
+    requiresApiKey: true,
+    defaultModel: ANTHROPIC_DEFAULT_MODEL,
+  },
+  openai: {
+    id: 'openai',
+    label: 'OpenAI',
+    privacyNote: 'API key stored in local storage only; never synced or exported.',
+    requiresApiKey: true,
+    defaultModel: OPENAI_DEFAULT_MODEL,
+  },
+  openrouter: {
+    id: 'openrouter',
+    label: 'OpenRouter',
+    privacyNote: 'API key stored in local storage only; never synced or exported.',
+    requiresApiKey: true,
+    defaultModel: OPENROUTER_DEFAULT_MODEL,
+  },
+  google: {
+    id: 'google',
+    label: 'Google',
+    privacyNote: 'API key stored in local storage only; never synced or exported.',
+    requiresApiKey: true,
+    defaultModel: GOOGLE_DEFAULT_MODEL,
+  },
+};
+
+export const PROVIDER_ORDER: readonly AiProviderId[] = [
+  'chrome-builtin',
+  'ollama',
+  'anthropic',
+  'openai',
+  'openrouter',
+  'google',
+];
+
+export function createDefaultProviders(opts?: {
+  getChromeAiGlobal?: () => ChromeAiGlobalLike;
+}): Record<AiProviderId, SummaryProvider> {
+  return {
+    'chrome-builtin': createChromeAiProvider(opts?.getChromeAiGlobal),
+    ollama: createOllamaProvider(),
+    anthropic: createAnthropicProvider(),
+    openai: createOpenAiProvider(),
+    openrouter: createOpenRouterProvider(),
+    google: createGoogleProvider(),
+  };
+}

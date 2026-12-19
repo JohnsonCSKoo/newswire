@@ -1,0 +1,62 @@
+# Newswire
+
+A configurable Chrome extension (Manifest V3) that rebuilds Hacker News into a split-pane, offline-capable reader.
+
+Project site: https://johnsoncskoo.github.io/newswire/
+
+![Newswire split view showing an extracted article beside its Hacker News comments](site/assets/shots/thread-classic-plus.webp)
+
+## Features
+
+- **Split view and inline reading**: Read linked articles beside their comment threads with a draggable divider, or expand stories inline directly inside the feed.
+- **Eight built-in presets**: Classic+, Compact, Reader, Comments-first, Content-first, Night / AMOLED, High-contrast / E-ink, and Focus. Switch from the toolbar or duplicate any preset in settings.
+- **Comment thread controls**: Remembered branch collapses, new-since-last-visit markers, filters for New or OP comments, in-thread search, and top-level jump buttons.
+- **Offline cache**: Cache the front page (threads and extracted articles) in one click and read without a connection.
+- **Keyboard navigation and command palette**: Move with `j` and `k`, open split view with `v`, open reader view with `r`, and open the command palette with `Ctrl+K` / `Cmd+K`.
+- **Filters, saved stories, and backup**: Filter by keywords, domains, and users; keep a Saved list; export and import settings.
+- **Optional summaries**: Off by default. Summarize articles or threads using Chrome's built-in on-device model, a local Ollama instance, or your own API key.
+- **Classic HN toggle**: Return to the unmodified Hacker News page at any time from the top bar.
+
+![Newswire Reader preset feed](site/assets/shots/feed-reader.webp)
+
+![Newswire command palette](site/assets/shots/palette.webp)
+
+## Install from source
+
+Newswire is not listed on the Chrome Web Store. Requires Node 22.11 or newer.
+
+```bash
+git clone https://github.com/JohnsonCSKoo/newswire.git
+cd newswire
+npm install
+npm run build
+```
+
+1. Open `chrome://extensions` in Chrome.
+2. Turn on **Developer mode**.
+3. Click **Load unpacked**.
+4. Select `.output/chrome-mv3`.
+
+## Development
+
+```bash
+npm run dev        # Run extension in development mode
+npm run build      # Build production Chrome MV3 bundle to .output/chrome-mv3
+npm run zip        # Package extension archive
+npm test           # Run Vitest suite
+npm run typecheck  # Type-check with TypeScript
+npm run lint       # Run ESLint and Prettier checks
+```
+
+## Permissions and privacy
+
+- **No account, no server, no analytics**: Newswire runs locally in your browser and sends no telemetry. Settings, collapse state, saved stories, and cached pages stay in Chrome storage.
+- **Required hosts**: `news.ycombinator.com`, `hn.algolia.com`, and `hacker-news.firebaseio.com` to render Hacker News feeds and threads.
+- **Optional site access**: Reading or caching linked articles inside Hacker News requires an optional site-access permission that Chrome requests on first use.
+- **Optional summaries**: Summaries are off by default. If you choose a cloud summary provider, only the text being summarised is sent to that provider (its host permission is requested when configured).
+
+## Licence
+
+BSD 3-Clause Licence. Copyright Johnson Khoo.
+
+Newswire is an independent project and is not affiliated with Y Combinator or Hacker News.

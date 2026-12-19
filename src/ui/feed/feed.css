@@ -1,0 +1,663 @@
+/* Newswire Feed UI styles — Shadow-DOM-safe, token-driven (--nw-*).
+ * Supports list, cards, and table layouts, read-state dimming, active keyboard focus,
+ * collapsed filter notices, and inline reader slots. Zero violet/lavender hues.
+ */
+
+@layer nw.components {
+  .nw-feed-root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--nw-s-3);
+    width: 100%;
+    max-width: var(--nw-max-w);
+    margin: 0 auto;
+    color: var(--nw-text);
+    font-family: var(--nw-font-ui);
+    font-size: var(--nw-text-sm);
+    line-height: var(--nw-lh-ui);
+  }
+
+  /* =========================================================================
+     Top bar & Navigation tabs
+     ========================================================================= */
+  .nw-feed-topbar {
+    position: sticky;
+    top: 0;
+    z-index: var(--nw-z-nav);
+    background: var(--nw-bg);
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--nw-s-2);
+  }
+
+  .nw-feed-topbar__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--nw-s-2);
+    flex-wrap: wrap;
+  }
+
+  .nw-feed-nav {
+    display: flex;
+    align-items: center;
+    gap: var(--nw-s-1);
+    flex-wrap: wrap;
+  }
+
+  .nw-feed-nav__tab {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--nw-text-muted);
+    font-family: var(--nw-font-ui);
+    font-size: var(--nw-text-sm);
+    font-weight: var(--nw-weight-medium);
+    padding: 5px 10px;
+    border-radius: var(--nw-r-sm);
+    cursor: pointer;
+    transition:
+      background var(--nw-m-in) var(--nw-ease),
+      color var(--nw-m-in) var(--nw-ease);
+  }
+
+  .nw-feed-nav__tab:hover {
+    background: var(--nw-surface-raised);
+    color: var(--nw-text);
+  }
+
+  .nw-feed-nav__tab[aria-current='page'],
+  .nw-feed-nav__tab--active {
+    background: var(--nw-surface);
+    color: var(--nw-text);
+    border-color: var(--nw-border);
+    font-weight: var(--nw-weight-semibold);
+  }
+
+  .nw-feed-nav__tab:focus-visible {
+    outline: var(--nw-focus-w) solid var(--nw-focus);
+    outline-offset: var(--nw-focus-offset);
+  }
+
+  .nw-feed-tools {
+    display: flex;
+    align-items: center;
+    gap: var(--nw-s-2);
+    flex-wrap: wrap;
+  }
+
+  .nw-feed-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--nw-s-2);
+    flex-wrap: wrap;
+    padding-top: var(--nw-s-1);
+  }
+
+  .nw-feed-toolbar .nw-select-control {
+    min-height: 28px;
+    height: 28px;
+    padding-block: 0;
+    border-color: var(--nw-border);
+    font-size: var(--nw-text-xs);
+  }
+
+  .nw-feed-toolbar__group {
+    display: flex;
+    align-items: center;
+    gap: var(--nw-s-2);
+    flex-wrap: wrap;
+  }
+
+  .nw-feed-search-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-width: 180px;
+    max-width: 260px;
+    flex: 1 1 180px;
+  }
+
+  .nw-feed-search-icon {
+    position: absolute;
+    left: 10px;
+    color: var(--nw-text-muted);
+    pointer-events: none;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .nw-feed-search-input {
+    width: 100%;
+    height: 28px;
+    padding: 0 10px 0 30px;
+    border: 1px solid var(--nw-border);
+    border-radius: var(--nw-r-sm);
+    background: var(--nw-surface);
+    color: var(--nw-text);
+    font-family: var(--nw-font-ui);
+    font-size: var(--nw-text-xs);
+  }
+
+  .nw-feed-search-input:focus-visible {
+    outline: var(--nw-focus-w) solid var(--nw-focus);
+    outline-offset: var(--nw-focus-offset);
+  }
+
+  /* =========================================================================
+     Feed containers: list, cards, table
+     ========================================================================= */
+  .nw-feed-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .nw-feed-list--list {
+    gap: 0;
+    background: var(--nw-surface);
+    border: 1px solid var(--nw-border);
+    border-radius: var(--nw-r-md);
+    overflow: hidden;
+  }
+
+  .nw-feed-list--cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: var(--nw-s-3);
+  }
+
+  .nw-feed-list--table {
+    background: var(--nw-surface);
+    border: 1px solid var(--nw-border);
+    border-radius: var(--nw-r-sm);
+    overflow: hidden;
+  }
+
+  /* =========================================================================
+     Story Row (list / cards / table)
+     ========================================================================= */
+  .nw-story {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    background: var(--nw-surface);
+    color: var(--nw-text);
+    transition:
+      background var(--nw-m-in) var(--nw-ease),
+      border-color var(--nw-m-in) var(--nw-ease);
+  }
+
+  .nw-story--list {
+    border-bottom: 1px solid var(--nw-border);
+  }
+
+  [data-nw-root][data-dividers='false'] .nw-story--list,
+  [data-nw-root][data-dividers='false'] .nw-story--table {
+    border-bottom-color: transparent;
+  }
+
+  .nw-story--list:last-child {
+    border-bottom: none;
+  }
+
+  .nw-story--cards {
+    border: 1px solid var(--nw-border);
+    border-radius: var(--nw-r-md);
+    padding: var(--nw-card-pad);
+    transition:
+      transform var(--nw-m-card) var(--nw-ease),
+      box-shadow var(--nw-m-card) var(--nw-ease);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .nw-story--cards:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--nw-shadow-hover);
+      border-color: var(--nw-border-strong);
+    }
+  }
+
+  .nw-story--table {
+    border-bottom: 1px solid var(--nw-border);
+  }
+
+  .nw-story--table:last-child {
+    border-bottom: none;
+  }
+
+  .nw-story__main {
+    display: grid;
+    align-items: start;
+    gap: var(--nw-s-2) var(--nw-s-3);
+    padding: var(--nw-row-py) max(var(--nw-row-px), var(--nw-s-4));
+  }
+
+  /* Flex, because presets can drop the rank, the score or both. */
+  @media (min-width: 641px) {
+    .nw-story--list .nw-story__main,
+    .nw-story--table .nw-story__main {
+      display: flex;
+    }
+
+    .nw-story--list .nw-story__body,
+    .nw-story--table .nw-story__body {
+      flex: 1 1 0;
+    }
+
+    .nw-story--table .nw-story__rank {
+      flex: 0 0 32px;
+    }
+
+    .nw-story--table .nw-story__main > .nw-story__vote {
+      flex: 0 0 48px;
+    }
+  }
+
+  .nw-story--table .nw-story__main {
+    padding: calc(var(--nw-row-py) * 0.65) var(--nw-s-3);
+  }
+
+  .nw-story--cards .nw-story__main {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    gap: var(--nw-s-2);
+  }
+
+  /* Active keyboard selection */
+  .nw-story--active {
+    background: var(--nw-surface-raised);
+    box-shadow: inset 3px 0 0 var(--nw-focus);
+  }
+
+  .nw-story--cards.nw-story--active {
+    outline: var(--nw-focus-w) solid var(--nw-focus);
+    outline-offset: var(--nw-focus-offset);
+    box-shadow: none;
+  }
+
+  /* Filter highlight & dim */
+  .nw-story--highlighted {
+    background: var(--nw-highlight);
+    box-shadow: inset 3px 0 0 var(--nw-highlight-border);
+  }
+
+  .nw-story--dimmed {
+    opacity: 0.58;
+  }
+
+  /* Read state styling */
+  .nw-story--read .nw-story__title {
+    color: var(--nw-link-visited);
+  }
+
+  .nw-story--read[data-read-style='dim'] > .nw-story__main {
+    opacity: 0.66;
+  }
+
+  .nw-story--read[data-read-style='strike'] .nw-story__title {
+    text-decoration: line-through;
+    opacity: 0.72;
+  }
+
+  /* Rank & Vote */
+  .nw-story__rank {
+    min-width: 20px;
+    text-align: right;
+    color: var(--nw-text-muted);
+    font-size: var(--nw-text-xs);
+    line-height: 20px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .nw-story__vote {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    min-width: 34px;
+    padding: 4px 2px 2px;
+    border: 0;
+    border-radius: var(--nw-r-xs);
+    background: transparent;
+    color: var(--nw-text-muted);
+    font-family: var(--nw-font-ui);
+    font-size: var(--nw-text-xs);
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: color var(--nw-m-in) var(--nw-ease);
+  }
+
+  .nw-story--table .nw-story__vote,
+  .nw-story--cards .nw-story__vote {
+    flex-direction: row;
+    align-self: start;
+    gap: 5px;
+    padding: 2px 0;
+  }
+
+  /* Hover-only scores sit in the meta line, so they leave no empty column. */
+  .nw-story__meta .nw-story__vote {
+    flex-direction: row;
+    gap: 5px;
+    min-width: 0;
+    padding: 0;
+    line-height: inherit;
+  }
+
+  .nw-story__vote svg {
+    flex: none;
+  }
+
+  .nw-story__vote:disabled {
+    cursor: default;
+  }
+
+  .nw-story__vote:hover:not(:disabled) {
+    color: var(--nw-accent);
+  }
+
+  .nw-story__vote[aria-pressed='true'] {
+    color: var(--nw-accent);
+    font-weight: var(--nw-weight-semibold);
+  }
+
+  .nw-story__vote:focus-visible {
+    outline: var(--nw-focus-w) solid var(--nw-focus);
+    outline-offset: var(--nw-focus-offset);
+  }
+
+  /* Story Body */
+  .nw-story__body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .nw-story__title-row {
+    line-height: 1.35;
+  }
+
+  .nw-story__title {
+    color: var(--nw-text);
+    font-family: var(--nw-font-title);
+    font-size: calc(var(--nw-text-md) * var(--nw-title-scale, 1));
+    font-weight: var(--nw-weight-semibold);
+    line-height: 1.35;
+    text-decoration: none;
+    word-break: break-word;
+  }
+
+  .nw-story__title:hover {
+    color: var(--nw-link);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .nw-story__title:focus-visible {
+    outline: var(--nw-focus-w) solid var(--nw-focus);
+    outline-offset: var(--nw-focus-offset);
+    border-radius: var(--nw-r-xs);
+  }
+
+  .nw-story__title-row > * {
+    vertical-align: middle;
+  }
+
+  .nw-story__title-row > :not(:last-child) {
+    margin-right: 6px;
+  }
+
+  .nw-story__domain {
+    color: var(--nw-text-muted);
+    font-size: var(--nw-text-xs);
+    white-space: nowrap;
+  }
+
+  .nw-story__kicker {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--nw-text-muted);
+    font-size: var(--nw-text-xs);
+  }
+
+  .nw-story__meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    color: var(--nw-text-muted);
+    font-size: var(--nw-text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .nw-story__author {
+    color: inherit;
+  }
+
+  .nw-story__score-hover {
+    opacity: 0;
+    transition: opacity var(--nw-m-in) var(--nw-ease);
+  }
+
+  .nw-story:hover .nw-story__score-hover,
+  .nw-story:focus-within .nw-story__score-hover {
+    opacity: 1;
+  }
+
+  /* Actions cluster */
+  .nw-story__actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--nw-s-1);
+  }
+
+  .nw-story__tools {
+    display: flex;
+    align-items: center;
+  }
+
+  /* With a mouse, a row's tools show on hover. Touch and keyboard always get them. */
+  @media (hover: hover) and (pointer: fine) {
+    .nw-story:not(:hover, :focus-within, .nw-story--active) .nw-story__tools .nw-icon-btn {
+      opacity: 0;
+    }
+
+    .nw-story .nw-story__tools .nw-icon-btn--active {
+      opacity: 1 !important;
+    }
+  }
+
+  .nw-story--cards .nw-story__actions {
+    align-self: stretch;
+    margin-top: auto;
+    padding-top: var(--nw-s-1);
+    border-top: 1px solid var(--nw-border);
+    justify-content: space-between;
+  }
+
+  .nw-story__comments-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 56px;
+    min-height: 28px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: var(--nw-r-btn);
+    background: transparent;
+    color: var(--nw-text-muted);
+    font-family: var(--nw-font-ui);
+    font-size: var(--nw-text-xs);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .nw-story__comments-btn:hover {
+    color: var(--nw-text);
+    background: var(--nw-surface-raised);
+  }
+
+  .nw-story__comments-btn:focus-visible {
+    outline: var(--nw-focus-w) solid var(--nw-focus);
+    outline-offset: var(--nw-focus-offset);
+  }
+
+  /* Inline expanded article slot */
+  .nw-story__inline-slot {
+    border-top: 1px solid var(--nw-border);
+    background: var(--nw-bg);
+    padding: var(--nw-s-4);
+  }
+
+  /* =========================================================================
+     Collapsed filter notices ("collapse, don't remove")
+     ========================================================================= */
+  .nw-feed-filtered-bar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--nw-s-2);
+    border: 1px dashed var(--nw-border-strong);
+    border-radius: var(--nw-r-md);
+    background: var(--nw-surface-raised);
+    padding: var(--nw-s-2) var(--nw-s-3);
+  }
+
+  .nw-feed-filtered-bar__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--nw-s-2);
+    font-size: var(--nw-text-xs);
+    color: var(--nw-text-muted);
+  }
+
+  .nw-story--collapsed {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--nw-s-2);
+    padding: var(--nw-s-2) var(--nw-s-3);
+    background: var(--nw-surface);
+    border: 1px solid var(--nw-border);
+    border-radius: var(--nw-r-sm);
+    font-size: var(--nw-text-xs);
+    color: var(--nw-text-muted);
+  }
+
+  /* =========================================================================
+     Loading skeleton & Pagination
+     ========================================================================= */
+  .nw-feed-skeleton-row {
+    display: grid;
+    grid-template-columns: 28px 40px minmax(0, 1fr) 96px;
+    align-items: center;
+    gap: var(--nw-s-3);
+    padding: var(--nw-row-py) var(--nw-row-px);
+    border-bottom: 1px solid var(--nw-border);
+  }
+
+  .nw-feed-skeleton-row:last-child {
+    border-bottom: none;
+  }
+
+  .nw-feed-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--nw-s-3) 0;
+  }
+
+  @media (max-width: 640px) {
+    /* One vote width for every row, so titles line up whatever the score. */
+    .nw-story--table .nw-story__main > .nw-story__vote {
+      min-width: 44px;
+    }
+
+    .nw-story--list .nw-story__main,
+    .nw-story--table .nw-story__main {
+      grid-template-columns: auto minmax(0, 1fr);
+      padding: 12px;
+    }
+
+    .nw-story--list .nw-story__rank,
+    .nw-story--table .nw-story__rank {
+      display: none;
+    }
+
+    .nw-story--list .nw-story__body,
+    .nw-story--table .nw-story__body,
+    .nw-story--list .nw-story__actions,
+    .nw-story--table .nw-story__actions {
+      grid-column: 2;
+    }
+
+    .nw-story--list .nw-story__actions,
+    .nw-story--table .nw-story__actions {
+      flex-direction: row-reverse;
+      justify-content: space-between;
+      margin-left: -8px;
+    }
+
+    .nw-story:not(:has(.nw-story__main > .nw-story__vote)) .nw-story__main {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .nw-story:not(:has(.nw-story__main > .nw-story__vote)) .nw-story__main > * {
+      grid-column: 1;
+    }
+
+    .nw-story__inline-slot {
+      padding: var(--nw-s-2);
+    }
+
+    .nw-feed-toolbar__group {
+      flex: 1 1 100%;
+    }
+
+    .nw-feed-search-wrap {
+      max-width: none;
+    }
+  }
+
+  .nw-tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nw-feed-nav__tab,
+    .nw-story,
+    .nw-story--cards,
+    .nw-story__vote,
+    .nw-story__score-hover {
+      transition: none;
+    }
+    .nw-story--cards:hover {
+      transform: none;
+    }
+  }
+
+  [data-nw-root][data-motion='reduced'] .nw-story,
+  [data-nw-root][data-motion='reduced'] .nw-story--cards,
+  [data-nw-root][data-motion='off'] .nw-story,
+  [data-nw-root][data-motion='off'] .nw-story--cards {
+    transition: none;
+  }
+
+  [data-nw-root][data-motion='reduced'] .nw-story--cards:hover,
+  [data-nw-root][data-motion='off'] .nw-story--cards:hover {
+    transform: none;
+  }
+}

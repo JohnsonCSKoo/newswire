@@ -1,0 +1,532 @@
+{
+  "format": "newswire.presets",
+  "version": 1,
+  "presets": [
+    {
+      "schema": 1,
+      "id": "classic-plus",
+      "name": "Classic+",
+      "description": "HN table rows on warm paper with modern type, collapse memory, and split reading on demand.",
+      "builtin": true,
+      "density": "compact",
+      "theme": {
+        "scheme": "auto",
+        "light": {
+          "bg": "#F6F6EF",
+          "surface": "#FFFFFF",
+          "surfaceRaised": "#ECECE2",
+          "text": "#141412",
+          "textMuted": "#57574E",
+          "accent": "#B53B00",
+          "accentText": "#FFFFFF",
+          "link": "#141412",
+          "linkVisited": "#57574E",
+          "border": "#D8D8CA",
+          "highlight": "#FFF1C7",
+          "danger": "#B3261E",
+          "success": "#176640",
+          "focus": "#B53B00"
+        },
+        "dark": {},
+        "fonts": {
+          "ui": "Inter Variable",
+          "heading": "Inter Variable",
+          "body": "Source Serif 4 Variable",
+          "mono": "JetBrains Mono Variable"
+        },
+        "fontScale": 0.9375,
+        "measureCh": 72,
+        "radius": "sm",
+        "motion": "full",
+        "extraTokens": {
+          "--nw-comment-indent": "24px",
+          "--nw-rail-w": "1px"
+        }
+      },
+      "layout": {
+        "feed": "table",
+        "thread": "tree",
+        "showThumbnails": false,
+        "showFavicons": false,
+        "showRank": true,
+        "depthLines": true,
+        "maxWidthPx": 1024,
+        "commentsFirst": false,
+        "split": "horizontal",
+        "splitRatio": 0.5
+      },
+      "behavior": {
+        "readingMode": "inpage-split",
+        "defaultArticleView": "reader",
+        "autoHideRead": false,
+        "highlightNew": true,
+        "collapseNoNew": false,
+        "openLinksInNewTab": false,
+        "autoCollapseDepth": 0
+      },
+      "uiHints": {
+        "depthLineStyle": "mono",
+        "domainStyle": "inline-muted",
+        "showScores": true,
+        "hoverRevealScores": false
+      }
+    },
+    {
+      "schema": 1,
+      "id": "compact",
+      "name": "Compact",
+      "description": "Single-line full-width rows with tabular scores, inline favicons, and tight 16px thread rails.",
+      "builtin": true,
+      "density": "compact",
+      "theme": {
+        "scheme": "auto",
+        "light": {},
+        "dark": {},
+        "fonts": {
+          "ui": "Inter Variable",
+          "heading": "Inter Variable",
+          "body": "Inter Variable",
+          "mono": "JetBrains Mono Variable"
+        },
+        "fontScale": 0.875,
+        "measureCh": 80,
+        "radius": "none",
+        "motion": "full",
+        "extraTokens": {
+          "--nw-comment-indent": "16px",
+          "--nw-rail-w": "1px",
+          "--nw-row-py": "5px"
+        }
+      },
+      "layout": {
+        "feed": "table",
+        "thread": "tree",
+        "showThumbnails": false,
+        "showFavicons": true,
+        "showRank": true,
+        "depthLines": true,
+        "maxWidthPx": null,
+        "commentsFirst": false,
+        "split": "horizontal",
+        "splitRatio": 0.55
+      },
+      "behavior": {
+        "readingMode": "inpage-split",
+        "defaultArticleView": "reader",
+        "autoHideRead": false,
+        "highlightNew": true,
+        "collapseNoNew": false,
+        "openLinksInNewTab": false,
+        "autoCollapseDepth": 0
+      },
+      "uiHints": {
+        "depthLineStyle": "color",
+        "domainStyle": "inline-with-favicon",
+        "showScores": true,
+        "hoverRevealScores": false
+      }
+    },
+    {
+      "schema": 1,
+      "id": "reader",
+      "name": "Reader",
+      "description": "Single 66ch editorial column in Newsreader and Source Serif 4 with generous air and inline reading.",
+      "builtin": true,
+      "density": "spacious",
+      "theme": {
+        "scheme": "light",
+        "light": {
+          "bg": "#FCFBF8",
+          "surface": "#FFFFFF",
+          "surfaceRaised": "#F4F1EA",
+          "text": "#1D1B18",
+          "textMuted": "#5C5850",
+          "accent": "#9E3A14",
+          "accentText": "#FFFFFF",
+          "link": "#164E87",
+          "linkVisited": "#58636E",
+          "border": "#E4DFD5",
+          "highlight": "#FDF0CE",
+          "danger": "#B3261E",
+          "success": "#176640",
+          "focus": "#9E3A14"
+        },
+        "dark": {},
+        "fonts": {
+          "ui": "Inter Variable",
+          "heading": "Newsreader Variable",
+          "body": "Source Serif 4 Variable",
+          "mono": "JetBrains Mono Variable"
+        },
+        "fontScale": 1.125,
+        "measureCh": 66,
+        "radius": "md",
+        "motion": "full",
+        "extraTokens": {
+          "--nw-comment-indent": "28px",
+          "--nw-rail-w": "1px",
+          "--nw-lh-read": "1.75"
+        }
+      },
+      "layout": {
+        "feed": "list",
+        "thread": "tree",
+        "showThumbnails": false,
+        "showFavicons": false,
+        "showRank": false,
+        "depthLines": true,
+        "maxWidthPx": 680,
+        "commentsFirst": false,
+        "split": "vertical",
+        "splitRatio": 0.65
+      },
+      "behavior": {
+        "readingMode": "inline",
+        "defaultArticleView": "reader",
+        "autoHideRead": false,
+        "highlightNew": true,
+        "collapseNoNew": false,
+        "openLinksInNewTab": false,
+        "autoCollapseDepth": 0
+      },
+      "uiHints": {
+        "depthLineStyle": "mono",
+        "domainStyle": "kicker-only",
+        "showScores": false,
+        "hoverRevealScores": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "comments-first",
+      "name": "Comments-first",
+      "description": "Discussion-led view with 2px colour depth rails, new-reply focus, and a 38/62 comments-dominant split.",
+      "builtin": true,
+      "density": "comfortable",
+      "theme": {
+        "scheme": "auto",
+        "light": {},
+        "dark": {},
+        "fonts": {
+          "ui": "Inter Variable",
+          "heading": "Inter Variable",
+          "body": "Inter Variable",
+          "mono": "JetBrains Mono Variable"
+        },
+        "fontScale": 1,
+        "measureCh": 74,
+        "radius": "sm",
+        "motion": "full",
+        "extraTokens": {
+          "--nw-comment-indent": "22px",
+          "--nw-rail-w": "2px"
+        }
+      },
+      "layout": {
+        "feed": "list",
+        "thread": "tree",
+        "showThumbnails": false,
+        "showFavicons": true,
+        "showRank": true,
+        "depthLines": true,
+        "maxWidthPx": 960,
+        "commentsFirst": true,
+        "split": "horizontal",
+        "splitRatio": 0.38
+      },
+      "behavior": {
+        "readingMode": "inpage-split",
+        "defaultArticleView": "reader",
+        "autoHideRead": false,
+        "highlightNew": true,
+        "collapseNoNew": true,
+        "openLinksInNewTab": false,
+        "autoCollapseDepth": 3
+      },
+      "uiHints": {
+        "depthLineStyle": "color",
+        "domainStyle": "inline-with-favicon",
+        "showScores": true,
+        "hoverRevealScores": false
+      }
+    },
+    {
+      "schema": 1,
+      "id": "content-first",
+      "name": "Content-first",
+      "description": "Multi-column card grid with lead thumbnails, reading times, and a 64/36 article-dominant split.",
+      "builtin": true,
+      "density": "comfortable",
+      "theme": {
+        "scheme": "auto",
+        "light": {},
+        "dark": {},
+        "fonts": {
+          "ui": "Inter Variable",
+          "heading": "Newsreader Variable",
+          "body": "Source Serif 4 Variable",
+          "mono": "JetBrains Mono Variable"
+        },
+        "fontScale": 1,
+        "measureCh": 66,
+        "radius": "lg",
+        "motion": "full",
+        "extraTokens": {
+          "--nw-comment-indent": "18px",
+          "--nw-rail-w": "1px"
+        }
+      },
+      "layout": {
+        "feed": "cards",
+        "thread": "tree",
+        "showThumbnails": true,
+        "showFavicons": true,
+        "showRank": false,
+        "depthLines": true,
+        "maxWidthPx": 1240,
+        "commentsFirst": false,
+        "split": "horizontal",
+        "splitRatio": 0.64
+      },
+      "behavior": {
+        "readingMode": "inpage-split",
+        "defaultArticleView": "reader",
+        "autoHideRead": false,
+        "highlightNew": true,
+        "collapseNoNew": false,
+        "openLinksInNewTab": false,
+        "autoCollapseDepth": 0
+      },
+      "uiHints": {
+        "depthLineStyle": "mono",
+        "domainStyle": "card-header-favicon",
+        "showScores": true,
+        "hoverRevealScores": false
+      }
+    },
+    {
+      "schema": 1,
+      "id": "night-amoled",
+      "name": "Night / AMOLED",
+      "description": "True black ground, dimmed thumbnails, and low-glare warm ink tuned for OLED displays.",
+      "builtin": true,
+      "density": "comfortable",
+      "theme": {
+        "scheme": "dark",
+        "light": {},
+        "dark": {
+          "bg": "#000000",
+          "surface": "#0B0C0E",
+          "surfaceRaised": "#15171B",
+          "text": "#E8E6E0",
+          "textMuted": "#9C9890",
+          "accent": "#EC6E32",
+          "accentText": "#000000",
+          "link": "#6EB3FA",
+          "linkVisited": "#919DA9",
+          "border": "#242830",
+          "highlight": "#291D06",
+          "danger": "#F0706A",
+          "success": "#48BE86",
+          "focus": "#EC6E32"
+        },
+        "fonts": {
+          "ui": "Inter Variable",
+          "heading": "Inter Variable",
+          "body": "Source Serif 4 Variable",
+          "mono": "JetBrains Mono Variable"
+        },
+        "fontScale": 1,
+        "measureCh": 68,
+        "radius": "md",
+        "motion": "full",
+        "extraTokens": {
+          "--nw-img-filter": "brightness(0.86) contrast(1.04)",
+          "--nw-comment-indent": "20px",
+          "--nw-rail-w": "2px"
+        }
+      },
+      "layout": {
+        "feed": "list",
+        "thread": "tree",
+        "showThumbnails": false,
+        "showFavicons": true,
+        "showRank": true,
+        "depthLines": true,
+        "maxWidthPx": 1080,
+        "commentsFirst": false,
+        "split": "horizontal",
+        "splitRatio": 0.5
+      },
+      "behavior": {
+        "readingMode": "inpage-split",
+        "defaultArticleView": "reader",
+        "autoHideRead": false,
+        "highlightNew": true,
+        "collapseNoNew": false,
+        "openLinksInNewTab": false,
+        "autoCollapseDepth": 0
+      },
+      "uiHints": {
+        "depthLineStyle": "color",
+        "domainStyle": "inline-with-favicon",
+        "showScores": true,
+        "hoverRevealScores": false
+      }
+    },
+    {
+      "schema": 1,
+      "id": "high-contrast-eink",
+      "name": "High-contrast / E-ink",
+      "description": "Pure black on white at 21:1, Atkinson Hyperlegible type, patterned depth rails, and zero motion.",
+      "builtin": true,
+      "density": "spacious",
+      "theme": {
+        "scheme": "light",
+        "light": {
+          "bg": "#FFFFFF",
+          "surface": "#FFFFFF",
+          "surfaceRaised": "#F2F2F0",
+          "text": "#000000",
+          "textMuted": "#333333",
+          "accent": "#000000",
+          "accentText": "#FFFFFF",
+          "link": "#003B8E",
+          "linkVisited": "#3D4852",
+          "border": "#595959",
+          "highlight": "#EAEAE6",
+          "danger": "#8C0000",
+          "success": "#005227",
+          "focus": "#000000"
+        },
+        "dark": {},
+        "fonts": {
+          "ui": "Atkinson Hyperlegible Next",
+          "heading": "Atkinson Hyperlegible Next",
+          "body": "Atkinson Hyperlegible Next",
+          "mono": "JetBrains Mono Variable"
+        },
+        "fontScale": 1.125,
+        "measureCh": 64,
+        "radius": "none",
+        "motion": "reduced",
+        "extraTokens": {
+          "--nw-focus-w": "3px",
+          "--nw-comment-indent": "24px",
+          "--nw-rail-w": "2px"
+        }
+      },
+      "layout": {
+        "feed": "list",
+        "thread": "tree",
+        "showThumbnails": false,
+        "showFavicons": false,
+        "showRank": true,
+        "depthLines": true,
+        "maxWidthPx": 880,
+        "commentsFirst": false,
+        "split": "horizontal",
+        "splitRatio": 0.5
+      },
+      "behavior": {
+        "readingMode": "inpage-split",
+        "defaultArticleView": "reader",
+        "autoHideRead": false,
+        "highlightNew": true,
+        "collapseNoNew": false,
+        "openLinksInNewTab": false,
+        "autoCollapseDepth": 0
+      },
+      "uiHints": {
+        "depthLineStyle": "pattern",
+        "domainStyle": "inline-muted",
+        "showScores": true,
+        "hoverRevealScores": false
+      }
+    },
+    {
+      "schema": 1,
+      "id": "focus",
+      "name": "Focus",
+      "description": "Scores, ranks, and counters hidden, auto-hide read on, calm slate chrome in a 720px column.",
+      "builtin": true,
+      "density": "comfortable",
+      "theme": {
+        "scheme": "auto",
+        "light": {
+          "bg": "#F7F7F5",
+          "surface": "#FFFFFF",
+          "surfaceRaised": "#EFEFED",
+          "text": "#1B1C1B",
+          "textMuted": "#585A57",
+          "accent": "#2F4858",
+          "accentText": "#FFFFFF",
+          "link": "#1F4B6E",
+          "linkVisited": "#56626B",
+          "border": "#DFE1DC",
+          "highlight": "#EFEAD8",
+          "danger": "#A62B24",
+          "success": "#1F6342",
+          "focus": "#2F4858"
+        },
+        "dark": {
+          "bg": "#131516",
+          "surface": "#1A1D1F",
+          "surfaceRaised": "#23272A",
+          "text": "#E6E7E4",
+          "textMuted": "#9EA29D",
+          "accent": "#8CB4CC",
+          "accentText": "#131516",
+          "link": "#82B9E0",
+          "linkVisited": "#96A3AD",
+          "border": "#2D3236",
+          "highlight": "#2B271A",
+          "danger": "#F0756E",
+          "success": "#56C08C",
+          "focus": "#8CB4CC"
+        },
+        "fonts": {
+          "ui": "Inter Variable",
+          "heading": "Inter Variable",
+          "body": "Source Serif 4 Variable",
+          "mono": "JetBrains Mono Variable"
+        },
+        "fontScale": 1,
+        "measureCh": 66,
+        "radius": "sm",
+        "motion": "reduced",
+        "extraTokens": {
+          "--nw-comment-indent": "20px",
+          "--nw-rail-w": "1px"
+        }
+      },
+      "layout": {
+        "feed": "list",
+        "thread": "tree",
+        "showThumbnails": false,
+        "showFavicons": false,
+        "showRank": false,
+        "depthLines": true,
+        "maxWidthPx": 720,
+        "commentsFirst": false,
+        "split": "horizontal",
+        "splitRatio": 0.55
+      },
+      "behavior": {
+        "readingMode": "inline",
+        "defaultArticleView": "reader",
+        "autoHideRead": true,
+        "highlightNew": true,
+        "collapseNoNew": false,
+        "openLinksInNewTab": false,
+        "autoCollapseDepth": 0
+      },
+      "uiHints": {
+        "depthLineStyle": "mono",
+        "domainStyle": "inline-muted",
+        "showScores": false,
+        "hoverRevealScores": false
+      }
+    }
+  ]
+}

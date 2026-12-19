@@ -1,0 +1,305 @@
+/* Newswire Built-in Presets CSS
+ * Applied via data-preset="<id>" plus attribute hooks on :root, :host, or [data-nw-root].
+ * Each preset changes structure, typography, density, chrome, and split balance — never recolours alone.
+ */
+
+@layer nw.preset {
+  /* =========================================================================
+     1. CLASSIC+ (default: HN heritage with crisp typography and thread tools)
+     ========================================================================= */
+  :root[data-preset='classic-plus'],
+  :host([data-preset='classic-plus']),
+  [data-nw-root][data-preset='classic-plus'] {
+    --nw-max-w: 1024px;
+    --nw-font-scale: 0.9375;
+    --nw-font-title: var(--nw-font-ui);
+    --nw-font-comment: var(--nw-font-ui);
+    --nw-comment-indent: 24px;
+    --nw-rail-w: 1px;
+    --nw-split: 0.5;
+  }
+
+  :root[data-preset='classic-plus']:not([data-theme='dark']),
+  :host([data-preset='classic-plus']:not([data-theme='dark'])),
+  [data-nw-root][data-preset='classic-plus']:not([data-theme='dark']) {
+    --nw-bg: #f6f6ef;
+    --nw-surface: #ffffff;
+    --nw-surface-raised: #ecece2;
+    --nw-text: #141412;
+    --nw-text-muted: #57574e;
+    --nw-accent: #b53b00;
+    --nw-accent-hover: #943000;
+    --nw-accent-text: #ffffff;
+    --nw-link: #141412;
+    --nw-link-visited: #57574e;
+    --nw-border: #d8d8ca;
+    --nw-border-strong: #828275;
+    --nw-highlight: #fff1c7;
+    --nw-highlight-border: #b06200;
+    --nw-highlight-text: #472800;
+    --nw-focus: #b53b00;
+  }
+
+  /* =========================================================================
+     2. COMPACT (maximum scan density: tabular rows, full width, tight rails)
+     ========================================================================= */
+  :root[data-preset='compact'],
+  :host([data-preset='compact']),
+  [data-nw-root][data-preset='compact'] {
+    --nw-max-w: 100%;
+    --nw-gutter: 16px;
+    --nw-font-scale: 0.875;
+    --nw-font-title: var(--nw-font-ui);
+    --nw-font-comment: var(--nw-font-ui);
+    --nw-row-py: 5px;
+    --nw-row-px: 10px;
+    --nw-row-gap: 2px;
+    --nw-nav-h: 42px;
+    --nw-comment-indent: 16px;
+    --nw-comment-gap: 6px;
+    --nw-rail-w: 1px;
+    --nw-split: 0.55;
+  }
+
+  /* =========================================================================
+     3. READER (Medium-style minimal editorial: serif, 66ch measure, calm chrome)
+     ========================================================================= */
+  :root[data-preset='reader'],
+  :host([data-preset='reader']),
+  [data-nw-root][data-preset='reader'] {
+    --nw-max-w: 680px;
+    --nw-measure: 66ch;
+    --nw-font-scale: 1.125;
+    --nw-font-title: var(--nw-font-heading);
+    --nw-font-comment: var(--nw-font-body);
+    --nw-font-article: var(--nw-font-body);
+    --nw-lh-comment: 1.7;
+    --nw-lh-read: 1.75;
+    --nw-row-py: 20px;
+    --nw-row-px: 0px;
+    --nw-row-gap: 8px;
+    --nw-comment-indent: 28px;
+    --nw-comment-gap: 20px;
+    --nw-rail-w: 1px;
+    --nw-split: 0.65;
+  }
+
+  :root[data-preset='reader']:not([data-theme='dark']),
+  :host([data-preset='reader']:not([data-theme='dark'])),
+  [data-nw-root][data-preset='reader']:not([data-theme='dark']) {
+    --nw-bg: #fcfbf8;
+    --nw-surface: #ffffff;
+    --nw-surface-raised: #f4f1ea;
+    --nw-text: #1d1b18;
+    --nw-text-muted: #5c5850;
+    --nw-accent: #9e3a14;
+    --nw-accent-hover: #7f2e10;
+    --nw-accent-text: #ffffff;
+    --nw-link: #164e87;
+    --nw-link-visited: #58636e;
+    --nw-border: #e4dfd5;
+    --nw-border-strong: #857e72;
+    --nw-highlight: #fdf0ce;
+    --nw-highlight-border: #9a6300;
+    --nw-highlight-text: #472b00;
+    --nw-focus: #9e3a14;
+  }
+
+  /* =========================================================================
+     4. COMMENTS-FIRST (discussion primary: colour depth rails, 38/62 split)
+     ========================================================================= */
+  :root[data-preset='comments-first'],
+  :host([data-preset='comments-first']),
+  [data-nw-root][data-preset='comments-first'] {
+    --nw-max-w: 960px;
+    --nw-font-scale: 1;
+    --nw-font-title: var(--nw-font-ui);
+    --nw-font-comment: var(--nw-font-ui);
+    --nw-comment-indent: 22px;
+    --nw-comment-gap: 14px;
+    --nw-rail-w: 2px;
+    --nw-split: 0.38;
+  }
+
+  /* =========================================================================
+     5. CONTENT-FIRST (article primary: card grid, thumbnails, 64/36 split)
+     ========================================================================= */
+  :root[data-preset='content-first'],
+  :host([data-preset='content-first']),
+  [data-nw-root][data-preset='content-first'] {
+    --nw-max-w: 1240px;
+    --nw-font-scale: 1;
+    --nw-font-title: var(--nw-font-heading);
+    --nw-font-comment: var(--nw-font-ui);
+    --nw-font-article: var(--nw-font-body);
+    --nw-card-pad: 16px;
+    --nw-comment-indent: 18px;
+    --nw-rail-w: 1px;
+    --nw-split: 0.64;
+  }
+
+  /* =========================================================================
+     6. NIGHT / AMOLED (true black OLED ground, dimmed media, calm dark rails)
+     ========================================================================= */
+  :root[data-preset='night-amoled'],
+  :host([data-preset='night-amoled']),
+  [data-nw-root][data-preset='night-amoled'] {
+    color-scheme: dark;
+    --nw-max-w: 1080px;
+    --nw-font-scale: 1;
+    --nw-bg: #000000;
+    --nw-surface: #0b0c0e;
+    --nw-surface-raised: #15171b;
+    --nw-text: #e8e6e0;
+    --nw-text-muted: #9c9890;
+    --nw-accent: #ec6e32;
+    --nw-accent-hover: #ff844a;
+    --nw-accent-text: #000000;
+    --nw-accent-subtle: #24150d;
+    --nw-link: #6eb3fa;
+    --nw-link-visited: #919da9;
+    --nw-border: #242830;
+    --nw-border-strong: #5e6673;
+    --nw-highlight: #291d06;
+    --nw-highlight-border: #d99528;
+    --nw-highlight-text: #fcdfa0;
+    --nw-danger: #f0706a;
+    --nw-danger-subtle: #2a1211;
+    --nw-success: #48be86;
+    --nw-success-subtle: #0c2418;
+    --nw-focus: #ec6e32;
+    --nw-img-filter: brightness(0.86) contrast(1.04);
+    --nw-shadow-hover: none;
+    --nw-shadow-popover: 0 0 0 1px var(--nw-border-strong);
+    --nw-shadow-modal: 0 0 0 1px var(--nw-border-strong);
+    --nw-comment-indent: 20px;
+    --nw-rail-w: 2px;
+    --nw-split: 0.5;
+  }
+
+  /* =========================================================================
+     7. HIGH-CONTRAST / E-INK (21:1 ink on paper, Atkinson font, zero motion)
+     ========================================================================= */
+  :root[data-preset='high-contrast-eink'],
+  :host([data-preset='high-contrast-eink']),
+  [data-nw-root][data-preset='high-contrast-eink'] {
+    color-scheme: light;
+    --nw-max-w: 880px;
+    --nw-font-scale: 1.125;
+    --nw-font-ui: var(--nw-font-accessible);
+    --nw-font-title: var(--nw-font-accessible);
+    --nw-font-comment: var(--nw-font-accessible);
+    --nw-font-article: var(--nw-font-accessible);
+    --nw-bg: #ffffff;
+    --nw-surface: #ffffff;
+    --nw-surface-raised: #f2f2f0;
+    --nw-text: #000000;
+    --nw-text-muted: #333333;
+    --nw-accent: #000000;
+    --nw-accent-hover: #262626;
+    --nw-accent-text: #ffffff;
+    --nw-accent-subtle: #eaeae6;
+    --nw-link: #003b8e;
+    --nw-link-visited: #3d4852;
+    --nw-border: #595959;
+    --nw-border-strong: #000000;
+    --nw-highlight: #eaeae6;
+    --nw-highlight-border: #000000;
+    --nw-highlight-text: #000000;
+    --nw-danger: #8c0000;
+    --nw-danger-subtle: #f7e8e8;
+    --nw-success: #005227;
+    --nw-success-subtle: #e6f2ec;
+    --nw-focus: #000000;
+    --nw-focus-w: 3px;
+    --nw-shadow-hover: none;
+    --nw-shadow-popover: none;
+    --nw-shadow-modal: none;
+    --nw-r-xs: 0px;
+    --nw-r-sm: 0px;
+    --nw-r-md: 0px;
+    --nw-r-lg: 0px;
+    --nw-r-btn: 0px;
+    --nw-m-in: 0ms;
+    --nw-m-out: 0ms;
+    --nw-m-press: 0ms;
+    --nw-m-card: 0ms;
+    --nw-m-panel: 0ms;
+    --nw-m-enter: 0ms;
+    --nw-comment-indent: 24px;
+    --nw-rail-w: 2px;
+    --nw-split: 0.5;
+    --nw-depth-0: #000000;
+    --nw-depth-1: #000000;
+    --nw-depth-2: #000000;
+    --nw-depth-3: #000000;
+    --nw-depth-4: #000000;
+    --nw-depth-5: #000000;
+    --nw-depth-6: #000000;
+    --nw-depth-7: #000000;
+  }
+
+  /* =========================================================================
+     8. FOCUS (distraction-free triage: hidden counters, quiet slate accent)
+     ========================================================================= */
+  :root[data-preset='focus'],
+  :host([data-preset='focus']),
+  [data-nw-root][data-preset='focus'] {
+    --nw-max-w: 720px;
+    --nw-measure: 66ch;
+    --nw-font-scale: 1;
+    --nw-font-title: var(--nw-font-ui);
+    --nw-font-comment: var(--nw-font-ui);
+    --nw-comment-indent: 20px;
+    --nw-rail-w: 1px;
+    --nw-split: 0.55;
+  }
+
+  :root[data-preset='focus']:not([data-theme='dark']),
+  :host([data-preset='focus']:not([data-theme='dark'])),
+  [data-nw-root][data-preset='focus']:not([data-theme='dark']) {
+    --nw-bg: #f7f7f5;
+    --nw-surface: #ffffff;
+    --nw-surface-raised: #efefed;
+    --nw-text: #1b1c1b;
+    --nw-text-muted: #585a57;
+    --nw-accent: #2f4858;
+    --nw-accent-hover: #223542;
+    --nw-accent-text: #ffffff;
+    --nw-accent-subtle: #e6edf1;
+    --nw-link: #1f4b6e;
+    --nw-link-visited: #56626b;
+    --nw-border: #dfe1dc;
+    --nw-border-strong: #82877e;
+    --nw-highlight: #efead8;
+    --nw-highlight-border: #6e5c2e;
+    --nw-highlight-text: #332a12;
+    --nw-danger: #a62b24;
+    --nw-success: #1f6342;
+    --nw-focus: #2f4858;
+  }
+
+  :root[data-preset='focus'][data-theme='dark'],
+  :host([data-preset='focus'][data-theme='dark']),
+  [data-nw-root][data-preset='focus'][data-theme='dark'] {
+    --nw-bg: #131516;
+    --nw-surface: #1a1d1f;
+    --nw-surface-raised: #23272a;
+    --nw-text: #e6e7e4;
+    --nw-text-muted: #9ea29d;
+    --nw-accent: #8cb4cc;
+    --nw-accent-hover: #a6c8dc;
+    --nw-accent-text: #131516;
+    --nw-accent-subtle: #1d282f;
+    --nw-link: #82b9e0;
+    --nw-link-visited: #96a3ad;
+    --nw-border: #2d3236;
+    --nw-border-strong: #646d74;
+    --nw-highlight: #2b271a;
+    --nw-highlight-border: #c7ae67;
+    --nw-highlight-text: #f2e8c4;
+    --nw-danger: #f0756e;
+    --nw-success: #56c08c;
+    --nw-focus: #8cb4cc;
+  }
+}

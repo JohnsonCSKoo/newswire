@@ -1,0 +1,428 @@
+/* Newswire Design System Tokens
+ * Supports Shadow DOM (:host), Document/Options (:root), and scoped preview roots ([data-nw-root]).
+ * All semantic colour pairs verified >= 4.5:1 WCAG 2.2 AA (normal text) and >= 3.0:1 (UI).
+ * Zero violet/lavender hues (OKLCH 270deg-330deg excluded across all own tokens).
+ */
+
+@layer nw.reset, nw.tokens, nw.base, nw.components, nw.preset, nw.user;
+
+@layer nw.tokens {
+  /* =========================================================================
+     1. PRIMITIVES & SCALES (invariant across themes)
+     ========================================================================= */
+  :root,
+  :host,
+  [data-nw-root] {
+    /* Typography roles (bundled variable fonts, SIL OFL 1.1) */
+    --nw-font-ui:
+      'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --nw-font-heading:
+      'Newsreader Variable', 'Newsreader', Georgia, Cambria, 'Times New Roman', serif;
+    --nw-font-body:
+      'Source Serif 4 Variable', 'Source Serif 4', Georgia, Cambria, 'Times New Roman', serif;
+    --nw-font-mono:
+      'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas,
+      monospace;
+    --nw-font-accessible:
+      'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, 'Segoe UI', sans-serif;
+
+    /* Active reading roles (presets override --nw-font-title / --nw-font-comment / --nw-font-article) */
+    --nw-font-title: var(--nw-font-ui);
+    --nw-font-comment: var(--nw-font-ui);
+    --nw-font-article: var(--nw-font-body);
+
+    /* Type scale (all rem so browser zoom + fontScale multiply cleanly) */
+    --nw-font-scale: 1;
+    --nw-size-base: calc(1rem * var(--nw-font-scale));
+    --nw-text-xs: calc(0.8125rem * var(--nw-font-scale)); /* 13px floor — never below 13px */
+    --nw-text-sm: calc(0.875rem * var(--nw-font-scale)); /* 14px UI controls & meta */
+    --nw-text-md: calc(0.9375rem * var(--nw-font-scale)); /* 15px feed title & comment body */
+    --nw-text-base: calc(1rem * var(--nw-font-scale)); /* 16px default reading text */
+    --nw-text-lg: calc(1.125rem * var(--nw-font-scale)); /* 18px article body / section h3 */
+    --nw-text-xl: calc(1.375rem * var(--nw-font-scale)); /* 22px thread title / page h2 */
+    --nw-text-2xl: calc(1.75rem * var(--nw-font-scale)); /* 28px article h1 / reader headline */
+
+    --nw-lh-tight: 1.25;
+    --nw-lh-ui: 1.4;
+    --nw-lh-comment: 1.58;
+    --nw-lh-read: 1.7;
+
+    --nw-tracking-tight: -0.02em;
+    --nw-tracking-normal: 0em;
+    --nw-tracking-mono: -0.01em;
+
+    --nw-weight-regular: 400;
+    --nw-weight-medium: 500;
+    --nw-weight-semibold: 600;
+    --nw-weight-bold: 700;
+
+    --nw-measure: 66ch;
+    --nw-letter-spacing: 0em;
+    --nw-word-spacing: 0em;
+
+    /* Spacing scale (4px grid: 4, 8, 12, 16, 24, 32, 48, 64) */
+    --nw-s-1: 4px;
+    --nw-s-2: 8px;
+    --nw-s-3: 12px;
+    --nw-s-4: 16px;
+    --nw-s-5: 24px;
+    --nw-s-6: 32px;
+    --nw-s-7: 48px;
+    --nw-s-8: 64px;
+
+    /* Density multiplier & layout rhythm (default: comfortable) */
+    --nw-density: 1;
+    --nw-row-py: 12px;
+    --nw-row-px: 16px;
+    --nw-row-gap: 6px;
+    --nw-card-pad: 16px;
+    --nw-section-gap: 24px;
+    --nw-nav-h: 52px;
+    --nw-max-w: 1120px;
+    --nw-gutter: 24px;
+    --nw-touch-min: 36px;
+
+    /* Comment tree geometry */
+    --nw-comment-indent: 20px;
+    --nw-comment-max-depth: 7;
+    --nw-comment-gap: 12px;
+    --nw-rail-w: 2px;
+
+    /* Split pane geometry */
+    --nw-split: 0.5;
+    --nw-divider-w: 8px;
+    --nw-pane-min-article: 360px;
+    --nw-pane-min-thread: 320px;
+
+    /* Radius scale (default: md — 4 / 8 / 12) */
+    --nw-r-xs: 4px;
+    --nw-r-sm: 6px;
+    --nw-r-md: 8px;
+    --nw-r-lg: 12px;
+    --nw-r-btn: 6px;
+    --nw-r-pill: 999px;
+
+    /* Elevation (restrained: border first, subtle shadow only on popovers & hovered cards) */
+    --nw-shadow-none: none;
+    --nw-shadow-hover: 0 6px 20px -4px rgb(24 23 21 / 0.1);
+    --nw-shadow-popover: 0 12px 32px -6px rgb(24 23 21 / 0.14), 0 2px 6px rgb(24 23 21 / 0.06);
+    --nw-shadow-modal: 0 24px 60px -12px rgb(24 23 21 / 0.24), 0 4px 12px rgb(24 23 21 / 0.08);
+
+    /* Motion (one UI ease-out, zero bounce, zero scroll-reveals) */
+    --nw-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --nw-ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+    --nw-m-in: 150ms;
+    --nw-m-out: 120ms;
+    --nw-m-press: 90ms;
+    --nw-m-card: 180ms;
+    --nw-m-panel: 200ms;
+    --nw-m-enter: 320ms;
+
+    /* Focus ring (instant, never animated) */
+    --nw-focus-w: 2px;
+    --nw-focus-offset: 2px;
+
+    /* Z-index layers */
+    --nw-z-base: 1;
+    --nw-z-sticky: 20;
+    --nw-z-nav: 30;
+    --nw-z-popover: 40;
+    --nw-z-modal: 50;
+    --nw-z-toast: 60;
+
+    /* Media rendering */
+    --nw-img-filter: none;
+
+    /* =======================================================================
+       2. DEFAULT LIGHT PALETTE (maps 1:1 to COLOR_TOKENS in src/core/types.ts)
+       ======================================================================= */
+    color-scheme: light;
+    --nw-bg: #faf9f6;
+    --nw-surface: #ffffff;
+    --nw-surface-raised: #f2efe9;
+    --nw-text: #181715;
+    --nw-text-muted: #595650;
+    --nw-accent: #bd3f00;
+    --nw-accent-hover: #9e3400;
+    --nw-accent-text: #ffffff;
+    --nw-accent-subtle: #fdece3;
+    --nw-link: #12529c;
+    --nw-link-visited: #525e6b;
+    --nw-border: #ddd8ce;
+    --nw-border-strong: #857f74;
+    --nw-highlight: #fff2ce;
+    --nw-highlight-border: #a86600;
+    --nw-highlight-text: #4a2c00;
+    --nw-danger: #b3261e;
+    --nw-danger-subtle: #fdeceb;
+    --nw-success: #176640;
+    --nw-success-subtle: #e6f4ec;
+    --nw-focus: #bd3f00;
+
+    /* Comment depth palette (8 hues, strictly outside OKLCH 270-330deg) */
+    --nw-depth-0: #bd3f00;
+    --nw-depth-1: #12529c;
+    --nw-depth-2: #176640;
+    --nw-depth-3: #8c5a00;
+    --nw-depth-4: #0c666e;
+    --nw-depth-5: #a83242;
+    --nw-depth-6: #455c73;
+    --nw-depth-7: #526619;
+  }
+
+  /* =========================================================================
+     3. DARK SCHEME (explicit data-theme="dark" or system auto)
+     ========================================================================= */
+  :root[data-theme='dark'],
+  :host([data-theme='dark']),
+  [data-nw-root][data-theme='dark'] {
+    color-scheme: dark;
+    --nw-bg: #111315;
+    --nw-surface: #181b1f;
+    --nw-surface-raised: #21252b;
+    --nw-text: #eceae4;
+    --nw-text-muted: #a4a096;
+    --nw-accent: #f07135;
+    --nw-accent-hover: #ff874d;
+    --nw-accent-text: #111315;
+    --nw-accent-subtle: #2d1b12;
+    --nw-link: #73b7ff;
+    --nw-link-visited: #9aa5b1;
+    --nw-border: #2d323a;
+    --nw-border-strong: #636d7a;
+    --nw-highlight: #332409;
+    --nw-highlight-border: #e09b2d;
+    --nw-highlight-text: #ffe2a8;
+    --nw-danger: #f2746e;
+    --nw-danger-subtle: #331817;
+    --nw-success: #4bc48b;
+    --nw-success-subtle: #112b1f;
+    --nw-focus: #f07135;
+
+    --nw-shadow-hover: 0 8px 24px -4px rgb(0 0 0 / 0.45);
+    --nw-shadow-popover: 0 14px 36px -6px rgb(0 0 0 / 0.6), 0 0 0 1px var(--nw-border);
+    --nw-shadow-modal: 0 28px 64px -12px rgb(0 0 0 / 0.72), 0 0 0 1px var(--nw-border);
+
+    --nw-depth-0: #f07135;
+    --nw-depth-1: #73b7ff;
+    --nw-depth-2: #4bc48b;
+    --nw-depth-3: #e0a832;
+    --nw-depth-4: #4dc2ca;
+    --nw-depth-5: #f07888;
+    --nw-depth-6: #8faac7;
+    --nw-depth-7: #a3bd57;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root[data-theme='auto'],
+    :host([data-theme='auto']),
+    [data-nw-root][data-theme='auto'] {
+      color-scheme: dark;
+      --nw-bg: #111315;
+      --nw-surface: #181b1f;
+      --nw-surface-raised: #21252b;
+      --nw-text: #eceae4;
+      --nw-text-muted: #a4a096;
+      --nw-accent: #f07135;
+      --nw-accent-hover: #ff874d;
+      --nw-accent-text: #111315;
+      --nw-accent-subtle: #2d1b12;
+      --nw-link: #73b7ff;
+      --nw-link-visited: #9aa5b1;
+      --nw-border: #2d323a;
+      --nw-border-strong: #636d7a;
+      --nw-highlight: #332409;
+      --nw-highlight-border: #e09b2d;
+      --nw-highlight-text: #ffe2a8;
+      --nw-danger: #f2746e;
+      --nw-danger-subtle: #331817;
+      --nw-success: #4bc48b;
+      --nw-success-subtle: #112b1f;
+      --nw-focus: #f07135;
+
+      --nw-shadow-hover: 0 8px 24px -4px rgb(0 0 0 / 0.45);
+      --nw-shadow-popover: 0 14px 36px -6px rgb(0 0 0 / 0.6), 0 0 0 1px var(--nw-border);
+      --nw-shadow-modal: 0 28px 64px -12px rgb(0 0 0 / 0.72), 0 0 0 1px var(--nw-border);
+
+      --nw-depth-0: #f07135;
+      --nw-depth-1: #73b7ff;
+      --nw-depth-2: #4bc48b;
+      --nw-depth-3: #e0a832;
+      --nw-depth-4: #4dc2ca;
+      --nw-depth-5: #f07888;
+      --nw-depth-6: #8faac7;
+      --nw-depth-7: #a3bd57;
+    }
+  }
+
+  /* =========================================================================
+     4. DENSITY HOOKS (compact | comfortable | spacious)
+     ========================================================================= */
+  :root[data-density='compact'],
+  :host([data-density='compact']),
+  [data-nw-root][data-density='compact'] {
+    --nw-density: 0.75;
+    --nw-row-py: 6px;
+    --nw-row-px: 12px;
+    --nw-row-gap: 4px;
+    --nw-card-pad: 12px;
+    --nw-section-gap: 16px;
+    --nw-nav-h: 44px;
+    --nw-comment-indent: 16px;
+    --nw-comment-gap: 8px;
+    --nw-rail-w: 1px;
+  }
+
+  :root[data-density='comfortable'],
+  :host([data-density='comfortable']),
+  [data-nw-root][data-density='comfortable'] {
+    --nw-density: 1;
+    --nw-row-py: 12px;
+    --nw-row-px: 16px;
+    --nw-row-gap: 6px;
+    --nw-card-pad: 16px;
+    --nw-section-gap: 24px;
+    --nw-nav-h: 52px;
+    --nw-comment-indent: 20px;
+    --nw-comment-gap: 12px;
+    --nw-rail-w: 2px;
+  }
+
+  :root[data-density='spacious'],
+  :host([data-density='spacious']),
+  [data-nw-root][data-density='spacious'] {
+    --nw-density: 1.3;
+    --nw-row-py: 18px;
+    --nw-row-px: 20px;
+    --nw-row-gap: 8px;
+    --nw-card-pad: 20px;
+    --nw-section-gap: 32px;
+    --nw-nav-h: 56px;
+    --nw-comment-indent: 26px;
+    --nw-comment-gap: 18px;
+    --nw-rail-w: 2px;
+  }
+
+  /* =========================================================================
+     5. RADIUS HOOKS (none | sm | md | lg)
+     ========================================================================= */
+  :root[data-radius='none'],
+  :host([data-radius='none']),
+  [data-nw-root][data-radius='none'] {
+    --nw-r-xs: 0px;
+    --nw-r-sm: 0px;
+    --nw-r-md: 0px;
+    --nw-r-lg: 0px;
+    --nw-r-btn: 0px;
+  }
+
+  :root[data-radius='sm'],
+  :host([data-radius='sm']),
+  [data-nw-root][data-radius='sm'] {
+    --nw-r-xs: 2px;
+    --nw-r-sm: 4px;
+    --nw-r-md: 4px;
+    --nw-r-lg: 6px;
+    --nw-r-btn: 4px;
+  }
+
+  :root[data-radius='md'],
+  :host([data-radius='md']),
+  [data-nw-root][data-radius='md'] {
+    --nw-r-xs: 4px;
+    --nw-r-sm: 6px;
+    --nw-r-md: 8px;
+    --nw-r-lg: 12px;
+    --nw-r-btn: 6px;
+  }
+
+  :root[data-radius='lg'],
+  :host([data-radius='lg']),
+  [data-nw-root][data-radius='lg'] {
+    --nw-r-xs: 6px;
+    --nw-r-sm: 8px;
+    --nw-r-md: 12px;
+    --nw-r-lg: 16px;
+    --nw-r-btn: 8px;
+  }
+
+  /* =========================================================================
+     6. LAYOUT HOOKS (list | cards | table)
+     ========================================================================= */
+  :root[data-layout='table'],
+  :host([data-layout='table']),
+  [data-nw-root][data-layout='table'] {
+    --nw-feed-cols: 1;
+    --nw-feed-gap: 0px;
+  }
+
+  :root[data-layout='list'],
+  :host([data-layout='list']),
+  [data-nw-root][data-layout='list'] {
+    --nw-feed-cols: 1;
+    --nw-feed-gap: 0px;
+  }
+
+  :root[data-layout='cards'],
+  :host([data-layout='cards']),
+  [data-nw-root][data-layout='cards'] {
+    --nw-feed-cols: 3;
+    --nw-feed-gap: 16px;
+  }
+
+  /* =========================================================================
+     7. TOUCH & ACCESSIBILITY MEDIA QUERIES
+     ========================================================================= */
+  @media (max-width: 640px) {
+    :root,
+    :host,
+    [data-nw-root] {
+      --nw-gutter: 16px;
+      --nw-touch-min: 44px;
+      --nw-comment-indent: 12px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root,
+    :host,
+    [data-nw-root] {
+      --nw-m-in: 0ms;
+      --nw-m-out: 0ms;
+      --nw-m-press: 0ms;
+      --nw-m-card: 0ms;
+      --nw-m-panel: 0ms;
+      --nw-m-enter: 0ms;
+    }
+  }
+
+  :root[data-motion='reduced'],
+  :host([data-motion='reduced']),
+  [data-nw-root][data-motion='reduced'],
+  :root[data-motion='off'],
+  :host([data-motion='off']),
+  [data-nw-root][data-motion='off'] {
+    --nw-m-in: 0ms;
+    --nw-m-out: 0ms;
+    --nw-m-press: 0ms;
+    --nw-m-card: 0ms;
+    --nw-m-panel: 0ms;
+    --nw-m-enter: 0ms;
+  }
+
+  @media (prefers-contrast: more) {
+    :root:not([data-preset='high-contrast-eink']),
+    :host(:not([data-preset='high-contrast-eink'])),
+    [data-nw-root]:not([data-preset='high-contrast-eink']) {
+      --nw-border: var(--nw-border-strong);
+      --nw-focus-w: 3px;
+    }
+  }
+
+  :root[data-contrast='more']:not([data-preset='high-contrast-eink']),
+  :host([data-contrast='more']:not([data-preset='high-contrast-eink'])),
+  [data-nw-root][data-contrast='more']:not([data-preset='high-contrast-eink']) {
+    --nw-border: var(--nw-border-strong);
+    --nw-focus-w: 3px;
+  }
+}

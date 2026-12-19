@@ -1,0 +1,8 @@
+node_modules
+.output
+.wxt
+tests/fixtures
+research
+package-lock.json
+coverage
+docs/BUILD-PLAN.md

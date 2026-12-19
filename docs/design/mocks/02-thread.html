@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en" data-preset="comments-first" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Newswire — Thread with Deep Comments</title>
+    <link rel="stylesheet" href="../tokens.css" />
+    <link rel="stylesheet" href="../presets.css" />
+    <link rel="stylesheet" href="mock-ui.css" />
+    <style>
+      .nw-ancestor-popover {
+        margin: 8px 0 12px;
+        padding: 12px 14px;
+        background: var(--nw-surface);
+        border: 1px solid var(--nw-border-strong);
+        border-radius: var(--nw-r-md);
+        box-shadow: var(--nw-shadow-popover);
+      }
+      .nw-ancestor-popover__head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 8px;
+        font-size: var(--nw-text-xs);
+        font-weight: var(--nw-weight-semibold);
+        color: var(--nw-text-muted);
+      }
+      .nw-ancestor-row {
+        padding: 6px 10px;
+        border-left: 2px solid var(--nw-accent);
+        background: var(--nw-surface-raised);
+        font-size: var(--nw-text-xs);
+        margin-bottom: 6px;
+        border-radius: 0 var(--nw-r-xs) var(--nw-r-xs) 0;
+      }
+      .nw-reply-box {
+        margin-top: 12px;
+        padding: 12px;
+        border: 1px solid var(--nw-border-strong);
+        border-radius: var(--nw-r-sm);
+        background: var(--nw-bg);
+      }
+      .nw-reply-box textarea {
+        width: 100%;
+        min-height: 84px;
+        padding: 10px;
+        border: 1px solid var(--nw-border);
+        border-radius: var(--nw-r-xs);
+        background: var(--nw-surface);
+        resize: vertical;
+        font-size: var(--nw-text-sm);
+        line-height: 1.5;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="nw-topbar">
+      <div class="nw-topbar__inner">
+        <a class="nw-brand" href="01-feed.html">
+          <span class="nw-brand__mark" aria-hidden="true">N</span>
+          <span>Newswire</span>
+        </a>
+        <nav class="nw-nav" aria-label="Feeds">
+          <a class="nw-nav__item" href="01-feed.html">Top</a>
+          <a class="nw-nav__item" href="#new">New</a>
+          <a class="nw-nav__item" href="#best">Best</a>
+          <a class="nw-nav__item" href="#ask">Ask</a>
+          <a class="nw-nav__item" href="06-offline-cache.html">Saved</a>
+        </nav>
+        <div class="nw-topbar__tools">
+          <select id="nw-preset-select" class="nw-select" aria-label="Switch preset">
+            <option value="classic-plus">Classic+</option>
+            <option value="compact">Compact</option>
+            <option value="reader">Reader</option>
+            <option value="comments-first" selected>Comments-first</option>
+            <option value="content-first">Content-first</option>
+            <option value="night-amoled">Night / AMOLED</option>
+            <option value="high-contrast-eink">High-contrast / E-ink</option>
+            <option value="focus">Focus</option>
+          </select>
+          <button
+            id="nw-theme-toggle"
+            class="nw-icon-btn"
+            type="button"
+            aria-label="Toggle dark mode"
+            aria-pressed="false"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+          </button>
+          <a class="nw-icon-btn" href="05-options.html" aria-label="Open settings">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="3" />
+              <path
+                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"
+              />
+            </svg>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="nw-main nw-shell">
+      <!-- Story Header -->
+      <section class="nw-thread-header" aria-label="Story header">
+        <div
+          style="
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            font-size: var(--nw-text-xs);
+            color: var(--nw-text-muted);
+          "
+        >
+          <svg class="nw-favicon" viewBox="0 0 16 16" aria-hidden="true">
+            <rect width="16" height="16" rx="3" fill="#0F4C81" />
+            <path
+              d="M4 5.5h8M4 8.5h6M4 11.5h4"
+              stroke="#FFF"
+              stroke-width="1.5"
+              stroke-linecap="round"
+            />
+          </svg>
+          <span>sqlite.org</span>
+          <span>·</span>
+          <span class="nw-tabular">7 min read</span>
+          <span class="nw-badge nw-badge--ok">Cached offline</span>
+        </div>
+        <h1>SQLite on NVMe: Why fsync Latency Drops 4× with WAL2 Checkpointing</h1>
+        <div
+          style="
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 12px;
+          "
+        >
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              gap: 10px;
+              flex-wrap: wrap;
+              font-size: var(--nw-text-xs);
+              color: var(--nw-text-muted);
+            "
+          >
+            <button
+              class="nw-vote"
+              style="flex-direction: row; min-height: 30px; padding: 0 10px"
+              type="button"
+              aria-pressed="true"
+              aria-label="Remove upvote"
+            >
+              <svg
+                width="10"
+                height="10"
+                viewBox="0 0 12 12"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M6 2L11 10H1L6 2Z" />
+              </svg>
+              <span class="nw-tabular">418</span>
+            </button>
+            <span>by <strong>drh_fan</strong></span>
+            <span class="nw-tabular">2h ago</span>
+            <span class="nw-tabular">184 comments</span>
+            <span class="nw-badge nw-badge--new">14 new since 14:10</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+            <a class="nw-btn nw-btn--primary nw-btn--sm" href="03-split-view.html"
+              >Open split view</a
+            >
+            <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">Save thread</button>
+            <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">Watch replies</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Local AI Summary with Comment Citations -->
+      <section class="nw-summary-box" aria-label="Thread summary">
+        <div class="nw-summary-box__head">
+          <div>
+            <span class="nw-summary-box__title">Thread summary</span>
+            <span
+              style="font-size: var(--nw-text-xs); color: var(--nw-text-muted); margin-left: 8px"
+              >Generated on-device with Chrome Summarizer · 4 cited comments</span
+            >
+          </div>
+          <div style="display: flex; gap: 6px">
+            <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">
+              Regenerate summary
+            </button>
+            <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">Hide summary</button>
+          </div>
+        </div>
+        <ul>
+          <li>
+            WAL2 eliminates the long-reader checkpoint stall by alternating between two log files
+            once the threshold is crossed <a class="nw-cite" href="#c-41290418">#41290418</a>.
+          </li>
+          <li>
+            Operators note that <code>synchronous=NORMAL</code> already avoids per-commit fsync on
+            WAL, making the biggest win predictability on p99 tail latency rather than mean
+            throughput <a class="nw-cite" href="#c-41290452">#41290452</a>.
+          </li>
+          <li>
+            A minority cautions that WAL2 remains on a separate SQLite branch and breaks existing
+            backup tools that assume a single <code>-wal</code> sidecar
+            <a class="nw-cite" href="#c-41290509">#41290509</a>
+            <a class="nw-cite" href="#c-41290531">#41290531</a>.
+          </li>
+        </ul>
+      </section>
+
+      <!-- Thread Controls -->
+      <div class="nw-subbar">
+        <div class="nw-subbar__group">
+          <div class="nw-pill-group" role="group" aria-label="Filter comments">
+            <button class="nw-pill" type="button" aria-pressed="true">All (184)</button>
+            <button class="nw-pill" type="button" aria-pressed="false">New (14)</button>
+            <button class="nw-pill" type="button" aria-pressed="false">OP (6)</button>
+            <button class="nw-pill" type="button" aria-pressed="false">Tagged (3)</button>
+          </div>
+          <select class="nw-select" aria-label="Sort comments">
+            <option selected>HN rank</option>
+            <option>Newest</option>
+            <option>Oldest</option>
+            <option>Most replies</option>
+          </select>
+          <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">
+            Collapse unchanged
+          </button>
+        </div>
+        <div style="min-width: 220px; flex: 0 1 260px">
+          <label class="nw-sr-only" for="thread-search">Search in thread</label>
+          <input
+            id="thread-search"
+            class="nw-input"
+            style="min-height: 34px"
+            type="search"
+            placeholder="Search in thread"
+          />
+        </div>
+      </div>
+
+      <!-- Deep Comment Tree -->
+      <section class="nw-comment-list" aria-label="Comments">
+        <!-- Depth 0 -->
+        <article id="c-41290418" class="nw-comment" data-depth="0" style="--depth: 0">
+          <header class="nw-comment__head">
+            <span class="nw-depth-tag">D0</span>
+            <a class="nw-comment__author" href="#u-k_lind">k_lind</a>
+            <span class="nw-badge">Storage kernel dev</span>
+            <span class="nw-tabular">1h ago</span>
+            <span>·</span>
+            <span class="nw-tabular">4 replies</span>
+          </header>
+          <div class="nw-comment__body">
+            <p>
+              The subtle part most benchmarks miss is how Linux's ext4 journal interacts with a
+              single growing <code>-wal</code> file when an analytical query holds an old read mark
+              for 30 seconds. Checkpointing cannot wrap around to frame 0, so the WAL grows
+              unbounded until that reader closes.
+            </p>
+            <p>
+              Switching to dual WAL files means new writers immediately flip to
+              <code>-wal2</code> while the old reader drains <code>-wal1</code>. Once the reader
+              finishes, the entire first file truncates cleanly without blocking writers.
+            </p>
+          </div>
+          <footer class="nw-comment__foot">
+            <button class="nw-text-action" type="button">Upvote</button>
+            <button class="nw-text-action" type="button">Reply</button>
+            <button class="nw-text-action" type="button">Collapse thread</button>
+            <button class="nw-text-action" type="button">Copy link</button>
+          </footer>
+        </article>
+
+        <!-- Depth 1 (OP) -->
+        <article id="c-41290452" class="nw-comment" data-depth="1" style="--depth: 1">
+          <header class="nw-comment__head">
+            <span class="nw-depth-tag">D1</span>
+            <a class="nw-comment__author" href="#u-drh_fan">drh_fan</a>
+            <span class="nw-badge nw-badge--op">OP</span>
+            <span class="nw-tabular">52m ago</span>
+          </header>
+          <div class="nw-comment__body">
+            <blockquote>
+              Checkpointing cannot wrap around to frame 0, so the WAL grows unbounded until that
+              reader closes.
+            </blockquote>
+            <p>
+              Exactly. In our trace, p50 stayed near 0.4ms on both configurations, but p99.9 dropped
+              from 84ms to 19ms once we enabled <code>PRAGMA journal_mode=wal2</code> with a 64 MB
+              auto-checkpoint cap:
+            </p>
+            <pre><code>PRAGMA journal_mode = wal2;
+PRAGMA synchronous = NORMAL;
+PRAGMA wal_autocheckpoint = 16384;</code></pre>
+          </div>
+          <footer class="nw-comment__foot">
+            <button class="nw-text-action" type="button">Upvote</button>
+            <button class="nw-text-action" type="button">Reply</button>
+            <button class="nw-text-action" type="button">Show parent</button>
+            <button class="nw-text-action" type="button">Collapse thread</button>
+          </footer>
+        </article>
+
+        <!-- Depth 2 (New since last visit) -->
+        <article
+          id="c-41290509"
+          class="nw-comment nw-comment--new"
+          data-depth="2"
+          style="--depth: 2"
+        >
+          <header class="nw-comment__head">
+            <span class="nw-depth-tag">D2</span>
+            <a class="nw-comment__author" href="#u-ben_l">ben_l</a>
+            <span class="nw-badge nw-badge--new">New</span>
+            <span class="nw-tabular">19m ago</span>
+          </header>
+          <div class="nw-comment__body">
+            <p>
+              Worth noting for anyone running Litestream or custom point-in-time recovery: WAL2 is
+              still maintained on the <code>begin-concurrent</code> / <code>wal2</code> branch
+              rather than mainline releases, and replication daemons that tail a single
+              <code>-wal</code> file descriptor need explicit dual-file support.
+            </p>
+          </div>
+          <footer class="nw-comment__foot">
+            <button class="nw-text-action" type="button">Upvote</button>
+            <button class="nw-text-action" type="button">Reply</button>
+            <button class="nw-text-action" type="button">Show parent</button>
+            <button class="nw-text-action" type="button">Collapse thread</button>
+          </footer>
+        </article>
+
+        <!-- Depth 3 with Ancestor Popover & Inline Reply Composer -->
+        <article
+          id="c-41290531"
+          class="nw-comment nw-comment--new"
+          data-depth="3"
+          style="--depth: 3"
+        >
+          <header class="nw-comment__head">
+            <span class="nw-depth-tag">D3</span>
+            <a class="nw-comment__author" href="#u-marta_db">marta_db</a>
+            <span class="nw-badge nw-badge--new">New</span>
+            <span class="nw-tabular">11m ago</span>
+          </header>
+
+          <!-- Ancestor lookup popover (open state preview) -->
+          <aside class="nw-ancestor-popover" aria-label="Parent chain">
+            <div class="nw-ancestor-popover__head">
+              <span>Parent chain (3 levels)</span>
+              <button class="nw-text-action" type="button">Close</button>
+            </div>
+            <div class="nw-ancestor-row">
+              <strong>k_lind</strong> (D0): Switching to dual WAL files means new writers
+              immediately flip to -wal2 while the old reader drains -wal1.
+            </div>
+            <div class="nw-ancestor-row">
+              <strong>drh_fan [OP]</strong> (D1): p99.9 dropped from 84ms to 19ms once we enabled
+              PRAGMA journal_mode=wal2...
+            </div>
+          </aside>
+
+          <div class="nw-comment__body">
+            <p>
+              We patched our snapshotter last autumn to inspect both <code>-wal</code> and
+              <code>-wal2</code> headers via <code>sqlite3_file_control</code>. Took roughly 180
+              lines of Go and has run across 400 tenant databases without a single corrupt frame.
+            </p>
+          </div>
+          <footer class="nw-comment__foot">
+            <button class="nw-text-action" type="button">Upvote</button>
+            <button
+              class="nw-text-action"
+              type="button"
+              style="color: var(--nw-accent); font-weight: 600"
+            >
+              Replying
+            </button>
+            <button class="nw-text-action" type="button">Show parent</button>
+            <button class="nw-text-action" type="button">Collapse thread</button>
+          </footer>
+
+          <!-- Inline Reply Composer -->
+          <form class="nw-reply-box" aria-label="Write a reply">
+            <label class="nw-sr-only" for="reply-input">Write a reply</label>
+            <textarea id="reply-input" placeholder="Write a reply">
+Did you have to disable PASSIVE checkpoints during snapshot upload, or did SQLite's read lock on -wal1 suffice?</textarea>
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 8px;
+                margin-top: 8px;
+              "
+            >
+              <span style="font-size: var(--nw-text-xs); color: var(--nw-text-muted)"
+                >Sends through your signed-in HN session.</span
+              >
+              <div style="display: flex; gap: 6px">
+                <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">Cancel</button>
+                <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">Preview</button>
+                <button class="nw-btn nw-btn--primary nw-btn--sm" type="submit">Post reply</button>
+              </div>
+            </div>
+          </form>
+        </article>
+
+        <!-- Depth 4 -->
+        <article class="nw-comment" data-depth="4" style="--depth: 4">
+          <header class="nw-comment__head">
+            <span class="nw-depth-tag">D4</span>
+            <a class="nw-comment__author" href="#u-nils_p">nils_p</a>
+            <span class="nw-tabular">7m ago</span>
+          </header>
+          <div class="nw-comment__body">
+            <p>
+              Holding a read transaction on the inactive log is enough as long as the uploader
+              completes before the active log fills twice. We emit an alert if any upload exceeds 20
+              seconds.
+            </p>
+          </div>
+          <footer class="nw-comment__foot">
+            <button class="nw-text-action" type="button">Upvote</button>
+            <button class="nw-text-action" type="button">Reply</button>
+            <button class="nw-text-action" type="button">Collapse thread</button>
+          </footer>
+        </article>
+
+        <!-- Depth 1 Tombstone -->
+        <div class="nw-comment nw-comment--tombstone" data-depth="1" style="--depth: 1">
+          <span>[deleted comment]</span>
+        </div>
+
+        <!-- Depth 0 Collapsed Branch -->
+        <div class="nw-comment nw-comment--collapsed" data-depth="0" style="--depth: 0">
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              gap: 8px;
+              flex-wrap: wrap;
+              font-size: var(--nw-text-xs);
+              color: var(--nw-text-muted);
+            "
+          >
+            <span class="nw-depth-tag">D0</span>
+            <strong style="color: var(--nw-text)">r_chen</strong>
+            <span>1h ago</span>
+            <span class="nw-badge nw-tabular">+14 replies</span>
+            <span>No new comments since last visit</span>
+          </div>
+          <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">Expand branch</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Floating Root Jump Dock -->
+    <nav class="nw-jump-dock" aria-label="Thread navigation">
+      <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button" title="Previous root ([)">
+        ↑ Root
+      </button>
+      <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button" title="Next root (])">
+        ↓ Root
+      </button>
+      <button class="nw-btn nw-btn--primary nw-btn--sm" type="button" title="Next new comment (n)">
+        Next new (14)
+      </button>
+    </nav>
+
+    <script src="mock-switcher.js"></script>
+  </body>
+</html>

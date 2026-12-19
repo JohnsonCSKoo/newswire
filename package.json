@@ -1,0 +1,60 @@
+{
+  "name": "newswire",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Newswire: a configurable Hacker News reader (Chrome MV3 extension).",
+  "type": "module",
+  "engines": {
+    "node": ">=22.11"
+  },
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "zip": "wxt zip",
+    "postinstall": "wxt prepare",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . && prettier --check .",
+    "lint:fix": "eslint . --fix && prettier --write .",
+    "format": "prettier --write .",
+    "icons": "node scripts/generate-icons.mjs",
+    "fonts": "node scripts/build-fonts.mjs",
+    "fixtures": "node scripts/capture-fixtures.mjs",
+    "check:manifest": "node scripts/check-manifest.mjs",
+    "check:csp": "node scripts/check-hn-csp.mjs",
+    "rules": "node scripts/build-csp-rules.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/newsreader": "^5.3.1",
+    "@fontsource-variable/source-serif-4": "^5.3.2",
+    "@preact/preset-vite": "^2.10.6",
+    "@types/chrome": "^0.3.10",
+    "@types/dompurify": "^3.0.5",
+    "@types/node": "^22.20.8",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.2.0",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^26.1.0",
+    "pngjs": "^7.0.0",
+    "prettier": "^3.10.3",
+    "puppeteer-core": "^26.3.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^6.4.6",
+    "vitest": "^4.1.12",
+    "wxt": "^0.21.5"
+  },
+  "dependencies": {
+    "@mozilla/readability": "^0.6.0",
+    "defuddle": "^0.19.13",
+    "dompurify": "^3.5.1",
+    "idb": "^8.0.4",
+    "minisearch": "^7.2.0",
+    "preact": "^11.3.0"
+  }
+}

@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="en" data-preset="classic-plus" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Newswire — Settings &amp; Presets</title>
+    <link rel="stylesheet" href="../tokens.css" />
+    <link rel="stylesheet" href="../presets.css" />
+    <link rel="stylesheet" href="mock-ui.css" />
+    <style>
+      .nw-opt-layout {
+        max-width: 1380px;
+        margin: 0 auto;
+        padding: 20px var(--nw-gutter) 48px;
+        display: grid;
+        grid-template-columns: 184px minmax(0, 1fr) 390px;
+        gap: 24px;
+        align-items: start;
+      }
+
+      .nw-opt-nav {
+        position: sticky;
+        top: calc(var(--nw-nav-h) + 20px);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .nw-opt-nav a {
+        display: flex;
+        align-items: center;
+        min-height: 36px;
+        padding: 0 12px;
+        border-radius: var(--nw-r-xs);
+        text-decoration: none;
+        font-size: var(--nw-text-sm);
+        color: var(--nw-text-muted);
+        font-weight: var(--nw-weight-medium);
+      }
+      .nw-opt-nav a:hover {
+        background: var(--nw-surface-raised);
+        color: var(--nw-text);
+      }
+      .nw-opt-nav a[aria-current='page'] {
+        background: var(--nw-surface);
+        color: var(--nw-text);
+        font-weight: var(--nw-weight-semibold);
+        border: 1px solid var(--nw-border);
+      }
+
+      .nw-preset-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 24px;
+      }
+
+      .nw-preset-card {
+        text-align: left;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 14px;
+        border: 1px solid var(--nw-border);
+        border-radius: var(--nw-r-md);
+        background: var(--nw-surface);
+        cursor: pointer;
+        transition:
+          transform var(--nw-m-card) var(--nw-ease),
+          border-color var(--nw-m-card) var(--nw-ease),
+          box-shadow var(--nw-m-card) var(--nw-ease);
+      }
+      @media (hover: hover) and (pointer: fine) {
+        .nw-preset-card:hover {
+          transform: translateY(-2px);
+          border-color: var(--nw-border-strong);
+          box-shadow: var(--nw-shadow-hover);
+        }
+      }
+      .nw-preset-card[aria-pressed='true'] {
+        border-color: var(--nw-accent);
+        box-shadow: inset 0 0 0 1px var(--nw-accent);
+      }
+
+      .nw-swatch-bar {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .nw-swatch-dot {
+        width: 16px;
+        height: 16px;
+        border-radius: 3px;
+        border: 1px solid rgb(128 128 128 / 0.35);
+      }
+
+      .nw-setting-group {
+        background: var(--nw-surface);
+        border: 1px solid var(--nw-border);
+        border-radius: var(--nw-r-md);
+        margin-bottom: 16px;
+        overflow: hidden;
+      }
+      .nw-setting-group__head {
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--nw-border);
+        background: var(--nw-surface-raised);
+        font-size: var(--nw-text-sm);
+        font-weight: var(--nw-weight-semibold);
+      }
+      .nw-setting-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--nw-border);
+      }
+      .nw-setting-row:last-child {
+        border-bottom: 0;
+      }
+      .nw-setting-label {
+        font-size: var(--nw-text-sm);
+        font-weight: var(--nw-weight-medium);
+        display: block;
+      }
+      .nw-setting-hint {
+        font-size: var(--nw-text-xs);
+        color: var(--nw-text-muted);
+        margin-top: 2px;
+        display: block;
+      }
+
+      .nw-preview-pane {
+        position: sticky;
+        top: calc(var(--nw-nav-h) + 20px);
+        border: 1px solid var(--nw-border-strong);
+        border-radius: var(--nw-r-md);
+        background: var(--nw-bg);
+        overflow: hidden;
+      }
+      .nw-preview-pane__head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 14px;
+        background: var(--nw-surface);
+        border-bottom: 1px solid var(--nw-border);
+        font-size: var(--nw-text-xs);
+        font-weight: var(--nw-weight-semibold);
+      }
+      .nw-preview-pane__body {
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .nw-contrast-row {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .nw-token-chip {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 8px 10px;
+        border: 1px solid var(--nw-border);
+        border-radius: var(--nw-r-xs);
+        background: var(--nw-bg);
+        font-size: var(--nw-text-xs);
+      }
+
+      @media (max-width: 1120px) {
+        .nw-opt-layout {
+          grid-template-columns: 160px minmax(0, 1fr);
+        }
+        .nw-preview-pane {
+          position: static;
+          grid-column: 1 / -1;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .nw-opt-layout {
+          display: flex;
+          flex-direction: column;
+          padding: 14px;
+          gap: 16px;
+        }
+        .nw-opt-nav {
+          position: static;
+          flex-direction: row;
+          overflow-x: auto;
+          width: 100%;
+          padding-bottom: 4px;
+        }
+        .nw-opt-nav a {
+          min-height: 44px;
+          white-space: nowrap;
+        }
+        .nw-preset-grid {
+          grid-template-columns: 1fr;
+        }
+        .nw-contrast-row {
+          grid-template-columns: 1fr;
+        }
+        .nw-setting-row {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="nw-topbar nw-topbar--wide">
+      <div class="nw-topbar__inner">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <a class="nw-brand" href="01-feed.html">
+            <span class="nw-brand__mark" aria-hidden="true">N</span>
+            <span>Newswire Settings</span>
+          </a>
+        </div>
+        <div class="nw-topbar__tools">
+          <select id="nw-preset-select" class="nw-select" aria-label="Switch preset">
+            <option value="classic-plus">Classic+</option>
+            <option value="compact">Compact</option>
+            <option value="reader">Reader</option>
+            <option value="comments-first">Comments-first</option>
+            <option value="content-first">Content-first</option>
+            <option value="night-amoled">Night / AMOLED</option>
+            <option value="high-contrast-eink">High-contrast / E-ink</option>
+            <option value="focus">Focus</option>
+          </select>
+          <button
+            id="nw-theme-toggle"
+            class="nw-icon-btn"
+            type="button"
+            aria-label="Toggle dark mode"
+            aria-pressed="false"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+          </button>
+          <button class="nw-btn nw-btn--secondary nw-btn--sm nw-hide-mobile" type="button">
+            Preview on HN
+          </button>
+          <button class="nw-btn nw-btn--primary nw-btn--sm" type="button">Save changes</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="nw-opt-layout nw-shell">
+      <!-- Left Settings Navigation -->
+      <nav class="nw-opt-nav" aria-label="Settings sections">
+        <a href="#presets" aria-current="page">Presets</a>
+        <a href="#appearance">Appearance</a>
+        <a href="#layout">Layout</a>
+        <a href="#reading">Reading</a>
+        <a href="#threads">Threads</a>
+        <a href="06-offline-cache.html">Offline</a>
+        <a href="#ai">AI summaries</a>
+        <a href="#filters">Filters</a>
+        <a href="#shortcuts">Shortcuts</a>
+        <a href="#backup">Backup</a>
+      </nav>
+
+      <!-- Center Settings Workspace -->
+      <main>
+        <div
+          style="
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 14px;
+          "
+        >
+          <h1
+            style="
+              margin: 0;
+              font-size: var(--nw-text-xl);
+              letter-spacing: var(--nw-tracking-tight);
+            "
+          >
+            Presets
+          </h1>
+          <div style="display: flex; gap: 8px">
+            <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">Import preset</button>
+            <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">Export preset</button>
+          </div>
+        </div>
+
+        <div class="nw-preset-grid" role="group" aria-label="Built-in presets">
+          <button
+            class="nw-preset-card"
+            type="button"
+            data-pick-preset="classic-plus"
+            aria-pressed="true"
+          >
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                width: 100%;
+              "
+            >
+              <strong>Classic+</strong>
+              <div class="nw-swatch-bar" aria-hidden="true">
+                <span class="nw-swatch-dot" style="background: #f6f6ef"></span>
+                <span class="nw-swatch-dot" style="background: #141412"></span>
+                <span class="nw-swatch-dot" style="background: #b53b00"></span>
+              </div>
+            </div>
+            <span
+              style="font-size: var(--nw-text-xs); color: var(--nw-text-muted); line-height: 1.45"
+              >HN table rows on warm paper with modern type, collapse memory, and split reading on
+              demand.</span
+            >
+            <div style="display: flex; gap: 6px; flex-wrap: wrap">
+              <span class="nw-badge">Table</span><span class="nw-badge">Compact</span
+              ><span class="nw-badge">50/50 split</span>
+            </div>
+          </button>
+
+          <button
+            class="nw-preset-card"
+            type="button"
+            data-pick-preset="compact"
+            aria-pressed="false"
+          >
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                width: 100%;
+              "
+            >
+              <strong>Compact</strong>
+              <div class="nw-swatch-bar" aria-hidden="true">
+                <span class="nw-swatch-dot" style="background: #faf9f6"></span>
+                <span class="nw-swatch-dot" style="background: #181715"></span>
+                <span class="nw-swatch-dot" style="background: #12529c"></span>
+              </div>
+            </div>
+            <span
+              style="font-size: var(--nw-text-xs); color: var(--nw-text-muted); line-height: 1.45"
+              >Single-line full-width rows with tabular scores, inline favicons, and tight 16px
+              thread rails.</span
+            >
+            <div style="display: flex; gap: 6px; flex-wrap: wrap">
+              <span class="nw-badge">Table 100%</span><span class="nw-badge">0.88×</span
+              ><span class="nw-badge">Colour rails</span>
+            </div>
+          </button>
+
+          <button
+            class="nw-preset-card"
+            type="button"
+            data-pick-preset="reader"
+            aria-pressed="false"
+          >
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                width: 100%;
+              "
+            >
+              <strong>Reader</strong>
+              <div class="nw-swatch-bar" aria-hidden="true">
+                <span class="nw-swatch-dot" style="background: #fcfbf8"></span>
+                <span class="nw-swatch-dot" style="background: #1d1b18"></span>
+                <span class="nw-swatch-dot" style="background: #9e3a14"></span>
+              </div>
+            </div>
+            <span
+              style="font-size: var(--nw-text-xs); color: var(--nw-text-muted); line-height: 1.45"
+              >Single 66ch editorial column in Newsreader and Source Serif 4 with generous air and
+              inline reading.</span
+            >
+            <div style="display: flex; gap: 6px; flex-wrap: wrap">
+              <span class="nw-badge">680px serif</span><span class="nw-badge">Spacious</span
+              ><span class="nw-badge">Inline</span>
+            </div>
+          </button>
+
+          <button
+            class="nw-preset-card"
+            type="button"
+            data-pick-preset="comments-first"
+            aria-pressed="false"
+          >
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                width: 100%;
+              "
+            >
+              <strong>Comments-first</strong>
+              <div class="nw-swatch-bar" aria-hidden="true">
+                <span class="nw-swatch-dot" style="background: #faf9f6"></span>
+                <span class="nw-swatch-dot" style="background: #bd3f00"></span>
+                <span class="nw-swatch-dot" style="background: #176640"></span>
+              </div>
+            </div>
+            <span
+              style="font-size: var(--nw-text-xs); color: var(--nw-text-muted); line-height: 1.45"
+              >Discussion-led view with 2px colour depth rails, new-reply focus, and a 38/62
+              comments-dominant split.</span
+            >
+            <div style="display: flex; gap: 6px; flex-wrap: wrap">
+              <span class="nw-badge">List</span><span class="nw-badge">2px rails</span
+              ><span class="nw-badge">38/62 split</span>
+            </div>
+          </button>
+
+          <button
+            class="nw-preset-card"
+            type="button"
+            data-pick-preset="content-first"
+            aria-pressed="false"
+          >
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                width: 100%;
+              "
+            >
+              <strong>Content-first</strong>
+              <div class="nw-swatch-bar" aria-hidden="true">
+                <span class="nw-swatch-dot" style="background: #ffffff"></span>
+                <span class="nw-swatch-dot" style="background: #181715"></span>
+                <span class="nw-swatch-dot" style="background: #bd3f00"></span>
+              </div>
+            </div>
+            <span
+              style="font-size: var(--nw-text-xs); color: var(--nw-text-muted); line-height: 1.45"
+              >Multi-column card grid with lead thumbnails, reading times, and a 64/36
+              article-dominant split.</span
+            >
+            <div style="display: flex; gap: 6px; flex-wrap: wrap">
+              <span class="nw-badge">Cards</span><span class="nw-badge">Thumbnails</span
+              ><span class="nw-badge">64/36 split</span>
+            </div>
+          </button>
+
+          <button
+            class="nw-preset-card"
+            type="button"
+            data-pick-preset="night-amoled"
+            aria-pressed="false"
+          >
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                width: 100%;
+              "
+            >
+              <strong>Night / AMOLED</strong>
+              <div class="nw-swatch-bar" aria-hidden="true">
+                <span class="nw-swatch-dot" style="background: #000000"></span>
+                <span class="nw-swatch-dot" style="background: #e8e6e0"></span>
+                <span class="nw-swatch-dot" style="background: #ec6e32"></span>
+              </div>
+            </div>
+            <span
+              style="font-size: var(--nw-text-xs); color: var(--nw-text-muted); line-height: 1.45"
+              >True black ground, dimmed thumbnails, and low-glare warm ink tuned for OLED
+              displays.</span
+            >
+            <div style="display: flex; gap: 6px; flex-wrap: wrap">
+              <span class="nw-badge">OLED black</span><span class="nw-badge">Dimmed media</span>
+            </div>
+          </button>
+
+          <button
+            class="nw-preset-card"
+            type="button"
+            data-pick-preset="high-contrast-eink"
+            aria-pressed="false"
+          >
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                width: 100%;
+              "
+            >
+              <strong>High-contrast / E-ink</strong>
+              <div class="nw-swatch-bar" aria-hidden="true">
+                <span class="nw-swatch-dot" style="background: #ffffff"></span>
+                <span class="nw-swatch-dot" style="background: #000000"></span>
+                <span class="nw-swatch-dot" style="background: #003b8e"></span>
+              </div>
+            </div>
+            <span
+              style="font-size: var(--nw-text-xs); color: var(--nw-text-muted); line-height: 1.45"
+              >Pure black on white at 21:1, Atkinson Hyperlegible type, patterned depth rails, and
+              zero motion.</span
+            >
+            <div style="display: flex; gap: 6px; flex-wrap: wrap">
+              <span class="nw-badge">21:1 AAA</span><span class="nw-badge">Zero motion</span>
+            </div>
+          </button>
+
+          <button
+            class="nw-preset-card"
+            type="button"
+            data-pick-preset="focus"
+            aria-pressed="false"
+          >
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                width: 100%;
+              "
+            >
+              <strong>Focus</strong>
+              <div class="nw-swatch-bar" aria-hidden="true">
+                <span class="nw-swatch-dot" style="background: #f7f7f5"></span>
+                <span class="nw-swatch-dot" style="background: #1b1c1b"></span>
+                <span class="nw-swatch-dot" style="background: #2f4858"></span>
+              </div>
+            </div>
+            <span
+              style="font-size: var(--nw-text-xs); color: var(--nw-text-muted); line-height: 1.45"
+              >Scores, ranks, and counters hidden, auto-hide read on, calm slate chrome in a 720px
+              column.</span
+            >
+            <div style="display: flex; gap: 6px; flex-wrap: wrap">
+              <span class="nw-badge">No counters</span><span class="nw-badge">Auto-hide read</span>
+            </div>
+          </button>
+        </div>
+
+        <!-- Atomic Appearance & WCAG AA Guard -->
+        <section class="nw-setting-group" id="appearance" aria-label="Appearance overrides">
+          <div class="nw-setting-group__head">Appearance overrides</div>
+          <div class="nw-setting-row">
+            <div>
+              <span class="nw-setting-label">Density</span>
+              <span class="nw-setting-hint"
+                >Controls row padding, comment indent, and rail thickness.</span
+              >
+            </div>
+            <div class="nw-pill-group" role="group" aria-label="Density">
+              <button class="nw-pill" type="button" aria-pressed="true">Compact</button>
+              <button class="nw-pill" type="button" aria-pressed="false">Comfortable</button>
+              <button class="nw-pill" type="button" aria-pressed="false">Spacious</button>
+            </div>
+          </div>
+          <div class="nw-setting-row">
+            <div>
+              <label class="nw-setting-label" for="font-scale">Font scale</label>
+              <span class="nw-setting-hint"
+                >Multiplies base rem sizes across feed, comments, and reader.</span
+              >
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px">
+              <input
+                id="font-scale"
+                type="range"
+                min="85"
+                max="140"
+                value="100"
+                style="width: 130px; accent-color: var(--nw-accent)"
+              />
+              <span
+                class="nw-mono nw-tabular"
+                style="font-size: var(--nw-text-xs); min-width: 40px; text-align: right"
+                >100%</span
+              >
+            </div>
+          </div>
+          <div class="nw-setting-row" style="flex-direction: column; align-items: stretch">
+            <div
+              style="display: flex; align-items: center; justify-content: space-between; gap: 8px"
+            >
+              <div>
+                <span class="nw-setting-label">Color tokens</span>
+                <span class="nw-setting-hint">Must pass 4.5:1 WCAG AA before saving.</span>
+              </div>
+              <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">
+                Auto-fix contrast
+              </button>
+            </div>
+            <div class="nw-contrast-row">
+              <div class="nw-token-chip">
+                <span>Text / Ground</span>
+                <span class="nw-badge nw-badge--ok nw-tabular">17.0:1 AAA</span>
+              </div>
+              <div class="nw-token-chip">
+                <span>Muted / Ground</span>
+                <span class="nw-badge nw-badge--ok nw-tabular">6.9:1 AA+</span>
+              </div>
+              <div class="nw-token-chip">
+                <span>Accent / Surface</span>
+                <span class="nw-badge nw-badge--ok nw-tabular">5.4:1 AA</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Right Live Preview Pane -->
+      <aside class="nw-preview-pane" aria-label="Live preview">
+        <div class="nw-preview-pane__head">
+          <span>Live preview</span>
+          <div class="nw-pill-group">
+            <button class="nw-pill" type="button" aria-pressed="true">Feed</button>
+            <button class="nw-pill" type="button" aria-pressed="false">Thread</button>
+          </div>
+        </div>
+        <div class="nw-preview-pane__body">
+          <div class="nw-feed" style="grid-template-columns: 1fr">
+            <div class="nw-story" style="grid-template-columns: auto minmax(0, 1fr)">
+              <span class="nw-story__rank nw-tabular">1</span>
+              <div class="nw-story__body">
+                <div class="nw-story__title-row">
+                  <a class="nw-story__title" href="#p1" style="font-size: var(--nw-text-sm)"
+                    >SQLite on NVMe: Why fsync Latency Drops 4× with WAL2</a
+                  >
+                  <span class="nw-story__domain">sqlite.org</span>
+                </div>
+                <div class="nw-story__meta">
+                  <span class="nw-score-stat">418 pts</span>
+                  <span>drh_fan</span>
+                  <span class="nw-badge nw-badge--new">+14 new</span>
+                </div>
+              </div>
+            </div>
+            <div class="nw-story" style="grid-template-columns: auto minmax(0, 1fr)">
+              <span class="nw-story__rank nw-tabular">2</span>
+              <div class="nw-story__body">
+                <div class="nw-story__title-row">
+                  <a class="nw-story__title" href="#p2" style="font-size: var(--nw-text-sm)"
+                    >Zero-Allocation JSON Streaming in 600 Lines of Zig</a
+                  >
+                  <span class="nw-story__domain">ziglang.dev</span>
+                </div>
+                <div class="nw-story__meta">
+                  <span class="nw-score-stat">312 pts</span>
+                  <span>m_keller</span>
+                  <span>97 comments</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="nw-comment-list" style="gap: 8px">
+            <article class="nw-comment" data-depth="0" style="--depth: 0; padding: 8px 10px">
+              <div class="nw-comment__head" style="margin-bottom: 4px">
+                <span class="nw-depth-tag">D0</span>
+                <span class="nw-comment__author">k_lind</span>
+                <span>1h ago</span>
+              </div>
+              <div class="nw-comment__body" style="font-size: var(--nw-text-xs)">
+                <p>Dual WAL files let new writers flip while slow readers drain the first log.</p>
+              </div>
+            </article>
+            <article
+              class="nw-comment nw-comment--new"
+              data-depth="1"
+              style="--depth: 1; padding: 8px 10px"
+            >
+              <div class="nw-comment__head" style="margin-bottom: 4px">
+                <span class="nw-depth-tag">D1</span>
+                <span class="nw-comment__author">drh_fan</span>
+                <span class="nw-badge nw-badge--op">OP</span>
+                <span class="nw-badge nw-badge--new">New</span>
+              </div>
+              <div class="nw-comment__body" style="font-size: var(--nw-text-xs)">
+                <p>Confirmed: p99.9 fell from 84ms to 19ms on Linux 6.11.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <script src="mock-switcher.js"></script>
+    <script>
+      document.addEventListener('DOMContentLoaded', () => {
+        const cards = document.querySelectorAll('[data-pick-preset]');
+        function syncCards(id) {
+          cards.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.pickPreset === id)));
+        }
+        cards.forEach((c) =>
+          c.addEventListener('click', () => {
+            window.NewswireMock.applyPreset(c.dataset.pickPreset);
+          }),
+        );
+        window.addEventListener('nw:preset-change', (e) => syncCards(e.detail.id));
+        syncCards(document.documentElement.dataset.preset);
+      });
+    </script>
+  </body>
+</html>

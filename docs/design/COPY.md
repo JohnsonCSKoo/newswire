@@ -1,0 +1,268 @@
+# Newswire — UI Microcopy Deck
+
+Voice: plain, specific, dry. Nouns in headings. Verb + object on buttons. Setting hints are one short line or omitted when the label is self-evident. Zero marketing adjectives.
+
+---
+
+## 1. Navigation & Global Chrome
+
+- **Brand name:** Newswire
+- **Feed tabs:** Top, New, Best, Ask, Show, Jobs, Saved
+- **Header controls:**
+  - `Open command palette` (`Ctrl+K` / `⌘K`)
+  - `Switch preset` (`Alt+T`)
+  - `Toggle dark mode`
+  - `Open offline cache`
+  - `Open settings`
+- **Account menu (logged in):** `View profile`, `View submissions`, `View favorites`, `Sign out`
+- **Account state (logged out):** `Sign in on HN`
+- **Layout-drift banner:** `Hacker News markup changed. Some controls may be missing.` — Buttons: `Show details`, `View original page`, `Dismiss`
+
+---
+
+## 2. Front Page Feed
+
+- **Sort selector:** `HN rank`, `Points`, `Newest`, `Comments`, `Velocity (pts/hr)`, `Heat (comments/pt)`
+- **Time window:** `Now`, `24 hours`, `7 days`, `30 days`, `Past date`
+- **Filter bar controls:** `Filter feed`, `Hide read`, `Show hidden (3)`, `Cache front page`
+- **Story row controls:**
+  - `Upvote story` / `Remove upvote`
+  - `Read inline` (`x`) / `Collapse article` (`x`)
+  - `Open split view` (`o`)
+  - `Open thread` (`c`)
+  - `Save story` (`s`) / `Remove from saved`
+  - `Hide story` (`h`)
+  - `Mute domain`
+- **Story badges:** `+14 new`, `Cached`, `Read`, `Pinned`, `PDF`, `Repo`, `Video`, `Paper`
+- **Collapsed filter row:** `Collapsed by rule "domain:medium.com"` — Button: `Show story`
+- **Pagination:** `Load next page` (`More`)
+- **Empty states:**
+  - **All stories read:** Heading: `No unread stories` · Body: `Every story on this page is marked read.` · Button: `Show read stories`
+  - **Filter hides everything:** Heading: `No matching stories` · Body: `Active mute rules hid all 30 items on this page.` · Button: `Clear feed filters`
+  - **Saved list empty:** Heading: `No saved stories` · Body: `Press s on any story to keep it here.` · Button: `Go to Top`
+- **Loading state:** `Loading stories` (skeleton rows)
+- **Error state:** `Could not reach Hacker News.` · Body: `Showing the last cached front page from 18 minutes ago.` · Button: `Retry fetch`
+
+---
+
+## 3. Thread & Deep Comments
+
+- **Thread header actions:** `Open article`, `Open split view`, `Save thread`, `Cache offline`, `Summarize thread`, `Copy permalink`, `Watch replies`
+- **Summary strip:**
+  - Heading: `Thread summary`
+  - Attribution line: `Generated on-device with Chrome Summarizer · 4 cited comments`
+  - Buttons: `Regenerate summary`, `Hide summary`
+  - Citation chip tooltip: `Jump to comment #41290418`
+- **Thread toolbar:**
+  - Sort: `HN rank`, `Newest`, `Oldest`, `Most replies`
+  - Filter pills: `All (184)`, `New (19)`, `OP (6)`, `Tagged users (3)`
+  - Search input placeholder: `Search in thread`
+  - Toggle: `Collapse unchanged`
+- **Comment header & actions:**
+  - Badges: `OP`, `New`, `You`, `New account`, `D1`..`D7` (E-ink)
+  - Actions: `Upvote`, `Reply`, `Collapse thread`, `Show parent`, `Copy link`, `Tag user`, `Mute user`
+  - Collapsed row: `[+14 replies]` · Button: `Expand branch`
+  - Tombstones: `[deleted comment]`, `[flagged comment]` (Button: `Show anyway`)
+- **Ancestor popover:** Heading: `Parent chain` · Buttons: `Jump to comment`, `Close`
+- **Inline reply composer:**
+  - Textarea label: `Write a reply`
+  - Buttons: `Post reply`, `Preview`, `Cancel`
+  - Hint: `Sends through your signed-in HN session.`
+- **Floating jump dock:** `Previous root` (`[`), `Next root` (`]`), `Next new` (`n`), `Parent` (`p`)
+- **Empty / loading / error:**
+  - **No comments:** Heading: `No comments yet` · Body: `Be the first to reply on Hacker News.` · Button: `Write a reply`
+  - **No in-thread search hits:** Heading: `No matching comments` · Body: `Nothing in this thread matches "allocator".` · Button: `Clear search`
+  - **Loading:** `Loading comment tree`
+  - **Error:** `Could not load full thread.` · Body: `Algolia returned HTTP 429. Showing 30 comments parsed from the page.` · Button: `Retry Algolia`
+
+---
+
+## 4. Split View (Article | Comments)
+
+- **Article pane toolbar:**
+  - View switch: `Reader`, `Live page`, `Archive`
+  - Actions: `Open original`, `Copy link`, `Summarize article`, `Read aloud`, `Swap panes`, `Expand pane`, `Close split`
+- **Divider aria-label:** `Resize article and comments panes` (Double-click resets to preset ratio; arrow keys step 2%.)
+- **Pane focus badges:** `Active pane` (subtle border emphasis, keyboard indicator)
+- **Fallback banners (non-blocking):**
+  - **Frame blocked:** `This site blocks framing. Showing reader view.` — Buttons: `Try live frame`, `Open original`
+  - **Extraction thin:** `Reader view found little text on this page.` — Buttons: `Open native split`, `Open original`
+  - **Paywall detected:** `This page looks gated or paywalled.` — Buttons: `Open original`, `Check archive`
+  - **Non-article handlers:**
+    - PDF: `PDF document` · Buttons: `Open in split tab`, `Extract text`
+    - GitHub repo: `Repository README` · Buttons: `Open on GitHub`, `Open issues`
+    - Video: `Embedded video` · Buttons: `Open on YouTube`, `Open transcript`
+- **Loading state:** `Extracting article text`
+- **Error state:** `Could not fetch article.` · Body: `Host permission is required to read pages from lwn.net.` · Buttons: `Grant site access`, `Open original`
+
+---
+
+## 5. Inline Reader (Feed Expando)
+
+- **Header bar:** Domain favicon + domain + reading time (`7 min read · 1,420 words`)
+- **Buttons:** `Open split view`, `Summarize`, `Save offline`, `Open original`, `Collapse` (`Esc`)
+- **Footer bar:** `Open 184 comments`, `Next story` (`j`), `Collapse` (`x`)
+- **Extraction failure inside feed:** `Could not extract article inline.` — Buttons: `Open original`, `Open split view`, `Collapse`
+
+---
+
+## 6. Options Page & Settings
+
+### Sections (sidebar)
+
+`Presets`, `Appearance`, `Layout`, `Reading`, `Threads`, `Offline`, `AI summaries`, `Filters`, `Shortcuts`, `Backup`
+
+### Header actions
+
+`Preview on HN`, `Save changes`, `Revert`
+
+### Preset Picker
+
+- Heading: `Presets`
+- Buttons on card: `Apply preset`, `Duplicate`
+- Buttons in bar: `Import preset`, `Export preset`, `Reset preset`
+- **One-line preset descriptions:**
+  - **Classic+:** `HN table rows on warm paper with modern type, collapse memory, and split reading on demand.`
+  - **Compact:** `Single-line full-width rows with tabular scores, inline favicons, and tight 16px thread rails.`
+  - **Reader:** `Single 66ch editorial column in Newsreader and Source Serif 4 with generous air and inline reading.`
+  - **Comments-first:** `Discussion-led view with 2px colour depth rails, new-reply focus, and a 38/62 comments-dominant split.`
+  - **Content-first:** `Multi-column card grid with lead thumbnails, reading times, and a 64/36 article-dominant split.`
+  - **Night / AMOLED:** `True black ground, dimmed thumbnails, and low-glare warm ink tuned for OLED displays.`
+  - **High-contrast / E-ink:** `Pure black on white at 21:1, Atkinson Hyperlegible type, patterned depth rails, and zero motion.`
+  - **Focus:** `Scores, ranks, and counters hidden, auto-hide read on, calm slate chrome in a 720px column.`
+
+### Setting Names & Hints
+
+| Section    | Setting label                                                                                          | Hint (omitted where obvious)                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| Appearance | `Color scheme` (`Auto`, `Light`, `Dark`)                                                               |                                                                |
+| Appearance | `Density` (`Compact`, `Comfortable`, `Spacious`)                                                       |                                                                |
+| Appearance | `Font scale` (`80%–160%`)                                                                              | `Multiplies base rem sizes across feed, comments, and reader.` |
+| Appearance | `Reading measure` (`56ch–80ch`)                                                                        | `Max line length for extracted articles and Reader comments.`  |
+| Appearance | `Corner radius` (`None`, `Small`, `Medium`, `Large`)                                                   |                                                                |
+| Appearance | `UI font` / `Heading font` / `Body font` / `Mono font`                                                 | `Bundled locally; no network requests.`                        |
+| Appearance | `Reduce motion`                                                                                        | `Disables hover lifts, underlines, and load transitions.`      |
+| Appearance | `Color tokens`                                                                                         | `Must pass 4.5:1 WCAG AA before saving.`                       |
+| Appearance | `Auto-fix contrast` (button)                                                                           | `Adjusts lightness in OKLCH until AA passes.`                  |
+| Appearance | `Custom CSS`                                                                                           | `Scoped inside the Newswire shadow root.`                      |
+| Layout     | `Feed layout` (`Table`, `List`, `Cards`)                                                               |                                                                |
+| Layout     | `Max content width`                                                                                    | `Leave blank for full window width.`                           |
+| Layout     | `Show rank numbers`                                                                                    |                                                                |
+| Layout     | `Show site favicons`                                                                                   |                                                                |
+| Layout     | `Show thumbnails`                                                                                      | `Fetches preview images lazily on visible cards.`              |
+| Layout     | `Hide scores and counters`                                                                             | `Removes points, rank, and comment totals from the feed.`      |
+| Reading    | `Default reading mode` (`In-page split`, `Inline expand`, `Native split`, `Side panel`, `New tab`)     |                                                                |
+| Reading    | `Default article view` (`Reader`, `Live page`, `Original tab`)                                         |                                                                |
+| Reading    | `Split orientation` (`Auto`, `Side by side`, `Stacked`)                                                | `Auto stacks panes below 900px container width.`               |
+| Reading    | `Default split ratio` (`15%–85%`)                                                                      | `Left or top pane width; remembered per window size.`          |
+| Reading    | `Allow framing header override`                                                                        | `Opt-in per-host session rule for sites that block iframes.`   |
+| Threads    | `Depth rails` (`Off`, `Monochrome`, `Color`, `Patterned`)                                              |                                                                |
+| Threads    | `Comment indent` (`12px–32px`)                                                                         |                                                                |
+| Threads    | `Highlight new comments`                                                                               | `Marks comments posted since your last visit.`                 |
+| Threads    | `Collapse unchanged branches`                                                                          | `Folds subtrees with no new comments on return.`               |
+| Threads    | `Auto-collapse depth` (`0–6`)                                                                          | `0 keeps all replies expanded on first load.`                  |
+| Threads    | `Comments first`                                                                                       | `Opens threads instead of external links on row click.`        |
+| Offline    | `Background caching`                                                                                   | `Fetches selected feeds into IndexedDB on a schedule.`         |
+| Offline    | `Cache budget` (`50 MB–2000 MB`)                                                                       | `Oldest unpinned assets and articles evict first at 90%.`      |
+| Offline    | `Cache article bodies`                                                                                 | `Requests host access to extract linked pages.`                |
+| Offline    | `Respect metered connections`                                                                          | `Skips background downloads when Save-Data is active.`         |
+| AI         | `Summary provider` (`Off`, `Chrome built-in`, `OpenAI`, `Anthropic`, `Google`, `OpenRouter`, `Ollama`) | `Chrome built-in runs on-device with no network calls.`        |
+| AI         | `API key`                                                                                              | `Stored in local storage only; never synced or exported.`      |
+| AI         | `Auto-summarize` (`Off`, `On demand`, `On open`)                                                       |                                                                |
+| Filters    | `Mute and highlight rules`                                                                             | `Collapsed items stay expandable in place.`                    |
+| Shortcuts  | `Keyboard bindings`                                                                                    | `Click a chord to rebind; Escape cancels.`                     |
+| Backup     | `Export settings` / `Import settings` / `Reset all settings`                                           | `API keys are excluded from exports.`                          |
+
+### Live Preview Pane
+
+- Heading: `Live preview`
+- Tabs: `Feed`, `Thread`, `Split`
+- Contrast badge pass: `5.4:1 AA` / `17.0:1 AAA`
+- Contrast badge fail: `3.2:1 Fails AA` — Button: `Auto-fix`
+
+---
+
+## 7. Offline Cache Manager
+
+- **Page heading:** `Offline cache`
+- **Storage summary:** `142 MB of 500 MB used`
+- **Category labels:** `Threads`, `Articles`, `Images`, `Summaries`, `Search index`
+- **Primary actions:** `Cache front page`, `Export archive`, `Import archive`, `Purge unpinned`
+- **Bulk cache control:** `Stories to cache` (`30`, `60`, `100`) · Checkbox: `Include article bodies` · Button: `Start cache job`
+- **Search bar placeholder:** `Search cached stories, comments, and articles`
+- **Filter tabs:** `All (128)`, `Pinned (14)`, `Articles (86)`, `Threads (128)`, `Evicted (6)`
+- **Row actions:** `Open offline`, `Pin item` / `Unpin`, `Refresh copy`, `Export Markdown`, `Delete copy`
+- **Status badges:** `Offline ready`, `Pinned`, `Text only`, `Evicted`, `Syncing 14/30`
+- **Empty states:**
+  - **Nothing cached:** Heading: `Offline cache is empty` · Body: `Cache the front page to read threads and articles without a connection.` · Button: `Cache front page`
+  - **No search matches:** Heading: `No cached matches` · Body: `No stored thread or article contains "ringbuffer".` · Button: `Clear search`
+- **Error state:** `Cache job paused.` · Body: `Storage quota reached 90%. Evict unpinned items or raise the budget.` · Buttons: `Purge unpinned`, `Open settings`
+
+---
+
+## 8. Command Palette
+
+- **Input placeholder:** `Type a command, preset, or story title`
+- **Group headings:** `Navigation`, `Presets & layout`, `Current page`, `Offline & AI`, `Recent stories`
+- **Commands:**
+  - `Go to Top` (`g t`), `Go to New` (`g n`), `Go to Ask HN` (`g a`), `Go to Show HN` (`g s`), `Go to Saved` (`g v`)
+  - `Switch preset: Classic+`, `Switch preset: Compact`, `Switch preset: Reader`, `Switch preset: Comments-first`, `Switch preset: Content-first`, `Switch preset: Night / AMOLED`, `Switch preset: High-contrast / E-ink`, `Switch preset: Focus`
+  - `Toggle dark mode` (`Alt+D`), `Cycle split layout` (`l`), `Expand article inline` (`x`), `Collapse unchanged comments` (`z`), `Jump to next new comment` (`n`)
+  - `Cache current thread offline`, `Summarize thread`, `Search offline archive` (`/`), `Open settings` (`,`)
+- **Empty state:** `No commands match "xyz".`
+- **Footer hints:** `↑↓ Navigate`, `↵ Run`, `Esc Close`
+
+---
+
+## 9. Toasts (transient, 4 seconds, dismissible)
+
+- `Preset applied: Reader` (Action: `Undo`)
+- `Story saved` (Action: `Undo`)
+- `Story hidden` (Action: `Undo`)
+- `Domain muted: medium.com` (Action: `Undo`)
+- `Thread cached offline (184 comments, 148 KB)`
+- `Copied permalink`
+- `Summary ready`
+- `Settings exported to newswire-settings.json`
+- `Reply posted`
+- `Action failed: HN session expired` (Action: `Sign in on HN`)
+- `Rate limit reached on Algolia. Retrying in 12s.`
+
+---
+
+## 10. Chrome Web Store Listing
+
+### Short description (128 characters — max 132)
+
+Configurable Hacker News reader with presets, split-pane article view, inline reading, offline caching, and keyboard navigation.
+
+### Long description
+
+Newswire rebuilds news.ycombinator.com inside your browser tab while keeping your signed-in Hacker News session for voting, replying, favoriting, and hiding.
+
+**Eight built-in presets**
+Switch layouts in one keystroke (Alt+T) or duplicate any preset to edit its tokens, typography, and layout flags:
+
+- Classic+: HN table rows on warm paper with modern type and collapse memory.
+- Compact: Full-width single-line rows with tabular scores and 16px thread rails.
+- Reader: Single 66ch serif column in Newsreader and Source Serif 4.
+- Comments-first: Colour-coded depth rails, new-reply focus, and a 38/62 split.
+- Content-first: Multi-column cards with thumbnails, reading times, and a 64/36 split.
+- Night / AMOLED: True black ground and dimmed media for OLED screens.
+- High-contrast / E-ink: 21:1 black-on-white, Atkinson Hyperlegible, patterned depth lines, zero motion.
+- Focus: Hides scores, ranks, and counters; auto-hides read stories.
+
+**Read without leaving Hacker News**
+Open linked articles in a resizable split pane beside comments or expand them inline inside the feed. Newswire extracts readable articles locally via Mozilla Readability and Defuddle, handles PDFs, GitHub repositories, images, and videos, and supports Chrome native Split View and Side Panel when a site blocks framing.
+
+**Thread navigation and state**
+Highlight comments posted since your last visit, collapse unchanged branches, jump between root comments, look up parent chains inline, search within a thread, and add local tags or notes to usernames.
+
+**Offline cache and full-text search**
+Cache feeds, complete threads, and extracted articles in IndexedDB with a configurable storage budget, LRU eviction, pinning, MiniSearch full-text search, and JSON or Markdown export.
+
+**Optional local-first summaries**
+Summarize articles and comment threads with comment-ID citations using Chrome's built-in on-device Summarizer, a local Ollama instance, or your own API key (OpenAI, Anthropic, Google, OpenRouter). API keys stay in local storage and are never synced.
+
+**Privacy and permissions**
+No account, no analytics, no telemetry, and no remote code. Broad site access and AI provider hosts are optional permissions requested only when you enable article caching or a cloud summary provider.

@@ -1,0 +1,1150 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { feedRefToUrl } from '@core/hn/parse';
+import {
+  BUILTIN_PRESETS,
+  defaultSettings,
+  resolveEffective,
+  resolveSettings,
+  validateCustomCss,
+} from '@core/settings';
+import type {
+  FeedKind,
+  FeedPage,
+  ItemId,
+  OpaqueAction,
+  ParsedPage,
+  ReplyForm,
+  Settings,
+  SettingsPatch,
+  Story,
+  Summary,
+  Thread,
+} from '@core/types';
+import { planReadingLadder } from '@features/reader';
+import {
+  AlertIcon,
+  applyPresetToRoot,
+  Button,
+  CommandPalette,
+  COPY,
+  ErrorState,
+  pushToast,
+  SearchIcon,
+  SettingsIcon,
+  ToastHost,
+  useColorScheme,
+  type CommandItem,
+} from '@ui/design-system';
+import { buildDefaultCommands, FeedView, type FeedTabId } from '@ui/feed';
+import { InlineReader, SplitReaderView, SummaryPanel } from '@ui/reader';
+import { ThreadView } from '@ui/thread';
+import { fetchThread } from './fetch-thread';
+import { executeActionHref, submitReplyForm } from './hn-actions';
+import { canReadInline, chooseOpenTarget, NARROW_PX, splitDirection } from './open-story';
+import {
+  createRuntimeClient,
+  readClassicModeHint,
+  writeClassicModeHint,
+  writeEarlyThemeHint,
+  type RuntimeClient,
+} from './runtime-client';
+import { isHiddenBySettings, withoutTracking } from './page-settings';
+import { TAB_TO_FEED_KIND, Topbar } from './Topbar';
+import { useArticles } from './use-articles';
+import { useStoryState } from './use-story-state';
+
+export interface AppProps {
+  parsed: ParsedPage;
+  /** Shadow DOM root container where preset attributes and CSS variables are applied. */
+  rootEl?: HTMLElement | null;
+  /** Optional style element inside Shadow DOM for validated user custom CSS. */
+  customCssEl?: HTMLStyleElement | null;
+  /** Injected runtime client (chrome.* wrapper or in-memory fake for tests). */
+  client?: RuntimeClient;
+  /** Optional initial settings (useful in tests). */
+  initialSettings?: Settings;
+  /** Called whenever Classic HN / passthrough mode changes so host page visibility updates. */
+  onClassicModeChange?: (classic: boolean) => void;
+  /** Optional navigation hook (defaults to `window.location.assign`). */
+  onNavigate?: (url: string) => void;
+}
+
+interface SummaryFetchState {
+  loading: boolean;
+  summary: Summary | null;
+  error: string | null;
+}
+
+type LocalList = 'saved' | 'offline';
+
+interface LocalListState {
+  list: LocalList;
+  stories: Story[] | null;
+  error: string | null;
+}
+
+const LIST_HASH_PREFIX = '#newswire-';
+const PLAN_POLL_MS = 1500;
+const SPLIT_SAVE_DELAY_MS = 600;
+
+/** `tabs.createSplit` shipped in Chrome 155. Content scripts cannot see `chrome.tabs`. */
+function readingCapabilities() {
+  const major = Number(/Chrome\/(\d+)/.exec(navigator.userAgent)?.[1] ?? 0);
+  return { nativeSplit: major >= 155, sidePanel: major >= 116 };
+}
+
+function readLocalListHash(): LocalList | null {
+  const name = window.location.hash.slice(LIST_HASH_PREFIX.length);
+  return window.location.hash.startsWith(LIST_HASH_PREFIX) &&
+    (name === 'saved' || name === 'offline')
+    ? name
+    : null;
+}
+
+function openTab(url: string): void {
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+function useViewportWidth(): number {
+  const [width, setWidth] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const onResize = () => setWidth(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return width;
+}
+
+function feedKindToTab(kind: FeedKind | undefined): FeedTabId {
+  switch (kind) {
+    case 'new':
+      return 'new';
+    case 'best':
+      return 'best';
+    case 'ask':
+      return 'ask';
+    case 'show':
+      return 'show';
+    case 'jobs':
+      return 'jobs';
+    default:
+      return 'top';
+  }
+}
+
+function isRouteDisabled(url: string, disabledRoutes: readonly string[]): boolean {
+  if (!disabledRoutes.length) return false;
+  try {
+    const pathname = new URL(url, 'https://news.ycombinator.com').pathname;
+    return disabledRoutes.some((route) => {
+      const normalized = route.trim();
+      if (!normalized) return false;
+      return pathname === normalized || pathname.startsWith(`${normalized}/`);
+    });
+  } catch {
+    return false;
+  }
+}
+
+export function App({
+  parsed: rawPage,
+  rootEl,
+  customCssEl,
+  client: injectedClient,
+  initialSettings,
+  onClassicModeChange,
+  onNavigate,
+}: AppProps) {
+  const client = useMemo(() => injectedClient ?? createRuntimeClient(), [injectedClient]);
+
+  const [settings, setSettings] = useState<Settings>(() => initialSettings ?? defaultSettings());
+  const [settingsReady, setSettingsReady] = useState(Boolean(initialSettings));
+  const stripTracking = useMemo(
+    () => resolveSettings(settings).privacy.stripTrackingParams,
+    [settings],
+  );
+  const parsed = useMemo(
+    () => (stripTracking ? withoutTracking(rawPage) : rawPage),
+    [rawPage, stripTracking],
+  );
+  const [cachedStoryIds, setCachedStoryIds] = useState<Set<ItemId>>(() => new Set());
+  const [cacheProgress, setCacheProgress] = useState<{ done: number; total: number } | null>(null);
+  const [classicMode, setClassicMode] = useState<boolean>(() => readClassicModeHint());
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [driftDismissed, setDriftDismissed] = useState(false);
+
+  // Feed
+  const [localList, setLocalList] = useState<LocalListState | null>(null);
+  const [expandedInlineIds, setExpandedInlineIds] = useState<Set<ItemId>>(() => new Set());
+  const [inlineSummaryOpen, setInlineSummaryOpen] = useState<Record<ItemId, boolean>>({});
+  const [summaryMap, setSummaryMap] = useState<Record<string, SummaryFetchState>>({});
+
+  // Split view: over the feed (`splitStory`), or beside the thread on item pages.
+  const [splitStory, setSplitStory] = useState<Story | null>(null);
+  const [splitThread, setSplitThread] = useState<Thread | null>(null);
+  const [splitThreadError, setSplitThreadError] = useState<string | null>(null);
+  const [threadSplitOpen, setThreadSplitOpen] = useState(false);
+  const splitStoryIdRef = useRef<ItemId | null>(null);
+
+  // Thread
+  const [threadSummaryOpen, setThreadSummaryOpen] = useState(false);
+  const [articleSummaryOpen, setArticleSummaryOpen] = useState(false);
+  const [highlightedCommentId, setHighlightedCommentId] = useState<ItemId | null>(null);
+
+  const pageStoryIds = useMemo(
+    () => parsed.feed?.stories.map((s) => s.id) ?? (parsed.thread ? [parsed.thread.story.id] : []),
+    [parsed],
+  );
+  const storyState = useStoryState(client, pageStoryIds, parsed.viewer?.username);
+  const { readStates, filterRules, userNotes, recordVisit, update: updateReadState } = storyState;
+  const articles = useArticles(client);
+  const { load: loadArticle } = articles;
+
+  const scheme = useColorScheme(
+    useMemo(() => resolveSettings(settings).appearance.themeMode, [settings]),
+  );
+  const viewportWidth = useViewportWidth();
+  const capabilities = useMemo(readingCapabilities, []);
+
+  const effective = useMemo(() => resolveEffective(settings, scheme), [settings, scheme]);
+  const allPresets = useMemo(
+    () => [...BUILTIN_PRESETS, ...settings.userPresets],
+    [settings.userPresets],
+  );
+
+  // Determine whether this page is supported for full takeover or passthrough to Classic HN.
+  const isTakeoverPage =
+    (parsed.kind === 'feed' && Boolean(parsed.feed)) ||
+    (parsed.kind === 'item' && Boolean(parsed.thread));
+  const routeDisabled = isRouteDisabled(parsed.url, effective.settings.advanced.disabledRoutes);
+  const isClassicActive =
+    classicMode || effective.settings.advanced.safeMode || routeDisabled || !isTakeoverPage;
+
+  // Notify mount layer whenever Classic HN / passthrough mode changes.
+  useLayoutEffect(() => {
+    onClassicModeChange?.(isClassicActive);
+  }, [isClassicActive, onClassicModeChange]);
+
+  useEffect(() => {
+    let active = true;
+    void client.loadSettings().then((loaded) => {
+      if (!active) return;
+      setSettings(loaded);
+      setSettingsReady(true);
+    });
+    const unsub = client.subscribeSettings((next) => {
+      if (active) setSettings(next);
+    });
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [client]);
+
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
+  /** Merges `patch` into the user's overrides and saves. */
+  const overrideSettings = useCallback(
+    (patch: SettingsPatch) => {
+      const overrides: SettingsPatch = { ...settingsRef.current.overrides };
+      for (const [group, values] of Object.entries(patch)) {
+        const key = group as keyof SettingsPatch;
+        Object.assign(overrides, { [key]: { ...overrides[key], ...values } });
+      }
+      const next: Settings = { ...settingsRef.current, overrides };
+      settingsRef.current = next;
+      setSettings(next);
+      client.saveSettings(next).catch(() => {
+        pushToast({ message: 'Could not save that setting.', tone: 'danger' });
+      });
+    },
+    [client],
+  );
+
+  useLayoutEffect(() => {
+    if (rootEl) {
+      applyPresetToRoot(rootEl, effective.preset, { scheme, extraTokens: effective.cssVars });
+      const bg =
+        effective.cssVars['--nw-bg'] ?? getComputedStyle(rootEl).getPropertyValue('--nw-bg').trim();
+      if (settingsReady) writeEarlyThemeHint(scheme, bg || undefined);
+    }
+    if (customCssEl) {
+      const check = effective.customCss ? validateCustomCss(effective.customCss) : undefined;
+      customCssEl.textContent = check?.ok ? check.value : '';
+    }
+  }, [effective, scheme, settingsReady, rootEl, customCssEl]);
+
+  // On thread pages, auto-open split view if preset/settings prefer split mode and story has URL.
+  useEffect(() => {
+    if (
+      settingsReady &&
+      parsed.kind === 'item' &&
+      parsed.thread?.story.url &&
+      effective.settings.reading.openMode === 'inpage-split'
+    ) {
+      setThreadSplitOpen(true);
+    }
+  }, [settingsReady, parsed.kind, parsed.thread?.story.url, effective.settings.reading.openMode]);
+
+  const refreshCacheStatus = useCallback(
+    async (storyIds: ItemId[]) => {
+      if (storyIds.length === 0) return;
+      try {
+        const status = await client.sendMessage('cache.status', { storyIds });
+        const cached = storyIds.filter((id) => status[id]?.thread);
+        setCachedStoryIds((prev) => new Set([...prev, ...cached]));
+      } catch {
+        // Badges are optional.
+      }
+    },
+    [client],
+  );
+
+  useEffect(() => {
+    void refreshCacheStatus(pageStoryIds);
+  }, [pageStoryIds, refreshCacheStatus]);
+
+  // Record visits only once the stored state is in, so "new since last visit" has a baseline.
+  const trackReads =
+    effective.settings.threads.readTracking !== 'off' &&
+    effective.settings.privacy.trackReadHistory;
+  useEffect(() => {
+    if (!storyState.loaded || !settingsReady || !trackReads) return;
+    if (parsed.kind === 'item' && parsed.thread) recordVisit(parsed.thread);
+    if (splitThread) recordVisit(splitThread);
+  }, [storyState.loaded, settingsReady, trackReads, parsed, splitThread, recordVisit]);
+
+  const navigateTo = useCallback(
+    (url: string) => {
+      if (onNavigate) {
+        onNavigate(url);
+        return;
+      }
+      if (typeof window !== 'undefined') {
+        window.location.assign(url);
+      }
+    },
+    [onNavigate],
+  );
+
+  const handleToggleClassic = useCallback(() => {
+    setClassicMode((prev) => {
+      const next = !prev;
+      writeClassicModeHint(next);
+      return next;
+    });
+  }, []);
+
+  const handlePresetChange = useCallback(
+    (presetId: string) => {
+      overrideSettings({ appearance: { presetId } });
+      const name = allPresets.find((p) => p.id === presetId)?.name ?? presetId;
+      pushToast({ message: `Preset: ${name}`, tone: 'default' });
+    },
+    [allPresets, overrideSettings],
+  );
+
+  const handleToggleDarkMode = useCallback(() => {
+    overrideSettings({ appearance: { themeMode: scheme === 'dark' ? 'light' : 'dark' } });
+  }, [overrideSettings, scheme]);
+
+  const fetchSummary = useCallback(
+    async (targetKind: 'article' | 'thread', targetId: string, refresh = false) => {
+      const key = `${targetKind}:${targetId}`;
+      setSummaryMap((prev) => ({
+        ...prev,
+        [key]: { loading: true, summary: prev[key]?.summary ?? null, error: null },
+      }));
+      try {
+        const summary = await client.sendMessage('summary.get', {
+          targetKind,
+          targetId,
+          kind: 'tldr',
+          ...(refresh ? { refresh: true } : {}),
+        });
+        setSummaryMap((prev) => ({
+          ...prev,
+          [key]: { loading: false, summary, error: null },
+        }));
+      } catch (err) {
+        setSummaryMap((prev) => ({
+          ...prev,
+          [key]: {
+            loading: false,
+            summary: prev[key]?.summary ?? null,
+            error: err instanceof Error ? err.message : 'Could not generate summary.',
+          },
+        }));
+      }
+    },
+    [client],
+  );
+
+  // Feed actions
+  const handleMarkStoryRead = useCallback(
+    (story: Story) => {
+      if (trackReads) updateReadState(story.id, { read: true, readAt: Date.now() }, story);
+    },
+    [trackReads, updateReadState],
+  );
+
+  const handleOpenThread = useCallback(
+    (story: Story) => {
+      handleMarkStoryRead(story);
+      navigateTo(`https://news.ycombinator.com/item?id=${story.id}`);
+    },
+    [handleMarkStoryRead, navigateTo],
+  );
+
+  const handleToggleInline = useCallback(
+    (story: Story) => {
+      const open = expandedInlineIds.has(story.id);
+      setExpandedInlineIds((prev) => {
+        const next = new Set(effective.settings.layout.inlineReaderAccordion ? [] : prev);
+        if (open) next.delete(story.id);
+        else next.add(story.id);
+        return next;
+      });
+      if (open) return;
+      handleMarkStoryRead(story);
+      if (story.url && canReadInline(story)) void loadArticle(story.url, story.id);
+    },
+    [
+      effective.settings.layout.inlineReaderAccordion,
+      expandedInlineIds,
+      handleMarkStoryRead,
+      loadArticle,
+    ],
+  );
+
+  const loadSplitThread = useCallback(
+    async (story: Story) => {
+      setSplitThread(null);
+      setSplitThreadError(null);
+      try {
+        const thread = await fetchThread(client, story);
+        if (splitStoryIdRef.current === story.id) setSplitThread(thread);
+      } catch (err) {
+        if (splitStoryIdRef.current !== story.id) return;
+        setSplitThreadError(err instanceof Error ? err.message : 'Could not load comments.');
+      }
+    },
+    [client],
+  );
+
+  const handleOpenSplitFromFeed = useCallback(
+    (story: Story) => {
+      handleMarkStoryRead(story);
+      splitStoryIdRef.current = story.id;
+      setSplitStory(story);
+      setArticleSummaryOpen(false);
+      setThreadSummaryOpen(false);
+      if (story.url) void loadArticle(story.url, story.id);
+      void loadSplitThread(story);
+    },
+    [handleMarkStoryRead, loadArticle, loadSplitThread],
+  );
+
+  const closeFeedSplit = useCallback(() => {
+    splitStoryIdRef.current = null;
+    setSplitStory(null);
+    setSplitThread(null);
+  }, []);
+
+  const handleExecuteHnAction = useCallback(async (action: OpaqueAction, successLabel: string) => {
+    const res = await executeActionHref(action);
+    if (res.ok) {
+      pushToast({ message: successLabel, tone: 'success' });
+    } else {
+      pushToast({ message: res.error ?? 'HN action failed.', tone: 'danger' });
+    }
+  }, []);
+
+  const handleSubmitReply = useCallback(async (form: ReplyForm, text: string) => {
+    const res = await submitReplyForm(form, text);
+    if (res.ok) {
+      pushToast({ message: 'Reply submitted to Hacker News.', tone: 'success' });
+    } else {
+      pushToast({ message: res.error ?? 'Could not submit reply.', tone: 'danger' });
+      throw new Error(res.error ?? 'Could not submit reply.');
+    }
+  }, []);
+
+  const cacheStories = useCallback(
+    async (stories: Story[]) => {
+      if (stories.length === 0 || cacheProgress) return;
+      const storyIds = stories.map((s) => s.id);
+      // Asked first: Chrome only shows the prompt while the click is fresh.
+      const withArticles =
+        effective.settings.offline.cacheArticles && (await articles.requestAccess());
+      setCacheProgress({ done: 0, total: stories.length });
+      try {
+        const { planId } = await client.sendMessage('cache.plan.start', {
+          plan: {
+            kind: 'page',
+            stories,
+            threads: true,
+            articles: withArticles,
+            priority: 'interactive',
+          },
+        });
+        for (;;) {
+          await new Promise((resolve) => setTimeout(resolve, PLAN_POLL_MS));
+          const plan = await client.sendMessage('cache.plan.status', { planId });
+          setCacheProgress({ done: plan.done, total: Math.max(plan.total, stories.length) });
+          if (plan.running + plan.queued > 0) continue;
+          if (plan.paused > 0) {
+            pushToast({ message: 'Saving is paused. Resume it from the offline settings.' });
+            break;
+          }
+          pushToast(
+            plan.failed > 0
+              ? { message: `Saved offline. ${plan.failed} items failed.`, tone: 'danger' }
+              : { message: 'Saved offline.', tone: 'success' },
+          );
+          break;
+        }
+      } catch {
+        pushToast({ message: 'Could not save for offline reading.', tone: 'danger' });
+      } finally {
+        setCacheProgress(null);
+        void refreshCacheStatus(storyIds);
+      }
+    },
+    [articles, cacheProgress, client, effective.settings.offline.cacheArticles, refreshCacheStatus],
+  );
+
+  const handleTogglePin = useCallback(
+    (story: Story) => {
+      const pinned = !readStates[story.id]?.pinned;
+      updateReadState(story.id, { pinned }, story);
+      if (pinned && !cachedStoryIds.has(story.id)) void cacheStories([story]);
+    },
+    [cacheStories, cachedStoryIds, readStates, updateReadState],
+  );
+
+  const handleToggleSave = useCallback(
+    (story: Story) => updateReadState(story.id, { saved: !readStates[story.id]?.saved }, story),
+    [readStates, updateReadState],
+  );
+
+  const handleHide = useCallback(
+    (story: Story) => {
+      updateReadState(story.id, { hidden: true }, story);
+      pushToast({
+        message: 'Story hidden.',
+        action: {
+          label: COPY.common.undo,
+          onClick: () => updateReadState(story.id, { hidden: false }),
+        },
+      });
+    },
+    [updateReadState],
+  );
+
+  const handleOpenNativeSplit = useCallback(
+    (url: string) => {
+      void client
+        .sendMessage('reading.open-split', { url })
+        .then((res) => {
+          if (!res?.ok) openTab(url);
+        })
+        .catch(() => openTab(url));
+    },
+    [client],
+  );
+
+  const handleOpenSidePanel = useCallback(
+    (storyId: ItemId) => {
+      void client
+        .sendMessage('reading.open-sidepanel', { storyId })
+        .then((res) => {
+          if (!res?.ok) {
+            pushToast({ message: 'Side panel is unavailable in this window.', tone: 'default' });
+          }
+        })
+        .catch(() => {
+          pushToast({ message: 'Side panel is unavailable in this window.', tone: 'default' });
+        });
+    },
+    [client],
+  );
+
+  const handleOpenStory = useCallback(
+    (story: Story) => {
+      const target = chooseOpenTarget(story, effective.settings);
+      const url = story.url ?? '';
+      if (target === 'thread') return handleOpenThread(story);
+      if (target === 'inline') return handleToggleInline(story);
+      if (target === 'split') return handleOpenSplitFromFeed(story);
+      handleMarkStoryRead(story);
+      if (target === 'native-split') handleOpenNativeSplit(url);
+      else if (target === 'sidepanel') handleOpenSidePanel(story.id);
+      else if (target === 'same-tab') navigateTo(url);
+      else openTab(url);
+    },
+    [
+      effective.settings,
+      handleMarkStoryRead,
+      handleOpenNativeSplit,
+      handleOpenSidePanel,
+      handleOpenSplitFromFeed,
+      handleOpenThread,
+      handleToggleInline,
+      navigateTo,
+    ],
+  );
+
+  useEffect(() => {
+    const story = parsed.thread?.story;
+    if (threadSplitOpen && story?.url) void loadArticle(story.url, story.id);
+  }, [threadSplitOpen, parsed, loadArticle]);
+
+  const { loadMore } = storyState;
+  const showLocalList = useCallback(
+    async (list: LocalList) => {
+      closeFeedSplit();
+      setLocalList({ list, stories: null, error: null });
+      try {
+        const { stories } = await client.sendMessage('state.list', { list });
+        const ids = stories.map((s) => s.id);
+        await loadMore(ids);
+        void refreshCacheStatus(ids);
+        setLocalList((prev) => (prev?.list === list ? { list, stories, error: null } : prev));
+      } catch (err) {
+        const error = err instanceof Error ? err.message : 'Could not read local storage.';
+        setLocalList((prev) => (prev?.list === list ? { list, stories: [], error } : prev));
+      }
+    },
+    [client, closeFeedSplit, loadMore, refreshCacheStatus],
+  );
+
+  useEffect(() => {
+    if (parsed.kind !== 'feed') return;
+    const syncFromHash = () => {
+      const list = readLocalListHash();
+      if (list) void showLocalList(list);
+      else setLocalList(null);
+    };
+    syncFromHash();
+    window.addEventListener('hashchange', syncFromHash);
+    return () => window.removeEventListener('hashchange', syncFromHash);
+  }, [parsed.kind, showLocalList]);
+
+  const handleFeedTabChange = useCallback(
+    (tab: FeedTabId) => {
+      const kind = TAB_TO_FEED_KIND[tab];
+      if (kind) {
+        navigateTo(feedRefToUrl({ kind }));
+      } else if (parsed.kind === 'feed') {
+        window.location.hash = `${LIST_HASH_PREFIX}${tab}`;
+      } else {
+        navigateTo(`https://news.ycombinator.com/news${LIST_HASH_PREFIX}${tab}`);
+      }
+    },
+    [navigateTo, parsed.kind],
+  );
+
+  const feedPage = useMemo<FeedPage | undefined>(() => {
+    if (!parsed.feed) return undefined;
+    if (localList) {
+      const stories = (localList.stories ?? []).map((s, i) => ({ ...s, rank: i + 1 }));
+      return { ref: parsed.feed.ref, stories };
+    }
+    return {
+      ...parsed.feed,
+      stories: parsed.feed.stories.filter(
+        (s) => !readStates[s.id]?.hidden && !isHiddenBySettings(s, effective.settings.feeds),
+      ),
+    };
+  }, [effective.settings.feeds, localList, parsed.feed, readStates]);
+
+  const handleBulkCache = useCallback(() => {
+    void cacheStories(parsed.thread ? [parsed.thread.story] : (feedPage?.stories ?? []));
+  }, [cacheStories, feedPage, parsed.thread]);
+
+  const orientation = splitDirection(effective.settings.layout.splitOrientation, viewportWidth);
+  const shellRef = useRef<HTMLDivElement>(null);
+  // The page itself does not scroll, so Space, Page Down and End need the scroller focused.
+  useEffect(() => {
+    const shell = shellRef.current;
+    if (!settingsReady || !shell) return;
+    const focused = (shell.getRootNode() as Document | ShadowRoot).activeElement;
+    if (focused && focused !== shell && focused !== document.body) return;
+    (shell.querySelector<HTMLElement>('.nw-split-reader__comments') ?? shell).focus({
+      preventScroll: true,
+    });
+  }, [settingsReady, threadSplitOpen]);
+
+  const ratioTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const handleRatioChange = useCallback(
+    (ratio: number, direction: 'horizontal' | 'vertical') => {
+      clearTimeout(ratioTimer.current);
+      ratioTimer.current = setTimeout(() => {
+        overrideSettings({
+          layout:
+            direction === 'horizontal'
+              ? { splitRatioHorizontal: ratio }
+              : { splitRatioVertical: ratio },
+        });
+      }, SPLIT_SAVE_DELAY_MS);
+    },
+    [overrideSettings],
+  );
+
+  // Global Command Palette commands
+  const commands = useMemo<CommandItem[]>(() => {
+    const base = buildDefaultCommands(
+      {
+        onNavigateFeed: handleFeedTabChange,
+        onSwitchPreset: handlePresetChange,
+        presets: allPresets.map((p) => ({ id: p.id, name: p.name })),
+        onToggleDarkMode: handleToggleDarkMode,
+        onRefresh: () => {
+          if (typeof window !== 'undefined') window.location.reload();
+        },
+        onBulkCache: handleBulkCache,
+        onOpenSettings: () => client.openOptionsPage(),
+      },
+      effective.settings.keyboard.keymap,
+    );
+
+    const extra: CommandItem[] = [
+      {
+        id: 'newswire.toggleClassic',
+        label: isClassicActive ? 'Switch to Newswire UI' : 'Switch to Classic HN',
+        group: 'Current page',
+        keywords: ['classic', 'safe mode', 'original', 'hn'],
+        onSelect: handleToggleClassic,
+      },
+    ];
+
+    if (parsed.kind === 'item' && parsed.thread) {
+      const thread = parsed.thread;
+      if (thread.story.url) {
+        extra.push({
+          id: 'thread.toggleSplit',
+          label: threadSplitOpen ? 'Close split view' : 'Open article in Split View',
+          group: 'Current page',
+          keywords: ['split', 'reader', 'article'],
+          onSelect: () => setThreadSplitOpen((v) => !v),
+        });
+      }
+      extra.push({
+        id: 'thread.summarize',
+        label: 'Summarize discussion thread',
+        group: 'Offline & AI',
+        keywords: ['ai', 'summary', 'tldr'],
+        onSelect: () => {
+          setThreadSummaryOpen(true);
+          void fetchSummary('thread', String(thread.story.id));
+        },
+      });
+    }
+
+    return [...extra, ...base];
+  }, [
+    allPresets,
+    client,
+    effective.settings.keyboard.keymap,
+    fetchSummary,
+    handleBulkCache,
+    handleFeedTabChange,
+    handlePresetChange,
+    handleToggleClassic,
+    handleToggleDarkMode,
+    isClassicActive,
+    parsed.kind,
+    parsed.thread,
+    threadSplitOpen,
+  ]);
+
+  const aiConfigured = effective.settings.ai.provider !== 'off';
+
+  // Classic HN / passthrough mode: keep original HN visible with a subtle Newswire bar.
+  if (isClassicActive) {
+    return (
+      <>
+        <div class="nw-classic-bar" role="region" aria-label="Newswire classic mode bar">
+          <span class="nw-brand__mark" aria-hidden="true">
+            N
+          </span>
+          <span class="nw-classic-bar__label">{isTakeoverPage ? 'Classic HN' : 'Newswire'}</span>
+          {isTakeoverPage ? (
+            <Button variant="primary" size="sm" onClick={handleToggleClassic}>
+              Back to Newswire
+            </Button>
+          ) : null}
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<SearchIcon size={13} />}
+            onClick={() => setPaletteOpen(true)}
+            aria-label="Open command palette"
+          >
+            Search
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<SettingsIcon size={13} />}
+            onClick={() => client.openOptionsPage()}
+            aria-label="Open settings"
+          >
+            Options
+          </Button>
+        </div>
+        <CommandPalette
+          open={paletteOpen}
+          onClose={() => setPaletteOpen(false)}
+          commands={commands}
+          onToggleShortcut={() => setPaletteOpen((o) => !o)}
+        />
+        <ToastHost />
+      </>
+    );
+  }
+
+  const activeFeedTab = parsed.kind === 'feed' ? feedKindToTab(parsed.feed?.ref.kind) : undefined;
+  const activePresetId = effective.preset.id;
+
+  // Render inline reader slot for feed stories
+  const renderInlineSlot = (story: Story) => {
+    const url = story.url ?? '';
+    const artState = articles.get(url);
+    const sumKey = `article:${url || story.id}`;
+    const sumState = summaryMap[sumKey];
+    const showSum = Boolean(inlineSummaryOpen[story.id]);
+
+    return (
+      <InlineReader
+        story={story}
+        doc={artState?.record?.doc ?? null}
+        record={artState?.record ?? null}
+        loading={artState?.loading ?? false}
+        error={artState?.error ?? null}
+        needsAccess={artState?.needsAccess ?? false}
+        onGrantAccess={() => void articles.requestAccess()}
+        summary={sumState?.summary ?? null}
+        summaryLoading={sumState?.loading ?? false}
+        summaryError={sumState?.error ?? null}
+        showSummary={showSum}
+        onToggleSummary={() => {
+          const nextOpen = !showSum;
+          setInlineSummaryOpen((prev) => ({ ...prev, [story.id]: nextOpen }));
+          if (nextOpen && !sumState?.summary && !sumState?.loading) {
+            void fetchSummary('article', url || String(story.id));
+          }
+        }}
+        onRefreshSummary={() => void fetchSummary('article', url || String(story.id), true)}
+        onOpenSplit={handleOpenSplitFromFeed}
+        onClose={() => {
+          setExpandedInlineIds((prev) => {
+            const next = new Set(prev);
+            next.delete(story.id);
+            return next;
+          });
+        }}
+        onOpenOriginal={openTab}
+        onOpenComments={handleOpenThread}
+        onRetry={() => {
+          if (url) void loadArticle(url, story.id, true);
+        }}
+        maxHeightVh={effective.settings.layout.inlineReaderMaxHeightVh}
+      />
+    );
+  };
+
+  // Build ArticlePane props for SplitReaderView (shared between Feed split overlay & Thread split view)
+  const buildArticlePaneProps = (story: Story) => {
+    const url = story.url ?? '';
+    const artState = articles.get(url);
+    const plan = url
+      ? planReadingLadder({
+          url,
+          title: story.title,
+          settings: effective.settings.reading,
+          capabilities,
+          articleStatus: artState?.record?.status,
+        })
+      : undefined;
+    const artSumKey = `article:${url || story.id}`;
+    const artSumState = summaryMap[artSumKey];
+
+    return {
+      url,
+      title: story.title,
+      doc: artState?.record?.doc ?? null,
+      record: artState?.record ?? null,
+      plan,
+      ladderSettings: effective.settings.reading,
+      loading: artState?.loading ?? false,
+      error: artState?.error ?? null,
+      needsAccess: artState?.needsAccess ?? false,
+      onGrantAccess: () => void articles.requestAccess(),
+      onRetry: () => {
+        if (url) void loadArticle(url, story.id, true);
+      },
+      onOpenNativeSplit: handleOpenNativeSplit,
+      onOpenSidePanel: () => handleOpenSidePanel(story.id),
+      onOpenNewTab: openTab,
+      onSummarize: !effective.settings.ai.useArticleSummary
+        ? undefined
+        : () => {
+            setArticleSummaryOpen((prev) => {
+              const next = !prev;
+              if (next && !artSumState?.summary && !artSumState?.loading) {
+                void fetchSummary('article', url || String(story.id));
+              }
+              return next;
+            });
+          },
+      summarySlot: articleSummaryOpen ? (
+        <SummaryPanel
+          summary={artSumState?.summary ?? null}
+          loading={artSumState?.loading ?? false}
+          error={artSumState?.error ?? null}
+          configured={aiConfigured}
+          onConfigure={() => client.openOptionsPage()}
+          onRefresh={() => void fetchSummary('article', url || String(story.id), true)}
+          onClose={() => setArticleSummaryOpen(false)}
+          title="Article summary"
+        />
+      ) : null,
+    };
+  };
+
+  const renderThreadView = (thread: Thread, inSplit: boolean) => {
+    const storyId = thread.story.id;
+    const threadSumKey = `thread:${storyId}`;
+    const threadSumState = summaryMap[threadSumKey];
+
+    return (
+      <>
+        {threadSummaryOpen ? (
+          <div class="nw-summary-drawer">
+            <SummaryPanel
+              summary={threadSumState?.summary ?? null}
+              loading={threadSumState?.loading ?? false}
+              error={threadSumState?.error ?? null}
+              configured={aiConfigured}
+              onConfigure={() => client.openOptionsPage()}
+              onRefresh={() => void fetchSummary('thread', String(storyId), true)}
+              onClose={() => setThreadSummaryOpen(false)}
+              onJumpToComment={(cid) => setHighlightedCommentId(cid)}
+              title="Thread summary"
+            />
+          </div>
+        ) : null}
+
+        <ThreadView
+          thread={thread}
+          readState={storyState.forThread(storyId)}
+          userNotes={userNotes}
+          filterRules={filterRules}
+          threadSettings={effective.settings.threads}
+          maxIndentLevels={effective.settings.layout.maxIndentLevels}
+          highlightedCommentId={highlightedCommentId}
+          cached={cachedStoryIds.has(storyId)}
+          pinned={Boolean(readStates[storyId]?.pinned)}
+          keymap={effective.settings.keyboard.keymap}
+          keyboardEnabled={effective.settings.keyboard.enabled && !paletteOpen}
+          onCollapsedChange={(collapsedIds) => {
+            if (effective.settings.threads.rememberCollapse) {
+              updateReadState(storyId, { collapsedIds });
+            }
+          }}
+          onOpenSplit={!inSplit && thread.story.url ? () => setThreadSplitOpen(true) : undefined}
+          onSummarize={
+            !effective.settings.ai.useThreadSummary
+              ? undefined
+              : () => {
+                  setThreadSummaryOpen(true);
+                  if (!threadSumState?.summary && !threadSumState?.loading) {
+                    void fetchSummary('thread', String(storyId));
+                  }
+                }
+          }
+          onTogglePin={handleTogglePin}
+          onToggleSave={handleToggleSave}
+          onUpvoteStory={(_story, action) => void handleExecuteHnAction(action, 'Upvoted story.')}
+          onUnvoteStory={(_story, action) => void handleExecuteHnAction(action, 'Removed vote.')}
+          onUpvoteComment={(_comment, action) =>
+            void handleExecuteHnAction(action, 'Upvoted comment.')
+          }
+          onUnvoteComment={(_comment, action) =>
+            void handleExecuteHnAction(action, 'Removed comment vote.')
+          }
+          onFaveComment={(_comment, action) =>
+            void handleExecuteHnAction(action, 'Updated favorite.')
+          }
+          onFlagComment={(_comment, action) => void handleExecuteHnAction(action, 'Updated flag.')}
+          onSubmitReply={handleSubmitReply}
+          onLoadMore={(href) => navigateTo(href)}
+        />
+      </>
+    );
+  };
+
+  const splitProps = {
+    orientation,
+    onOrientationChange: (next: 'horizontal' | 'vertical') =>
+      overrideSettings({ layout: { splitOrientation: next } }),
+    ratioHorizontal: effective.settings.layout.splitRatioHorizontal,
+    ratioVertical: effective.settings.layout.splitRatioVertical,
+    onRatioChange: handleRatioChange,
+    // Phones start on one pane; the toggle in the bar brings the other one in.
+    defaultPane:
+      viewportWidth >= NARROW_PX
+        ? null
+        : effective.settings.layout.defaultPane === 'comments'
+          ? ('secondary' as const)
+          : ('primary' as const),
+  };
+  const threadSplit = parsed.kind === 'item' && threadSplitOpen && parsed.thread?.story.url;
+  const shortcutsOn = effective.settings.keyboard.enabled && !paletteOpen;
+
+  return (
+    <div
+      class="nw-app-shell"
+      ref={shellRef}
+      tabIndex={-1}
+      data-split={threadSplit ? 'true' : undefined}
+      // Avoids showing the default preset for a frame before the saved one arrives.
+      style={settingsReady ? undefined : { visibility: 'hidden' }}
+    >
+      <Topbar
+        activeTab={localList?.list ?? activeFeedTab}
+        viewer={parsed.viewer}
+        feeds={effective.settings.feeds.tabs}
+        presets={allPresets}
+        activePresetId={activePresetId}
+        sticky={effective.settings.layout.stickyHeader}
+        onTab={handleFeedTabChange}
+        onPreset={handlePresetChange}
+        onOpenPalette={() => setPaletteOpen(true)}
+        onClassic={handleToggleClassic}
+        onSettings={() => client.openOptionsPage()}
+      />
+
+      {parsed.warnings.length > 0 &&
+      effective.settings.advanced.showLayoutWarnings &&
+      !driftDismissed ? (
+        <div class="nw-drift-banner" role="alert">
+          <div class="nw-drift-banner__text">
+            <AlertIcon size={16} />
+            <span>
+              Hacker News layout changed slightly ({parsed.warnings.length} parser{' '}
+              {parsed.warnings.length === 1 ? 'warning' : 'warnings'}). Some items may look
+              incomplete.
+            </span>
+          </div>
+          <div class="nw-drift-banner__actions">
+            <Button variant="primary" size="sm" onClick={handleToggleClassic}>
+              View classic HN
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setDriftDismissed(true)}>
+              Dismiss
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      <main class={threadSplit ? 'nw-main-content nw-main-content--split' : 'nw-main-content'}>
+        {feedPage ? (
+          <FeedView
+            page={feedPage}
+            activeTab={localList?.list ?? activeFeedTab}
+            onTabChange={handleFeedTabChange}
+            showNav={false}
+            layout={effective.settings.layout.feedStyle}
+            layoutSettings={effective.settings.layout}
+            threadSettings={effective.settings.threads}
+            defaultSort={
+              effective.settings.feeds.defaultSort === 'rank'
+                ? 'hn'
+                : effective.settings.feeds.defaultSort
+            }
+            defaultTimeWindow={
+              effective.settings.feeds.timeWindow === 'any'
+                ? 'all'
+                : effective.settings.feeds.timeWindow
+            }
+            readStates={readStates}
+            userNotes={userNotes}
+            cachedStoryIds={cachedStoryIds}
+            filterRules={localList ? undefined : filterRules}
+            loading={localList !== null && localList.stories === null}
+            error={localList?.error}
+            onRetry={localList ? () => void showLocalList(localList.list) : undefined}
+            onBulkCache={localList?.list === 'offline' ? undefined : handleBulkCache}
+            bulkCacheLabel={
+              cacheProgress ? `Saving ${cacheProgress.done}/${cacheProgress.total}` : undefined
+            }
+            onLoadMore={(href) => navigateTo(href)}
+            onRefresh={() => window.location.reload()}
+            keymap={effective.settings.keyboard.keymap}
+            keyboardEnabled={shortcutsOn && !splitStory}
+            expandedInlineIds={expandedInlineIds}
+            renderInlineSlot={renderInlineSlot}
+            onOpenArticle={handleOpenStory}
+            onOpenThread={handleOpenThread}
+            onOpenSplit={handleOpenSplitFromFeed}
+            onToggleInline={
+              effective.settings.layout.inlineReader === 'off' ? undefined : handleToggleInline
+            }
+            onUpvote={(_story, action) => void handleExecuteHnAction(action, 'Upvoted story.')}
+            onUnvote={(_story, action) => void handleExecuteHnAction(action, 'Removed vote.')}
+            onToggleSave={handleToggleSave}
+            onTogglePin={handleTogglePin}
+            onHide={handleHide}
+          />
+        ) : parsed.thread ? (
+          threadSplit ? (
+            <SplitReaderView
+              {...splitProps}
+              article={buildArticlePaneProps(parsed.thread.story)}
+              onClose={() => setThreadSplitOpen(false)}
+            >
+              {renderThreadView(parsed.thread, true)}
+            </SplitReaderView>
+          ) : (
+            renderThreadView(parsed.thread, false)
+          )
+        ) : null}
+      </main>
+
+      {splitStory ? (
+        <div class="nw-split-overlay" role="dialog" aria-label={splitStory.title}>
+          <SplitReaderView
+            {...splitProps}
+            article={buildArticlePaneProps(splitStory)}
+            onClose={closeFeedSplit}
+            title={splitStory.title}
+            titleHref={`https://news.ycombinator.com/item?id=${splitStory.id}`}
+          >
+            {splitThreadError ? (
+              <ErrorState
+                heading={splitThreadError}
+                onRetry={() => void loadSplitThread(splitStory)}
+              />
+            ) : splitThread ? (
+              renderThreadView(splitThread, true)
+            ) : (
+              <ThreadView loading />
+            )}
+          </SplitReaderView>
+        </div>
+      ) : null}
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        commands={commands}
+        onToggleShortcut={() => setPaletteOpen((o) => !o)}
+      />
+      <ToastHost />
+    </div>
+  );
+}

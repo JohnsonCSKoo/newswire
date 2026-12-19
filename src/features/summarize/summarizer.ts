@@ -1,0 +1,472 @@
+import type { Services } from '@core/adapters';
+import type { JobHandler, SummarizeRequest, Summarizer } from '@core/services';
+import type {
+  AiProviderId,
+  AiSettings,
+  ArticleDoc,
+  Comment,
+  ItemId,
+  Settings,
+  Summary,
+  Thread,
+} from '@core/types';
+import {
+  buildSummaryCacheKey,
+  findCachedSummaryForTarget,
+  getCachedSummaryByKey,
+  hashSummaryContent,
+  saveCachedSummary,
+} from './cache';
+import {
+  DEFAULT_MAX_COMMENTS_IN_PROMPT,
+  extractSubtree,
+  planThreadChunks,
+  runMapReduceThreadSummary,
+} from './chunk';
+import { DEFAULT_OLLAMA_BASE_URL, hasProviderPermission } from './permissions';
+import {
+  PROMPT_VERSION,
+  buildArticlePrompts,
+  parseSummaryResponse,
+  stripHtmlToText,
+  type PromptOptions,
+} from './prompts';
+import {
+  PROVIDER_ORDER,
+  SummarizeError,
+  createDefaultProviders,
+  type ChromeAiGlobalLike,
+  type ProviderContext,
+  type SummaryProvider,
+} from './providers';
+
+export const DEFAULT_AI_SETTINGS: AiSettings = {
+  provider: 'off',
+  models: {},
+  ollamaBaseUrl: DEFAULT_OLLAMA_BASE_URL,
+  autoSummarize: 'on-demand',
+  useArticleSummary: true,
+  useThreadSummary: true,
+  useCommentExplain: false,
+  useTranslate: false,
+  promptArticle: '',
+  promptThread: '',
+  promptExplain: '',
+  summaryLength: 'medium',
+  outputLanguage: '',
+  includeAuthorNames: false,
+  maxCommentsInPrompt: DEFAULT_MAX_COMMENTS_IN_PROMPT,
+  cacheSummaries: true,
+};
+
+export interface SummarizerOptions {
+  /** Override AI settings on top of stored settings (useful for tests or per-call config). */
+  aiSettings?: Partial<AiSettings>;
+  /** Override provider implementations. */
+  providers?: Partial<Record<AiProviderId, SummaryProvider>>;
+  /** Custom base URLs per provider (e.g. self-hosted OpenAI-compatible gateway). */
+  baseUrls?: Partial<Record<AiProviderId, string>>;
+  /** Override token budget per chunk for thread map-reduce. */
+  maxTokensPerChunk?: number;
+  /** Custom accessor for Chrome's built-in Summarizer global (useful in tests). */
+  getChromeAiGlobal?: () => ChromeAiGlobalLike;
+}
+
+export function resolveAiSettings(
+  stored: Settings | undefined,
+  override?: Partial<AiSettings>,
+): AiSettings {
+  const storedAi = stored?.overrides?.ai;
+  return {
+    ...DEFAULT_AI_SETTINGS,
+    ...storedAi,
+    ...override,
+    models: {
+      ...DEFAULT_AI_SETTINGS.models,
+      ...storedAi?.models,
+      ...override?.models,
+    },
+  };
+}
+
+async function computeArticleContentHash(article: ArticleDoc): Promise<string> {
+  if (article.contentHash && article.contentHash.trim()) {
+    return article.contentHash.trim();
+  }
+  const source = article.text || article.blocks.map((b) => b.text).join('\n');
+  return hashSummaryContent(`${article.title ?? ''}\n${source}`);
+}
+
+async function computeThreadContentHash(
+  thread: Thread,
+  comments: readonly Comment[],
+  subtreeRootId?: ItemId,
+): Promise<string> {
+  const parts: string[] = [
+    `story:${thread.story.id}`,
+    `title:${thread.story.title}`,
+    subtreeRootId !== undefined ? `root:${subtreeRootId}` : 'root:all',
+  ];
+  for (const c of comments) {
+    if (c.deleted || c.dead) continue;
+    const text = stripHtmlToText(c.html);
+    if (!text) continue;
+    parts.push(`${c.id}:${text}`);
+  }
+  return hashSummaryContent(parts.join('\n'));
+}
+
+export function createSummarizer(services: Services, opts?: SummarizerOptions): Summarizer {
+  const defaultProviders = createDefaultProviders({
+    getChromeAiGlobal: opts?.getChromeAiGlobal,
+  });
+  const providers: Record<AiProviderId, SummaryProvider> = {
+    ...defaultProviders,
+    ...opts?.providers,
+  };
+
+  async function loadAiSettings(): Promise<AiSettings> {
+    const stored = await services.storage.settings.get();
+    return resolveAiSettings(stored, opts?.aiSettings);
+  }
+
+  function makeProviderContext(providerId: AiProviderId, aiSettings: AiSettings): ProviderContext {
+    return {
+      services,
+      aiSettings,
+      baseUrl: opts?.baseUrls?.[providerId],
+    };
+  }
+
+  return {
+    async availableProviders(): Promise<string[]> {
+      const aiSettings = await loadAiSettings();
+      const available: AiProviderId[] = [];
+      for (const id of PROVIDER_ORDER) {
+        const provider = providers[id];
+        if (!provider) continue;
+        const ok = await provider.isAvailable(makeProviderContext(id, aiSettings));
+        if (ok) available.push(id);
+      }
+      return available;
+    },
+
+    async cached(
+      req: Pick<SummarizeRequest, 'targetKind' | 'targetId' | 'kind'>,
+    ): Promise<Summary | undefined> {
+      const aiSettings = await loadAiSettings();
+      const providerId = aiSettings.provider === 'off' ? undefined : aiSettings.provider;
+      const model = providerId
+        ? aiSettings.models[providerId]?.trim() || providers[providerId]?.defaultModel
+        : undefined;
+
+      return findCachedSummaryForTarget(services.storage.summaries, {
+        targetKind: req.targetKind,
+        targetId: req.targetId,
+        kind: req.kind,
+        provider: providerId,
+        model,
+        promptVersion: PROMPT_VERSION,
+      });
+    },
+
+    async summarize(req: SummarizeRequest): Promise<Summary> {
+      const aiSettings = await loadAiSettings();
+      if (aiSettings.provider === 'off') {
+        throw new SummarizeError('disabled', 'AI summaries are turned off in settings.');
+      }
+
+      const providerId = aiSettings.provider;
+      const provider = providers[providerId];
+      if (!provider) {
+        throw new SummarizeError(
+          'provider-unavailable',
+          `Unknown summary provider: ${providerId}.`,
+          { provider: providerId },
+        );
+      }
+
+      const model = aiSettings.models[providerId]?.trim() || provider.defaultModel;
+      const customBaseUrl = opts?.baseUrls?.[providerId];
+
+      // Validate input and compute deterministic content hash before checking cache.
+      let contentHash: string;
+      let targetComments: Comment[] | undefined;
+
+      if (req.targetKind === 'article') {
+        if (!req.article) {
+          throw new SummarizeError(
+            'invalid-request',
+            'Article summary request requires an article document.',
+            { provider: providerId },
+          );
+        }
+        contentHash = await computeArticleContentHash(req.article);
+      } else {
+        if (!req.thread) {
+          throw new SummarizeError('invalid-request', 'Thread summary request requires a thread.', {
+            provider: providerId,
+          });
+        }
+        if (req.targetKind === 'subtree') {
+          const rootId = req.subtreeRootId ?? Number.parseInt(req.targetId, 10);
+          if (!Number.isSafeInteger(rootId) || rootId <= 0) {
+            throw new SummarizeError(
+              'invalid-request',
+              'Subtree summary request requires a valid subtreeRootId.',
+              { provider: providerId },
+            );
+          }
+          targetComments = extractSubtree(req.thread.comments, rootId);
+          contentHash = await computeThreadContentHash(req.thread, targetComments, rootId);
+        } else {
+          targetComments = req.thread.comments;
+          contentHash = await computeThreadContentHash(req.thread, targetComments);
+        }
+      }
+
+      const cacheKey = buildSummaryCacheKey({
+        targetKind: req.targetKind,
+        targetId: req.targetId,
+        kind: req.kind,
+        provider: providerId,
+        model,
+        promptVersion: PROMPT_VERSION,
+        contentHash,
+      });
+
+      if (!req.refresh && aiSettings.cacheSummaries) {
+        const hit = await getCachedSummaryByKey(services.storage.summaries, cacheKey);
+        if (hit) {
+          return hit;
+        }
+      }
+
+      // Verify optional host permission before making any network call.
+      const permOk = await hasProviderPermission(services.platform, providerId, {
+        ollamaBaseUrl: aiSettings.ollamaBaseUrl,
+        customBaseUrl,
+      });
+      if (!permOk) {
+        throw new SummarizeError(
+          'missing-permission',
+          `Host permission is required for ${providerId}.`,
+          { provider: providerId },
+        );
+      }
+
+      // Verify API key is configured for cloud providers (read only from local secrets).
+      if (provider.requiresApiKey) {
+        const secrets = await services.storage.settings.getSecrets();
+        const key = secrets.apiKeys[providerId]?.trim();
+        if (!key) {
+          throw new SummarizeError(
+            'missing-api-key',
+            `API key for ${providerId} is not configured in local storage.`,
+            { provider: providerId },
+          );
+        }
+      }
+
+      const providerCtx = makeProviderContext(providerId, aiSettings);
+      const allowPlainTextFallback = providerId === 'chrome-builtin';
+
+      let summaryText: string;
+      let points: Summary['points'];
+      let tokensIn: number | undefined;
+      let tokensOut: number | undefined;
+
+      if (req.targetKind === 'article') {
+        const promptOpts: PromptOptions = {
+          kind: req.kind,
+          length: aiSettings.summaryLength,
+          outputLanguage: aiSettings.outputLanguage,
+          customInstruction: aiSettings.promptArticle,
+        };
+        const prompts = buildArticlePrompts(req.article!, promptOpts);
+        const res = await provider.generate(
+          {
+            systemPrompt: prompts.systemPrompt,
+            userPrompt: prompts.userPrompt,
+            model,
+            expectJson: !allowPlainTextFallback,
+            length: aiSettings.summaryLength,
+            signal: req.signal,
+            onProgress: req.onProgress,
+          },
+          providerCtx,
+        );
+        const parsed = parseSummaryResponse(res.text, { allowPlainTextFallback });
+        summaryText = parsed.text;
+        points = parsed.points;
+        tokensIn = res.tokensIn;
+        tokensOut = res.tokensOut;
+      } else {
+        const promptOpts: PromptOptions = {
+          kind: req.kind,
+          length: aiSettings.summaryLength,
+          outputLanguage: aiSettings.outputLanguage,
+          customInstruction: aiSettings.promptThread,
+        };
+        const plan = planThreadChunks(targetComments ?? [], {
+          maxTokensPerChunk: opts?.maxTokensPerChunk,
+          maxComments: aiSettings.maxCommentsInPrompt,
+          includeAuthorNames: aiSettings.includeAuthorNames,
+        });
+        const res = await runMapReduceThreadSummary({
+          storyTitle: req.thread!.story.title,
+          plan,
+          provider,
+          providerCtx,
+          model,
+          promptOpts,
+          signal: req.signal,
+          onProgress: req.onProgress,
+        });
+        summaryText = res.output.text;
+        points = res.output.points;
+        tokensIn = res.tokensIn;
+        tokensOut = res.tokensOut;
+      }
+
+      const summary: Summary = {
+        key: cacheKey,
+        targetKind: req.targetKind,
+        targetId: req.targetId,
+        kind: req.kind,
+        provider: providerId,
+        model,
+        promptVersion: PROMPT_VERSION,
+        contentHash,
+        text: summaryText,
+        points,
+        tokensIn,
+        tokensOut,
+        createdAt: services.clock.now(),
+      };
+
+      if (aiSettings.cacheSummaries) {
+        await saveCachedSummary(services.storage.summaries, summary);
+      }
+
+      return summary;
+    },
+  };
+}
+
+export interface SummarizeJobHandlerOptions {
+  /** Optional resolver for subtree targetIds when not encoded as `${storyId}:${rootCommentId}`. */
+  resolveSubtree?: (
+    targetId: string,
+    services: Services,
+  ) => Promise<{ thread: Thread; subtreeRootId: ItemId } | undefined>;
+}
+
+/**
+ * JobHandler for `type: 'summarize'` jobs.
+ * Loads cached article or thread data from `services.storage` and runs `summarizer.summarize`.
+ */
+export function createSummarizeJobHandler(
+  summarizer: Summarizer,
+  opts?: SummarizeJobHandlerOptions,
+): JobHandler<'summarize'> {
+  return async (job, services, ctx) => {
+    if (job.payload.type !== 'summarize') {
+      throw new SummarizeError(
+        'invalid-request',
+        `Unexpected job payload type: ${job.payload.type}.`,
+      );
+    }
+    const { targetKind, targetId, kind } = job.payload;
+    await ctx.heartbeat();
+
+    const onProgress = () => {
+      void ctx.heartbeat();
+    };
+
+    if (targetKind === 'article') {
+      const record =
+        (await services.storage.articles.get(targetId)) ??
+        (await services.storage.articles.getByUrl(targetId));
+      if (!record?.doc) {
+        throw new SummarizeError(
+          'invalid-request',
+          `Cached article not found for summarize job (${targetId}).`,
+        );
+      }
+      await summarizer.summarize({
+        targetKind: 'article',
+        targetId,
+        kind,
+        article: record.doc,
+        signal: ctx.signal,
+        onProgress,
+      });
+      return;
+    }
+
+    if (targetKind === 'thread') {
+      const storyId = Number.parseInt(targetId, 10);
+      if (!Number.isSafeInteger(storyId) || storyId <= 0) {
+        throw new SummarizeError(
+          'invalid-request',
+          `Invalid story id for thread summarize job (${targetId}).`,
+        );
+      }
+      const stored = await services.storage.threads.get(storyId);
+      if (!stored?.thread) {
+        throw new SummarizeError(
+          'invalid-request',
+          `Cached thread not found for summarize job (${targetId}).`,
+        );
+      }
+      await summarizer.summarize({
+        targetKind: 'thread',
+        targetId,
+        kind,
+        thread: stored.thread,
+        signal: ctx.signal,
+        onProgress,
+      });
+      return;
+    }
+
+    // Subtree job: expect `${storyId}:${rootCommentId}` or custom resolver.
+    let resolved: { thread: Thread; subtreeRootId: ItemId } | undefined;
+    if (opts?.resolveSubtree) {
+      resolved = await opts.resolveSubtree(targetId, services);
+    } else {
+      const [storyPart, rootPart] = targetId.split(':');
+      const storyId = Number.parseInt(storyPart ?? '', 10);
+      const rootId = Number.parseInt(rootPart ?? '', 10);
+      if (
+        Number.isSafeInteger(storyId) &&
+        storyId > 0 &&
+        Number.isSafeInteger(rootId) &&
+        rootId > 0
+      ) {
+        const stored = await services.storage.threads.get(storyId);
+        if (stored?.thread) {
+          resolved = { thread: stored.thread, subtreeRootId: rootId };
+        }
+      }
+    }
+
+    if (!resolved) {
+      throw new SummarizeError(
+        'invalid-request',
+        `Cached subtree thread not found for summarize job (${targetId}).`,
+      );
+    }
+
+    await summarizer.summarize({
+      targetKind: 'subtree',
+      targetId,
+      kind,
+      thread: resolved.thread,
+      subtreeRootId: resolved.subtreeRootId,
+      signal: ctx.signal,
+      onProgress,
+    });
+  };
+}

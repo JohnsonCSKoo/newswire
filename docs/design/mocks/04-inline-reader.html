@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en" data-preset="reader" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Newswire — Inline Reader in Feed</title>
+    <link rel="stylesheet" href="../tokens.css" />
+    <link rel="stylesheet" href="../presets.css" />
+    <link rel="stylesheet" href="mock-ui.css" />
+  </head>
+  <body>
+    <header class="nw-topbar">
+      <div class="nw-topbar__inner">
+        <a class="nw-brand" href="01-feed.html">
+          <span class="nw-brand__mark" aria-hidden="true">N</span>
+          <span>Newswire</span>
+        </a>
+        <nav class="nw-nav" aria-label="Feeds">
+          <a class="nw-nav__item" href="01-feed.html" aria-current="page">Top</a>
+          <a class="nw-nav__item" href="#new">New</a>
+          <a class="nw-nav__item" href="#best">Best</a>
+          <a class="nw-nav__item" href="#ask">Ask</a>
+          <a class="nw-nav__item" href="06-offline-cache.html">Saved</a>
+        </nav>
+        <div class="nw-topbar__tools">
+          <select id="nw-preset-select" class="nw-select" aria-label="Switch preset">
+            <option value="classic-plus">Classic+</option>
+            <option value="compact">Compact</option>
+            <option value="reader" selected>Reader</option>
+            <option value="comments-first">Comments-first</option>
+            <option value="content-first">Content-first</option>
+            <option value="night-amoled">Night / AMOLED</option>
+            <option value="high-contrast-eink">High-contrast / E-ink</option>
+            <option value="focus">Focus</option>
+          </select>
+          <button
+            id="nw-theme-toggle"
+            class="nw-icon-btn"
+            type="button"
+            aria-label="Toggle dark mode"
+            aria-pressed="false"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+          </button>
+          <a class="nw-icon-btn" href="05-options.html" aria-label="Open settings">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="3" />
+              <path
+                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"
+              />
+            </svg>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="nw-main nw-shell">
+      <ol class="nw-feed" aria-label="Feed with expanded article">
+        <!-- Story 1 (collapsed above) -->
+        <li class="nw-story">
+          <span class="nw-story__rank nw-tabular">1</span>
+          <button class="nw-vote" type="button" aria-label="Upvote story" aria-pressed="true">
+            <svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+              <path d="M6 2L11 10H1L6 2Z" />
+            </svg>
+            <span class="nw-tabular">418</span>
+          </button>
+          <div class="nw-story__body">
+            <div class="nw-story__title-row">
+              <a class="nw-story__title" href="03-split-view.html"
+                >SQLite on NVMe: Why fsync Latency Drops 4× with WAL2 Checkpointing</a
+              >
+              <span class="nw-story__domain">sqlite.org</span>
+            </div>
+            <div class="nw-story__meta">
+              <span class="nw-score-stat nw-tabular">418 pts</span>
+              <span>drh_fan</span>
+              <span>2h ago</span>
+              <span class="nw-badge nw-badge--ok">Cached</span>
+            </div>
+          </div>
+          <div class="nw-story__actions">
+            <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">Read inline</button>
+            <a class="nw-comments-chip nw-tabular" href="02-thread.html">184 comments</a>
+          </div>
+        </li>
+
+        <!-- Story 2 (EXPANDED INLINE READER) -->
+        <li class="nw-story" style="display: block">
+          <div
+            style="
+              display: flex;
+              align-items: flex-start;
+              justify-content: space-between;
+              gap: 12px;
+              flex-wrap: wrap;
+            "
+          >
+            <div style="min-width: 0; flex: 1">
+              <div class="nw-story__title-row">
+                <a class="nw-story__title" href="03-split-view.html"
+                  >Zero-Allocation JSON Streaming in 600 Lines of Zig</a
+                >
+                <span class="nw-story__domain">ziglang.dev</span>
+              </div>
+              <div class="nw-story__meta">
+                <span class="nw-score-stat nw-tabular">312 pts</span>
+                <span>m_keller</span>
+                <span>3h ago</span>
+                <span>5 min read · 1,140 words</span>
+              </div>
+            </div>
+            <div class="nw-story__actions">
+              <button class="nw-btn nw-btn--primary nw-btn--sm" type="button" aria-expanded="true">
+                Collapse article
+              </button>
+            </div>
+          </div>
+
+          <section class="nw-expando" aria-label="Expanded article reader">
+            <div class="nw-expando__bar">
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+                <svg
+                  class="nw-favicon"
+                  style="display: block"
+                  viewBox="0 0 16 16"
+                  aria-hidden="true"
+                >
+                  <rect width="16" height="16" rx="3" fill="#B31B1B" />
+                  <text
+                    x="8"
+                    y="11.5"
+                    text-anchor="middle"
+                    fill="#FFF"
+                    font-family="Georgia,serif"
+                    font-size="10"
+                    font-weight="700"
+                  >
+                    a
+                  </text>
+                </svg>
+                <strong>ziglang.dev</strong>
+                <span>·</span>
+                <span>Reader view (Readability)</span>
+                <span>·</span>
+                <span class="nw-tabular">5 min read</span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
+                <a class="nw-btn nw-btn--secondary nw-btn--sm" href="03-split-view.html"
+                  >Open split view</a
+                >
+                <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">Summarize</button>
+                <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">
+                  Save offline
+                </button>
+                <a class="nw-btn nw-btn--secondary nw-btn--sm" href="#orig">Open original</a>
+              </div>
+            </div>
+
+            <div class="nw-expando__body">
+              <article class="nw-article">
+                <p>
+                  Most JSON parsers allocate an intermediate tree even when the caller only wants
+                  three fields from a 40 MB payload. By treating the input buffer as an immutable
+                  byte slice and advancing a 64-byte SIMD structural bitmask, we can yield typed
+                  events directly into stack memory.
+                </p>
+                <p>
+                  Each call to <code>next()</code> returns either a structural token or a slice
+                  referencing the original input. Escaped strings are the sole exception: callers
+                  pass a fixed scratch buffer (4 KB by default) and receive
+                  <code>error.BufferTooSmall</code> if a single string exceeds it.
+                </p>
+                <pre><code>var scanner = JsonStream.init(raw_bytes, &amp;scratch);
+while (try scanner.next()) |tok| switch (tok) {
+    .key =&gt; |k| if (std.mem.eql(u8, k, "latency_us")) want_val = true,
+    .number =&gt; |n| if (want_val) recordSample(n),
+    else =&gt; {},
+};</code></pre>
+                <p>
+                  Across the Canada and Twitter benchmark corpora, throughput settles at 2.1 GB/s on
+                  a single Zen 4 core with zero allocator calls and a compiled object size of 14.2
+                  KB.
+                </p>
+              </article>
+            </div>
+
+            <div class="nw-expando__foot">
+              <a class="nw-btn nw-btn--secondary nw-btn--sm" href="02-thread.html"
+                >Open 97 comments</a
+              >
+              <div style="display: flex; align-items: center; gap: 8px">
+                <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">
+                  Next story <kbd class="nw-kbd">j</kbd>
+                </button>
+                <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">
+                  Collapse <kbd class="nw-kbd">x</kbd>
+                </button>
+              </div>
+            </div>
+          </section>
+        </li>
+
+        <!-- Story 3 (continues seamlessly below) -->
+        <li class="nw-story">
+          <span class="nw-story__rank nw-tabular">3</span>
+          <button class="nw-vote" type="button" aria-label="Upvote story" aria-pressed="false">
+            <svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+              <path d="M6 2L11 10H1L6 2Z" />
+            </svg>
+            <span class="nw-tabular">269</span>
+          </button>
+          <div class="nw-story__body">
+            <div class="nw-story__title-row">
+              <a class="nw-story__title" href="03-split-view.html"
+                >Show HN: PgTrace — Wire-Protocol Profiler for PostgreSQL Without Extensions</a
+              >
+              <span class="nw-story__domain">github.com/pgtrace</span>
+            </div>
+            <div class="nw-story__meta">
+              <span class="nw-score-stat nw-tabular">269 pts</span>
+              <span>tomasz_r</span>
+              <span>4h ago</span>
+              <span class="nw-badge nw-badge--new">+6 new</span>
+            </div>
+          </div>
+          <div class="nw-story__actions">
+            <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">Read inline</button>
+            <a class="nw-comments-chip nw-tabular" href="02-thread.html">74 comments</a>
+          </div>
+        </li>
+      </ol>
+    </main>
+
+    <script src="mock-switcher.js"></script>
+  </body>
+</html>

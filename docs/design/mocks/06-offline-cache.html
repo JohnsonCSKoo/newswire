@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en" data-preset="classic-plus" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Newswire — Offline Cache Manager</title>
+    <link rel="stylesheet" href="../tokens.css" />
+    <link rel="stylesheet" href="../presets.css" />
+    <link rel="stylesheet" href="mock-ui.css" />
+    <style>
+      .nw-storage-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+        gap: 16px;
+        margin-bottom: 20px;
+      }
+      .nw-meter {
+        display: flex;
+        height: 12px;
+        width: 100%;
+        border-radius: var(--nw-r-xs);
+        overflow: hidden;
+        background: var(--nw-surface-raised);
+        border: 1px solid var(--nw-border);
+        margin: 12px 0;
+      }
+      .nw-meter__seg {
+        height: 100%;
+      }
+      .nw-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 16px;
+        font-size: var(--nw-text-xs);
+        color: var(--nw-text-muted);
+      }
+      .nw-legend__item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .nw-legend__dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        flex-shrink: 0;
+      }
+      .nw-cache-table {
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--nw-surface);
+        border: 1px solid var(--nw-border);
+        border-radius: var(--nw-r-md);
+        overflow: hidden;
+      }
+      .nw-cache-table th,
+      .nw-cache-table td {
+        text-align: left;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--nw-border);
+        font-size: var(--nw-text-sm);
+        vertical-align: middle;
+      }
+      .nw-cache-table th {
+        background: var(--nw-surface-raised);
+        font-size: var(--nw-text-xs);
+        font-weight: var(--nw-weight-semibold);
+        color: var(--nw-text-muted);
+        white-space: nowrap;
+      }
+      .nw-cache-table td:not(:first-child) {
+        white-space: nowrap;
+      }
+      .nw-cache-actions {
+        display: flex;
+        gap: 6px;
+        flex-wrap: nowrap;
+      }
+      .nw-cache-table tr:last-child td {
+        border-bottom: 0;
+      }
+      .nw-hit {
+        background: var(--nw-highlight);
+        color: var(--nw-highlight-text);
+        padding: 0 3px;
+        border-radius: 2px;
+      }
+
+      @media (max-width: 820px) {
+        .nw-storage-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      @media (max-width: 640px) {
+        .nw-cache-table thead {
+          display: none;
+        }
+        .nw-cache-table,
+        .nw-cache-table tbody,
+        .nw-cache-table tr,
+        .nw-cache-table td {
+          display: block;
+          width: 100%;
+        }
+        .nw-cache-table tr {
+          padding: 12px;
+          border-bottom: 1px solid var(--nw-border);
+        }
+        .nw-cache-table td {
+          padding: 4px 0;
+          border-bottom: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="nw-topbar">
+      <div class="nw-topbar__inner">
+        <a class="nw-brand" href="01-feed.html">
+          <span class="nw-brand__mark" aria-hidden="true">N</span>
+          <span>Newswire</span>
+        </a>
+        <nav class="nw-nav" aria-label="Feeds">
+          <a class="nw-nav__item" href="01-feed.html">Top</a>
+          <a class="nw-nav__item" href="#new">New</a>
+          <a class="nw-nav__item" href="#best">Best</a>
+          <a class="nw-nav__item" href="06-offline-cache.html" aria-current="page">Offline cache</a>
+        </nav>
+        <div class="nw-topbar__tools">
+          <select id="nw-preset-select" class="nw-select" aria-label="Switch preset">
+            <option value="classic-plus">Classic+</option>
+            <option value="compact">Compact</option>
+            <option value="reader">Reader</option>
+            <option value="comments-first">Comments-first</option>
+            <option value="content-first">Content-first</option>
+            <option value="night-amoled">Night / AMOLED</option>
+            <option value="high-contrast-eink">High-contrast / E-ink</option>
+            <option value="focus">Focus</option>
+          </select>
+          <button
+            id="nw-theme-toggle"
+            class="nw-icon-btn"
+            type="button"
+            aria-label="Toggle dark mode"
+            aria-pressed="false"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+          </button>
+          <a class="nw-icon-btn" href="05-options.html" aria-label="Open settings">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="3" />
+              <path
+                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"
+              />
+            </svg>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="nw-main nw-shell">
+      <div
+        style="
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 12px;
+          margin-bottom: 16px;
+        "
+      >
+        <div>
+          <h1
+            style="
+              margin: 0;
+              font-size: var(--nw-text-xl);
+              letter-spacing: var(--nw-tracking-tight);
+            "
+          >
+            Offline cache
+          </h1>
+          <span style="font-size: var(--nw-text-xs); color: var(--nw-text-muted)"
+            >IndexedDB archive with LRU eviction, pinning, and MiniSearch index</span
+          >
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">Import archive</button>
+          <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">Export archive</button>
+          <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">Purge unpinned</button>
+        </div>
+      </div>
+
+      <!-- Top Cards: Storage Budget + Bulk Cache Job -->
+      <div class="nw-storage-grid">
+        <section class="nw-card" aria-label="Storage budget">
+          <div
+            style="
+              display: flex;
+              align-items: baseline;
+              justify-content: space-between;
+              gap: 10px;
+              flex-wrap: wrap;
+            "
+          >
+            <strong style="font-size: var(--nw-text-md)">Storage budget</strong>
+            <span class="nw-mono nw-tabular" style="font-size: var(--nw-text-sm)"
+              ><strong>142 MB</strong> / 500 MB (28%)</span
+            >
+          </div>
+          <div
+            class="nw-meter"
+            role="img"
+            aria-label="Storage breakdown: Threads 48 MB, Articles 54 MB, Images 26 MB, Summaries 4 MB, Search index 10 MB"
+          >
+            <div class="nw-meter__seg" style="width: 9.6%; background: var(--nw-depth-0)"></div>
+            <div class="nw-meter__seg" style="width: 10.8%; background: var(--nw-depth-1)"></div>
+            <div class="nw-meter__seg" style="width: 5.2%; background: var(--nw-depth-2)"></div>
+            <div class="nw-meter__seg" style="width: 0.8%; background: var(--nw-depth-3)"></div>
+            <div class="nw-meter__seg" style="width: 2%; background: var(--nw-depth-4)"></div>
+          </div>
+          <div class="nw-legend nw-tabular">
+            <span class="nw-legend__item"
+              ><span class="nw-legend__dot" style="background: var(--nw-depth-0)"></span>Threads 48
+              MB</span
+            >
+            <span class="nw-legend__item"
+              ><span class="nw-legend__dot" style="background: var(--nw-depth-1)"></span>Articles 54
+              MB</span
+            >
+            <span class="nw-legend__item"
+              ><span class="nw-legend__dot" style="background: var(--nw-depth-2)"></span>Images 26
+              MB</span
+            >
+            <span class="nw-legend__item"
+              ><span class="nw-legend__dot" style="background: var(--nw-depth-3)"></span>Summaries 4
+              MB</span
+            >
+            <span class="nw-legend__item"
+              ><span class="nw-legend__dot" style="background: var(--nw-depth-4)"></span>Index 10
+              MB</span
+            >
+          </div>
+        </section>
+
+        <section class="nw-card" aria-label="Bulk cache control">
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              margin-bottom: 10px;
+            "
+          >
+            <strong style="font-size: var(--nw-text-md)">Cache front page</strong>
+            <span class="nw-badge nw-badge--ok">Persistent storage</span>
+          </div>
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              gap: 10px;
+              flex-wrap: wrap;
+              margin-bottom: 12px;
+            "
+          >
+            <label
+              style="font-size: var(--nw-text-xs); color: var(--nw-text-muted)"
+              for="cache-count"
+              >Stories to cache</label
+            >
+            <select id="cache-count" class="nw-select">
+              <option>30 stories</option>
+              <option selected>60 stories</option>
+              <option>100 stories</option>
+            </select>
+            <label
+              style="
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                font-size: var(--nw-text-xs);
+              "
+            >
+              <input type="checkbox" checked style="accent-color: var(--nw-accent)" />
+              <span>Include article bodies</span>
+            </label>
+          </div>
+          <div
+            style="display: flex; align-items: center; justify-content: space-between; gap: 10px"
+          >
+            <span style="font-size: var(--nw-text-xs); color: var(--nw-text-muted)"
+              >Last synced 14m ago</span
+            >
+            <button class="nw-btn nw-btn--primary nw-btn--sm" type="button">Start cache job</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- Offline Full-Text Search & Filter Tabs -->
+      <div class="nw-subbar">
+        <div class="nw-subbar__group" style="flex: 1 1 320px">
+          <label class="nw-sr-only" for="offline-search"
+            >Search cached stories, comments, and articles</label
+          >
+          <input
+            id="offline-search"
+            class="nw-input"
+            type="search"
+            value="checkpoint"
+            placeholder="Search cached stories, comments, and articles"
+          />
+        </div>
+        <div class="nw-pill-group" role="group" aria-label="Filter cached items">
+          <button class="nw-pill" type="button" aria-pressed="true">All (128)</button>
+          <button class="nw-pill" type="button" aria-pressed="false">Pinned (14)</button>
+          <button class="nw-pill" type="button" aria-pressed="false">Articles (86)</button>
+          <button class="nw-pill" type="button" aria-pressed="false">Evicted (6)</button>
+        </div>
+      </div>
+
+      <!-- Cached Items Table -->
+      <table class="nw-cache-table" aria-label="Cached threads and articles">
+        <thead>
+          <tr>
+            <th>Story &amp; snippet</th>
+            <th>Status</th>
+            <th>Comments</th>
+            <th>Size</th>
+            <th>Fetched</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <a class="nw-link" href="03-split-view.html" style="font-weight: 600"
+                >SQLite on NVMe: Why fsync Latency Drops 4× with WAL2 Checkpointing</a
+              >
+              <div
+                style="font-size: var(--nw-text-xs); color: var(--nw-text-muted); margin-top: 3px"
+              >
+                sqlite.org · "...enabled PRAGMA journal_mode=wal2 with a 64 MB auto-<span
+                  class="nw-hit"
+                  >checkpoint</span
+                >
+                cap..."
+              </div>
+            </td>
+            <td><span class="nw-badge nw-badge--ok">Pinned</span></td>
+            <td class="nw-mono nw-tabular">184</td>
+            <td class="nw-mono nw-tabular">412 KB</td>
+            <td
+              class="nw-tabular"
+              style="color: var(--nw-text-muted); font-size: var(--nw-text-xs)"
+            >
+              14m ago
+            </td>
+            <td>
+              <div class="nw-cache-actions">
+                <a class="nw-btn nw-btn--secondary nw-btn--sm" href="03-split-view.html"
+                  >Open offline</a
+                >
+                <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">
+                  Export Markdown
+                </button>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <a class="nw-link" href="04-inline-reader.html" style="font-weight: 600"
+                >Zero-Allocation JSON Streaming in 600 Lines of Zig</a
+              >
+              <div
+                style="font-size: var(--nw-text-xs); color: var(--nw-text-muted); margin-top: 3px"
+              >
+                ziglang.dev · Article + 97 comments + 1 summary cached
+              </div>
+            </td>
+            <td><span class="nw-badge nw-badge--ok">Offline ready</span></td>
+            <td class="nw-mono nw-tabular">97</td>
+            <td class="nw-mono nw-tabular">218 KB</td>
+            <td
+              class="nw-tabular"
+              style="color: var(--nw-text-muted); font-size: var(--nw-text-xs)"
+            >
+              1h ago
+            </td>
+            <td>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap">
+                <a class="nw-btn nw-btn--secondary nw-btn--sm" href="04-inline-reader.html"
+                  >Open offline</a
+                >
+                <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">Pin item</button>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <a class="nw-link" href="02-thread.html" style="font-weight: 600"
+                >How We Cut BGP Convergence Time During Undersea Cable Cuts</a
+              >
+              <div
+                style="font-size: var(--nw-text-xs); color: var(--nw-text-muted); margin-top: 3px"
+              >
+                blog.cloudflare.com · Thread cached · Article body text-only
+              </div>
+            </td>
+            <td><span class="nw-badge">Text only</span></td>
+            <td class="nw-mono nw-tabular">61</td>
+            <td class="nw-mono nw-tabular">164 KB</td>
+            <td
+              class="nw-tabular"
+              style="color: var(--nw-text-muted); font-size: var(--nw-text-xs)"
+            >
+              4h ago
+            </td>
+            <td>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap">
+                <a class="nw-btn nw-btn--secondary nw-btn--sm" href="02-thread.html"
+                  >Open offline</a
+                >
+                <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">
+                  Refresh copy
+                </button>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <a
+                class="nw-link"
+                href="02-thread.html"
+                style="font-weight: 600; color: var(--nw-text-muted)"
+                >Designing Lock-Free Ring Buffers for Audio DSP in 2026 [pdf]</a
+              >
+              <div
+                style="font-size: var(--nw-text-xs); color: var(--nw-text-muted); margin-top: 3px"
+              >
+                lwn.net · Metadata and summary kept; body evicted by LRU budget
+              </div>
+            </td>
+            <td><span class="nw-badge nw-badge--danger">Evicted</span></td>
+            <td class="nw-mono nw-tabular">248</td>
+            <td class="nw-mono nw-tabular">14 KB</td>
+            <td
+              class="nw-tabular"
+              style="color: var(--nw-text-muted); font-size: var(--nw-text-xs)"
+            >
+              9d ago
+            </td>
+            <td>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap">
+                <button class="nw-btn nw-btn--primary nw-btn--sm" type="button">
+                  Refresh copy
+                </button>
+                <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">
+                  Delete copy
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </main>
+
+    <script src="mock-switcher.js"></script>
+  </body>
+</html>

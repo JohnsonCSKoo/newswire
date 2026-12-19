@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en" data-preset="content-first" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Newswire — Split View</title>
+    <link rel="stylesheet" href="../tokens.css" />
+    <link rel="stylesheet" href="../presets.css" />
+    <link rel="stylesheet" href="mock-ui.css" />
+  </head>
+  <body>
+    <header class="nw-topbar nw-topbar--wide">
+      <div class="nw-topbar__inner">
+        <div style="display: flex; align-items: center; gap: 12px; min-width: 0">
+          <a class="nw-brand" href="01-feed.html">
+            <span class="nw-brand__mark" aria-hidden="true">N</span>
+            <span>Newswire</span>
+          </a>
+          <a class="nw-btn nw-btn--secondary nw-btn--sm" href="01-feed.html">← Top</a>
+          <span
+            class="nw-hide-mobile"
+            style="
+              font-size: var(--nw-text-xs);
+              color: var(--nw-text-muted);
+              overflow: hidden;
+              text-overflow: ellipsis;
+              white-space: nowrap;
+            "
+            >SQLite on NVMe: Why fsync Latency Drops 4× with WAL2 Checkpointing</span
+          >
+        </div>
+        <div class="nw-topbar__tools">
+          <select id="nw-preset-select" class="nw-select" aria-label="Switch preset">
+            <option value="classic-plus">Classic+</option>
+            <option value="compact">Compact</option>
+            <option value="reader">Reader</option>
+            <option value="comments-first">Comments-first</option>
+            <option value="content-first" selected>Content-first</option>
+            <option value="night-amoled">Night / AMOLED</option>
+            <option value="high-contrast-eink">High-contrast / E-ink</option>
+            <option value="focus">Focus</option>
+          </select>
+          <button
+            id="nw-theme-toggle"
+            class="nw-icon-btn"
+            type="button"
+            aria-label="Toggle dark mode"
+            aria-pressed="false"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+          </button>
+          <a class="nw-btn nw-btn--secondary nw-btn--sm" href="02-thread.html">Close split</a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Mobile pane switcher (shown <= 960px) -->
+    <div class="nw-split-mobile-tabs" role="tablist" aria-label="Split panes">
+      <button
+        class="nw-btn nw-btn--secondary nw-btn--sm"
+        style="flex: 1"
+        type="button"
+        data-split-tab="article"
+        aria-pressed="true"
+      >
+        Article (Reader)
+      </button>
+      <button
+        class="nw-btn nw-btn--secondary nw-btn--sm"
+        style="flex: 1"
+        type="button"
+        data-split-tab="thread"
+        aria-pressed="false"
+      >
+        Comments (184)
+      </button>
+    </div>
+
+    <div class="nw-split nw-shell" data-mobile-pane="article">
+      <!-- LEFT PANE: Article Reader -->
+      <section class="nw-pane nw-pane--article nw-pane--active" aria-label="Article pane">
+        <div class="nw-pane__bar">
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+            <div class="nw-pill-group" role="group" aria-label="Article view">
+              <button class="nw-pill" type="button" aria-pressed="true">Reader</button>
+              <button class="nw-pill" type="button" aria-pressed="false">Live page</button>
+              <button class="nw-pill" type="button" aria-pressed="false">Archive</button>
+            </div>
+            <span class="nw-badge nw-badge--ok">Extracted</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
+            <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">Summarize</button>
+            <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">Read aloud</button>
+            <a class="nw-btn nw-btn--secondary nw-btn--sm" href="#original">Open original</a>
+          </div>
+        </div>
+
+        <div class="nw-pane__scroll">
+          <div class="nw-banner" role="status">
+            <span>This site blocks framing. Showing reader view.</span>
+            <div style="display: flex; gap: 6px">
+              <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">
+                Try live frame
+              </button>
+              <a class="nw-btn nw-btn--secondary nw-btn--sm" href="#original">Open original</a>
+            </div>
+          </div>
+
+          <article class="nw-article">
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                font-family: var(--nw-font-ui);
+                font-size: var(--nw-text-xs);
+                color: var(--nw-text-muted);
+                margin-bottom: 6px;
+              "
+            >
+              <svg class="nw-favicon" viewBox="0 0 16 16" aria-hidden="true">
+                <rect width="16" height="16" rx="3" fill="#0F4C81" />
+                <path
+                  d="M4 5.5h8M4 8.5h6M4 11.5h4"
+                  stroke="#FFF"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <span>sqlite.org</span>
+              <span>·</span>
+              <span>7 min read</span>
+              <span>·</span>
+              <span>1,420 words</span>
+            </div>
+            <h1>SQLite on NVMe: Why fsync Latency Drops 4× with WAL2 Checkpointing</h1>
+            <p>
+              Write-ahead logging changed how embedded databases handle concurrent readers, but a
+              single log file still forces a hard choice whenever a slow reporting query lingers
+              across a checkpoint boundary.
+            </p>
+            <p>
+              In standard WAL mode, readers pin an end-mark inside the single
+              <code>-wal</code> file. Writers keep appending frames until the pinned reader
+              finishes; only then can the checkpointer copy pages back into the main database file
+              and reset the log offset to zero.
+            </p>
+            <h2>Alternating two log files</h2>
+            <p>
+              WAL2 keeps two log files on disk: <code>-wal</code> and <code>-wal2</code>. When the
+              active log passes the configured frame threshold, subsequent transactions open on the
+              alternate log while existing readers drain the first file undisturbed.
+            </p>
+            <pre><code>/* Flip active log when frame count crosses threshold */
+if (pWal-&gt;hdr.mxFrame &gt;= iLimit &amp;&amp; walOtherLogCheckpointDone(pWal)) {
+  walSwitchActiveLog(pWal);
+}</code></pre>
+            <p>
+              On a PCIe 4.0 NVMe drive running Linux 6.11 with ext4, sustained 40,000 transactions
+              per second held p99.9 commit latency at 19 milliseconds with WAL2 versus 84
+              milliseconds under single-file WAL when a 30-second read snapshot ran every minute.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <!-- DRAGGABLE DIVIDER -->
+      <div
+        class="nw-divider"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize article and comments panes"
+        aria-valuenow="64"
+        aria-valuemin="20"
+        aria-valuemax="80"
+        tabindex="0"
+        title="Drag to resize · Double-click to reset"
+      >
+        <div class="nw-divider__grip" aria-hidden="true"></div>
+      </div>
+
+      <!-- RIGHT PANE: Comments Thread -->
+      <section class="nw-pane nw-pane--thread" aria-label="Comments pane">
+        <div class="nw-pane__bar">
+          <div style="display: flex; align-items: center; gap: 8px">
+            <strong style="font-size: var(--nw-text-sm)" class="nw-tabular">184 comments</strong>
+            <span class="nw-badge nw-badge--new">14 new</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 6px">
+            <select class="nw-select" style="min-height: 30px" aria-label="Sort comments">
+              <option selected>HN rank</option>
+              <option>Newest</option>
+              <option>Most replies</option>
+            </select>
+            <button class="nw-btn nw-btn--secondary nw-btn--sm" type="button">Swap panes</button>
+          </div>
+        </div>
+
+        <div class="nw-pane__scroll">
+          <div class="nw-comment-list">
+            <article class="nw-comment" data-depth="0" style="--depth: 0">
+              <header class="nw-comment__head">
+                <span class="nw-depth-tag">D0</span>
+                <a class="nw-comment__author" href="#u-k_lind">k_lind</a>
+                <span class="nw-badge">Storage kernel dev</span>
+                <span>1h ago</span>
+              </header>
+              <div class="nw-comment__body">
+                <p>
+                  The subtle part most benchmarks miss is how Linux's ext4 journal interacts with a
+                  single growing <code>-wal</code> file when an analytical query holds an old read
+                  mark for 30 seconds.
+                </p>
+              </div>
+              <footer class="nw-comment__foot">
+                <button class="nw-text-action" type="button">Upvote</button>
+                <button class="nw-text-action" type="button">Reply</button>
+                <button class="nw-text-action" type="button">Collapse</button>
+              </footer>
+            </article>
+
+            <article class="nw-comment" data-depth="1" style="--depth: 1">
+              <header class="nw-comment__head">
+                <span class="nw-depth-tag">D1</span>
+                <a class="nw-comment__author" href="#u-drh_fan">drh_fan</a>
+                <span class="nw-badge nw-badge--op">OP</span>
+                <span>52m ago</span>
+              </header>
+              <div class="nw-comment__body">
+                <p>
+                  Exactly. In our trace, p50 stayed near 0.4ms on both configurations, while p99.9
+                  dropped from 84ms to 19ms with a 64 MB auto-checkpoint cap.
+                </p>
+              </div>
+              <footer class="nw-comment__foot">
+                <button class="nw-text-action" type="button">Upvote</button>
+                <button class="nw-text-action" type="button">Reply</button>
+                <button class="nw-text-action" type="button">Collapse</button>
+              </footer>
+            </article>
+
+            <article class="nw-comment nw-comment--new" data-depth="2" style="--depth: 2">
+              <header class="nw-comment__head">
+                <span class="nw-depth-tag">D2</span>
+                <a class="nw-comment__author" href="#u-ben_l">ben_l</a>
+                <span class="nw-badge nw-badge--new">New</span>
+                <span>19m ago</span>
+              </header>
+              <div class="nw-comment__body">
+                <p>
+                  Replication daemons that tail a single <code>-wal</code> file descriptor need
+                  explicit dual-file support before moving to WAL2 in production.
+                </p>
+              </div>
+              <footer class="nw-comment__foot">
+                <button class="nw-text-action" type="button">Upvote</button>
+                <button class="nw-text-action" type="button">Reply</button>
+                <button class="nw-text-action" type="button">Collapse</button>
+              </footer>
+            </article>
+
+            <article class="nw-comment" data-depth="0" style="--depth: 0">
+              <header class="nw-comment__head">
+                <span class="nw-depth-tag">D0</span>
+                <a class="nw-comment__author" href="#u-s_patel">s_patel</a>
+                <span>48m ago</span>
+              </header>
+              <div class="nw-comment__body">
+                <p>
+                  Does anyone have numbers comparing XFS versus ext4 here? We saw significantly
+                  lower metadata contention on XFS when truncating 50+ MB WAL segments.
+                </p>
+              </div>
+              <footer class="nw-comment__foot">
+                <button class="nw-text-action" type="button">Upvote</button>
+                <button class="nw-text-action" type="button">Reply</button>
+                <button class="nw-text-action" type="button">Collapse</button>
+              </footer>
+            </article>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script src="mock-switcher.js"></script>
+  </body>
+</html>

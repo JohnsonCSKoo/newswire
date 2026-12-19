@@ -1,0 +1,75 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--nw-bg, #ffffff);
+  color: var(--nw-text, #111827);
+  font-family: var(--nw-font-ui, system-ui, -apple-system, sans-serif);
+}
+
+.nw-sidepanel {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  min-height: 0;
+  background: var(--nw-bg);
+  color: var(--nw-text);
+}
+
+.nw-sidepanel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px 6px;
+  border-bottom: 1px solid var(--nw-border);
+  background: var(--nw-surface);
+  flex-shrink: 0;
+}
+
+.nw-sidepanel__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.nw-sidepanel__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.nw-sidepanel__tabs {
+  padding: 6px 12px 0;
+  background: var(--nw-surface);
+  border-bottom: 1px solid var(--nw-border);
+  flex-shrink: 0;
+}
+
+.nw-sidepanel__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+}
+
+.nw-sidepanel__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+}

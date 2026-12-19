@@ -1,0 +1,168 @@
+{
+  "capturedAt": "2026-12-18T15:27:08.823Z",
+  "userAgent": "Mozilla/5.0 (compatible; NewswireFixtureCapture/0.1; local-dev)",
+  "files": [
+    {
+      "file": "hn/headers.txt",
+      "url": "https://news.ycombinator.com",
+      "status": 200,
+      "bytes": 2889
+    },
+    {
+      "file": "hn/front.html",
+      "url": "https://news.ycombinator.com/",
+      "status": 200,
+      "bytes": 31781
+    },
+    {
+      "file": "hn/front-p2.html",
+      "url": "https://news.ycombinator.com/?p=2",
+      "status": 200,
+      "bytes": 32826
+    },
+    {
+      "file": "hn/newest.html",
+      "url": "https://news.ycombinator.com/newest",
+      "status": 200,
+      "bytes": 39408
+    },
+    {
+      "file": "hn/ask.html",
+      "url": "https://news.ycombinator.com/ask",
+      "status": 200,
+      "bytes": 27737
+    },
+    {
+      "file": "hn/show.html",
+      "url": "https://news.ycombinator.com/show",
+      "status": 200,
+      "bytes": 32820
+    },
+    {
+      "file": "hn/jobs.html",
+      "url": "https://news.ycombinator.com/jobs",
+      "status": 200,
+      "bytes": 22571
+    },
+    {
+      "file": "hn/newcomments.html",
+      "url": "https://news.ycombinator.com/newcomments",
+      "status": 200,
+      "bytes": 40372
+    },
+    {
+      "file": "hn/item-8863.html",
+      "url": "https://news.ycombinator.com/item?id=8863",
+      "status": 200,
+      "bytes": 99825
+    },
+    {
+      "file": "hn/item-deep-50936753.html",
+      "url": "https://news.ycombinator.com/item?id=50936753",
+      "status": 200,
+      "bytes": 862993
+    },
+    {
+      "file": "hn/item-ask.html",
+      "url": "https://news.ycombinator.com/item?id=50950472",
+      "status": 200,
+      "bytes": 97116
+    },
+    {
+      "file": "hn/item-job.html",
+      "url": "https://news.ycombinator.com/item?id=50950255",
+      "status": 200,
+      "bytes": 3224
+    },
+    {
+      "file": "hn/user-pg.html",
+      "url": "https://news.ycombinator.com/user?id=pg",
+      "status": 200,
+      "bytes": 2035
+    },
+    {
+      "file": "hn/submitted-pg.html",
+      "url": "https://news.ycombinator.com/submitted?id=pg",
+      "status": 200,
+      "bytes": 38074
+    },
+    {
+      "file": "hn/threads-pg.html",
+      "url": "https://news.ycombinator.com/threads?id=pg",
+      "status": 200,
+      "bytes": 568840
+    },
+    {
+      "file": "algolia/item-8863.json",
+      "url": "https://hn.algolia.com/api/v1/items/8863",
+      "status": 200,
+      "bytes": 41342
+    },
+    {
+      "file": "algolia/search-front-page.json",
+      "url": "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=10",
+      "status": 200,
+      "bytes": 15635
+    },
+    {
+      "file": "algolia/search-by-date-comments.json",
+      "url": "https://hn.algolia.com/api/v1/search_by_date?tags=comment&hitsPerPage=5",
+      "status": 200,
+      "bytes": 7095
+    },
+    {
+      "file": "algolia/user-pg.json",
+      "url": "https://hn.algolia.com/api/v1/users/pg",
+      "status": 200,
+      "bytes": 54
+    },
+    {
+      "file": "firebase/topstories.json",
+      "url": "https://hacker-news.firebaseio.com/v0/topstories.json",
+      "status": 200,
+      "bytes": 541
+    },
+    {
+      "file": "firebase/newstories.json",
+      "url": "https://hacker-news.firebaseio.com/v0/newstories.json",
+      "status": 200,
+      "bytes": 541
+    },
+    {
+      "file": "firebase/askstories.json",
+      "url": "https://hacker-news.firebaseio.com/v0/askstories.json",
+      "status": 200,
+      "bytes": 271
+    },
+    {
+      "file": "firebase/maxitem.json",
+      "url": "https://hacker-news.firebaseio.com/v0/maxitem.json",
+      "status": 200,
+      "bytes": 8
+    },
+    {
+      "file": "firebase/updates.json",
+      "url": "https://hacker-news.firebaseio.com/v0/updates.json",
+      "status": 200,
+      "bytes": 1297
+    },
+    {
+      "file": "firebase/item-8863.json",
+      "url": "https://hacker-news.firebaseio.com/v0/item/8863.json",
+      "status": 200,
+      "bytes": 375
+    },
+    {
+      "file": "firebase/item-comment-8952.json",
+      "url": "https://hacker-news.firebaseio.com/v0/item/8952.json",
+      "status": 200,
+      "bytes": 634
+    },
+    {
+      "file": "firebase/user-pg.json",
+      "url": "https://hacker-news.firebaseio.com/v0/user/pg.json",
+      "status": 200,
+      "bytes": 532
+    }
+  ]
+}
