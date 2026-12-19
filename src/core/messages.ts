@@ -67,6 +67,9 @@ export interface RequestMap {
   /** The offline copy of a thread, if there is one. */
   'state.thread': { req: { storyId: ItemId }; res: { thread: Thread | null } };
 
+  /** Open the settings page. Chrome blocks web pages from opening it themselves. */
+  'options.open': { req: Record<string, never>; res: { ok: true } };
+
   /** Ask for access to article sites. Must follow a click; falls back to the options page. */
   'permissions.articles': { req: Record<string, never>; res: { granted: boolean } };
 

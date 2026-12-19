@@ -3,7 +3,7 @@
  *  - `chrome.runtime.sendMessage` (typed against `RequestMap`)
  *  - `chrome.storage.sync` (settings read/write + `onChanged` subscription)
  *  - read state, filter rules and user notes, via the service worker (`state.*`)
- *  - `chrome.runtime.openOptionsPage` / options URL fallback
+ *  - the settings page, opened by the service worker (`options.open`)
  *
  * Gracefully degrades to in-memory / localStorage fallbacks when `chrome` is
  * absent (e.g. jsdom unit tests).
@@ -228,16 +228,11 @@ export function createRuntimeClient(): RuntimeClient {
     },
 
     openOptionsPage(): void {
-      if (typeof chrome !== 'undefined') {
-        if (typeof chrome.runtime?.openOptionsPage === 'function') {
-          void chrome.runtime.openOptionsPage();
-          return;
-        }
-        if (typeof chrome.runtime?.getURL === 'function') {
-          window.open(chrome.runtime.getURL('options.html'), '_blank', 'noopener,noreferrer');
-          return;
-        }
-      }
+      // Content scripts have no `runtime.openOptionsPage`, and Chrome blocks opening
+      // the options URL from a web page, so the service worker has to do it.
+      sendMessage('options.open', {}).catch((err: unknown) => {
+        console.warn('[newswire] could not open settings', err);
+      });
     },
   };
 }

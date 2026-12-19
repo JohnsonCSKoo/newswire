@@ -8,6 +8,7 @@ interface MockChrome {
   runtime: {
     getURL: ReturnType<typeof vi.fn>;
     getContexts: ReturnType<typeof vi.fn>;
+    openOptionsPage: ReturnType<typeof vi.fn>;
     sendMessage: ReturnType<typeof vi.fn>;
     onMessage: { addListener: ReturnType<typeof vi.fn>; removeListener: ReturnType<typeof vi.fn> };
   };
@@ -60,6 +61,7 @@ function createMockChrome(): MockChrome {
     runtime: {
       getURL: vi.fn((p: string) => `chrome-extension://test-id/${p}`),
       getContexts: vi.fn(async () => []),
+      openOptionsPage: vi.fn(async () => undefined),
       sendMessage: vi.fn(async () => ({ ok: true })),
       onMessage: { addListener: vi.fn(), removeListener: vi.fn() },
     },
@@ -245,6 +247,18 @@ describe('background router', () => {
       [SIDEPANEL_TARGET_KEY]: { storyId: 8863, updatedAt: 5_000 },
     });
     expect(mockChrome.sidePanel.open).toHaveBeenCalledWith({ tabId: 77 });
+  });
+
+  it('opens the settings page for the HN page', async () => {
+    const router = createBackgroundRouter();
+    const sender = { tab: { id: 5 }, url: 'https://news.ycombinator.com/' };
+    const res = await sendViaRouter(
+      router,
+      { type: 'options.open' },
+      sender as chrome.runtime.MessageSender,
+    );
+    expect(res.response).toEqual({ ok: true });
+    expect(mockChrome.runtime.openOptionsPage).toHaveBeenCalledOnce();
   });
 
   it('uses native createSplit when available and falls back to adjacent tab otherwise', async () => {

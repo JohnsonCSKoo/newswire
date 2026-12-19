@@ -643,6 +643,10 @@ export function createBackgroundRouter(opts: BackgroundRouterOptions = {}): Back
       return true;
     }
 
+    if (type === 'options.open') {
+      return reply(chrome.runtime.openOptionsPage().then(() => ({ ok: true })));
+    }
+
     if (type === 'permissions.articles') return reply(requestArticleAccess());
 
     if (type === 'state.load') {
