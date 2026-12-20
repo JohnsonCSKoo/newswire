@@ -4,12 +4,12 @@ A configurable Chrome extension (Manifest V3) that rebuilds Hacker News into a s
 
 Project site: https://johnsoncskoo.github.io/newswire/
 
-![Newswire split view showing an extracted article beside its Hacker News comments](site/assets/shots/thread-classic-plus.webp)
+![Newswire split view showing the story list, extracted article, and Hacker News comments](site/assets/shots/split-dense-grid.png)
 
 ## Features
 
-- **Split view and inline reading**: Read linked articles beside their comment threads, with the story list docked alongside. Resize or hide any pane, or expand stories inline directly inside the feed.
-- **Eight built-in presets**: Dense Grid (default), Classic+, Field Atlas, Star Atlas, Ruled Inlay, Factory Catalog, High-contrast / E-ink, and Focus, each in light and dark. Switch from the toolbar or duplicate any preset in settings.
+- **Split view and inline reading**: Read linked articles beside their comment threads with the story list docked alongside, open in Chrome split view with the HN tab showing only comments, or expand stories inline inside the feed.
+- **Eight built-in presets**: Dense Grid (default), Classic+, Field Atlas, Star Atlas, Ruled Inlay, Factory Catalog, High-contrast / E-ink, and Focus, each in light and dark. Switch from the toolbar, preview in the setup dialog, or duplicate any preset in settings.
 - **Comment thread controls**: Remembered branch collapses, new-since-last-visit markers, filters for New or OP comments, in-thread search, and top-level jump buttons.
 - **Offline cache**: Cache the front page (threads and extracted articles) in one click and read without a connection.
 - **Keyboard navigation and command palette**: Move with `j` and `k`, open split view with `v`, open reader view with `r`, and open the command palette with `Ctrl+K` / `Cmd+K`.
@@ -17,9 +17,9 @@ Project site: https://johnsoncskoo.github.io/newswire/
 - **Optional summaries**: Off by default. Summarize articles or threads using Chrome's built-in on-device model, a local Ollama instance, or your own API key.
 - **Classic HN toggle**: Return to the unmodified Hacker News page at any time from the top bar.
 
-![Newswire Reader preset feed](site/assets/shots/feed-reader.webp)
+![Newswire Dense Grid front page](site/assets/shots/feed-dense-grid.png)
 
-![Newswire command palette](site/assets/shots/palette.webp)
+![Newswire command palette](site/assets/shots/palette-dense-grid.png)
 
 ## Install from source
 
