@@ -37,7 +37,13 @@ import {
   type CommandItem,
 } from '@ui/design-system';
 import { buildDefaultCommands, FeedView, type FeedTabId } from '@ui/feed';
-import { InlineReader, SplitReaderView, SummaryPanel } from '@ui/reader';
+import {
+  InlineReader,
+  isLongTextPost,
+  SplitReaderView,
+  storyToTextPost,
+  SummaryPanel,
+} from '@ui/reader';
 import { ThreadView } from '@ui/thread';
 import { fetchThread } from './fetch-thread';
 import { executeActionHref, submitReplyForm } from './hn-actions';
@@ -225,6 +231,7 @@ export function App({
     useMemo(() => resolveSettings(settings).appearance.themeMode, [settings]),
   );
   const viewportWidth = useViewportWidth();
+  const isWide = viewportWidth >= NARROW_PX;
   const capabilities = useMemo(readingCapabilities, []);
 
   const effective = useMemo(() => resolveEffective(settings, scheme), [settings, scheme]);
@@ -317,17 +324,18 @@ export function App({
     }
   }, [effective, scheme, settingsReady, rootEl, customCssEl]);
 
-  // On thread pages, auto-open split view if preset/settings prefer split mode and story has URL.
+  // On thread pages, auto-open split view if preset/settings prefer split mode and story has URL or long body text.
   useEffect(() => {
+    const threadStory = parsed.thread?.story;
     if (
       settingsReady &&
       parsed.kind === 'item' &&
-      parsed.thread?.story.url &&
+      (threadStory?.url || isLongTextPost(threadStory)) &&
       effective.settings.reading.openMode === 'inpage-split'
     ) {
       setThreadSplitOpen(true);
     }
-  }, [settingsReady, parsed.kind, parsed.thread?.story.url, effective.settings.reading.openMode]);
+  }, [settingsReady, parsed.kind, parsed.thread?.story, effective.settings.reading.openMode]);
 
   const refreshCacheStatus = useCallback(
     async (storyIds: ItemId[]) => {
@@ -948,10 +956,14 @@ export function App({
 
     if (parsed.kind === 'item' && parsed.thread) {
       const thread = parsed.thread;
-      if (thread.story.url) {
+      if (thread.story.url || (isWide && isLongTextPost(thread.story))) {
         extra.push({
           id: 'thread.toggleSplit',
-          label: threadSplitOpen ? 'Close split view' : 'Open article in Split View',
+          label: threadSplitOpen
+            ? 'Close split view'
+            : thread.story.url
+              ? 'Open article in Split View'
+              : COPY.thread.openPostSplitView,
           group: 'Current page',
           keywords: ['split', 'reader', 'article'],
           onSelect: () => setThreadSplitOpen((v) => !v),
@@ -985,6 +997,7 @@ export function App({
     handleToggleClassic,
     handleToggleDarkMode,
     isClassicActive,
+    isWide,
     parsed.kind,
     parsed.thread,
     summaryMap,
@@ -1100,6 +1113,11 @@ export function App({
 
   // Build ArticlePane props for SplitReaderView (shared between Feed split overlay & Thread split view)
   const buildArticlePaneProps = (story: Story) => {
+    const textPost = storyToTextPost(story);
+    if (!story.url && textPost) {
+      return { post: textPost };
+    }
+
     const url = story.url ?? '';
     const artState = articles.get(url);
     const plan = url
@@ -1177,7 +1195,7 @@ export function App({
     };
   };
 
-  const renderThreadView = (thread: Thread, inSplit: boolean) => {
+  const renderThreadView = (thread: Thread, inSplit: boolean, hideStoryText = false) => {
     const storyId = thread.story.id;
     const threadSumKey = `thread:${storyId}`;
     const threadSumState = summaryMap[threadSumKey];
@@ -1226,6 +1244,7 @@ export function App({
           threadSettings={effective.settings.threads}
           maxIndentLevels={effective.settings.layout.maxIndentLevels}
           highlightedCommentId={highlightedCommentId}
+          hideStoryText={hideStoryText}
           cached={cachedStoryIds.has(storyId)}
           pinned={Boolean(readStates[storyId]?.pinned)}
           keymap={effective.settings.keyboard.keymap}
@@ -1236,7 +1255,11 @@ export function App({
             }
           }}
           onBackToFeed={!inSplit ? () => handleFeedTabChange('top') : undefined}
-          onOpenSplit={!inSplit && thread.story.url ? () => setThreadSplitOpen(true) : undefined}
+          onOpenSplit={
+            !inSplit && (thread.story.url || (isWide && isLongTextPost(thread.story)))
+              ? () => setThreadSplitOpen(true)
+              : undefined
+          }
           onSummarize={
             !effective.settings.ai.useThreadSummary
               ? undefined
@@ -1295,7 +1318,10 @@ export function App({
           ? ('secondary' as const)
           : ('primary' as const),
   };
-  const threadSplit = parsed.kind === 'item' && threadSplitOpen && parsed.thread?.story.url;
+  const threadSplit =
+    parsed.kind === 'item' &&
+    threadSplitOpen &&
+    Boolean(parsed.thread?.story.url || (isWide && isLongTextPost(parsed.thread?.story)));
 
   return (
     <div
@@ -1405,7 +1431,7 @@ export function App({
               onBackToFeed={() => handleFeedTabChange('top')}
               onClose={() => setThreadSplitOpen(false)}
             >
-              {renderThreadView(parsed.thread, true)}
+              {({ postPaneVisible }) => renderThreadView(parsed.thread!, true, postPaneVisible)}
             </SplitReaderView>
           ) : (
             renderThreadView(parsed.thread, false)
@@ -1420,6 +1446,9 @@ export function App({
             const prevStory = currentIdx > 0 ? queue[currentIdx - 1] : undefined;
             const nextStory =
               currentIdx >= 0 && currentIdx < queue.length - 1 ? queue[currentIdx + 1] : undefined;
+            const effectiveSplitStory =
+              splitThread?.story.id === splitStory.id ? splitThread.story : splitStory;
+            const showTextPost = isWide && isLongTextPost(effectiveSplitStory);
             return (
               <div
                 class="nw-split-overlay"
@@ -1429,8 +1458,10 @@ export function App({
               >
                 <SplitReaderView
                   {...splitProps}
-                  article={buildArticlePaneProps(splitStory)}
-                  articleBeside={besideUrl !== null && besideUrl === splitStory.url}
+                  article={buildArticlePaneProps(effectiveSplitStory)}
+                  articleBeside={
+                    Boolean(splitStory.url) && besideUrl !== null && besideUrl === splitStory.url
+                  }
                   onBackToFeed={closeFeedSplit}
                   onClose={closeFeedSplit}
                   onPrevStory={prevStory ? () => handleOpenSplitFromFeed(prevStory) : undefined}
@@ -1441,7 +1472,7 @@ export function App({
                     currentIdx >= 0 ? `${currentIdx + 1} / ${queue.length}` : undefined
                   }
                   stories={viewportWidth >= RAIL_MIN_VIEWPORT_PX ? queue : undefined}
-                  commentsOnly={!splitStory.url}
+                  commentsOnly={!splitStory.url && !showTextPost}
                   activeStoryId={splitStory.id}
                   readStates={readStates}
                   cachedStoryIds={cachedStoryIds}
@@ -1456,16 +1487,18 @@ export function App({
                   title={splitStory.title}
                   titleHref={`https://news.ycombinator.com/item?id=${splitStory.id}`}
                 >
-                  {splitThreadError ? (
-                    <ErrorState
-                      heading={splitThreadError}
-                      onRetry={() => void loadSplitThread(splitStory)}
-                    />
-                  ) : splitThread ? (
-                    renderThreadView(splitThread, true)
-                  ) : (
-                    <ThreadView loading />
-                  )}
+                  {({ postPaneVisible }) =>
+                    splitThreadError ? (
+                      <ErrorState
+                        heading={splitThreadError}
+                        onRetry={() => void loadSplitThread(splitStory)}
+                      />
+                    ) : splitThread ? (
+                      renderThreadView(splitThread, true, postPaneVisible)
+                    ) : (
+                      <ThreadView loading />
+                    )
+                  }
                 </SplitReaderView>
               </div>
             );

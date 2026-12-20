@@ -47,7 +47,7 @@ Voice: plain, specific, dry. Nouns in headings. Verb + object on buttons. Settin
 
 ## 3. Thread & Deep Comments
 
-- **Thread header actions:** `Open article`, `Open split view`, `Save thread`, `Cache offline`, `Summarize thread`, `Copy permalink`, `Watch replies`
+- **Thread header actions:** `Open article`, `Open split view`, `Open post in split view`, `Save thread`, `Cache offline`, `Summarize thread`, `Copy permalink`, `Watch replies`
 - **Summary strip:**
   - Heading: `Thread summary`
   - Attribution line: `Generated on-device with Chrome Summarizer · 4 cited comments`
@@ -84,6 +84,7 @@ Voice: plain, specific, dry. Nouns in headings. Verb + object on buttons. Settin
 
 ## 4. Split View (Article | Comments)
 
+- **Post pane (text-only stories):** Toolbar label: `Post` · Aria label: `Post pane`
 - **Article pane toolbar:**
   - View switch: `Reader`, `Live page`, `Archive`
   - Actions: `Open original`, `Copy link`, `Summarize article`, `Read aloud`, `Swap panes`, `Expand pane`, `Close split`

@@ -284,6 +284,11 @@
     margin: 0 0 var(--nw-reader-paragraph-gap, 1.15em);
   }
 
+  /* Space goes above: HN leaves the first paragraph as bare text. */
+  .nw-reader-body.nw-reader-body--post > p {
+    margin: var(--nw-reader-paragraph-gap, 1.15em) 0 0;
+  }
+
   [data-nw-root][data-justify='true'] .nw-reader-body p {
     text-align: justify;
     hyphens: auto;

@@ -10,9 +10,14 @@ import {
   ArticlePane,
   InlineReader,
   NonArticleView,
+  POST_PANE_MIN_CHARS,
+  POST_PANE_MIN_WORDS,
   READER_UI_CSS,
   SplitReaderView,
   SummaryPanel,
+  getTextPostStats,
+  isLongTextPost,
+  storyToTextPost,
   type SplitReaderViewProps,
 } from './index';
 
@@ -982,6 +987,168 @@ describe('SplitReaderView story rail', () => {
     // The choice made for other stories comes back with the next article.
     show({ commentsOnly: false });
     expect(container.querySelector('.nw-article-pane')).not.toBeNull();
+  });
+
+  it('reports postPaneVisible for text posts across Both, Comments, Article, and commentsOnly', () => {
+    const longHtml =
+      '<p>Tell HN: we spent six months moving our primary queue off a managed broker onto a single Postgres table with advisory locks and SKIP LOCKED.</p>' +
+      '<p>Throughput stayed well above our peak traffic, operational incidents dropped to zero, and our monthly bill fell by roughly four thousand dollars.</p>' +
+      '<p>Here are the schema details, vacuum settings, and failure modes we hit along the way.</p>';
+    const post = {
+      title: 'Tell HN: Moving our job queue to Postgres',
+      text: longHtml,
+      by: 'pg_fan',
+      time: 1_699_996_400,
+      score: 184,
+    };
+
+    const states: boolean[] = [];
+    const renderSplit = (commentsOnly = false) =>
+      act(() => {
+        render(
+          <SplitReaderView article={{ post, nowMs: 1_700_000_000_000 }} commentsOnly={commentsOnly}>
+            {({ postPaneVisible }) => {
+              states.push(postPaneVisible);
+              return (
+                <div data-testid="comments-body">
+                  {!postPaneVisible ? <div class="nw-thread-header__text">body</div> : null}
+                </div>
+              );
+            }}
+          </SplitReaderView>,
+          container,
+        );
+      });
+
+    renderSplit(false);
+    expect(container.querySelector('[aria-label="Post pane"]')).not.toBeNull();
+    expect(container.querySelector('.nw-thread-header__text')).toBeNull();
+    expect(states.at(-1)).toBe(true);
+
+    const paneBtn = (label: string) =>
+      [...container.querySelectorAll<HTMLButtonElement>('.nw-ladder-step')].find(
+        (b) => b.textContent === label,
+      )!;
+    expect(paneBtn('Article').disabled).toBe(false);
+    expect(paneBtn('Both').disabled).toBe(false);
+    expect(paneBtn('Comments').disabled).toBe(false);
+
+    // Switching to Comments hides the post pane and exposes post text in the thread header.
+    act(() => paneBtn('Comments').click());
+    expect(container.querySelector('[aria-label="Post pane"]')).toBeNull();
+    expect(container.querySelector('.nw-thread-header__text')).not.toBeNull();
+    expect(states.at(-1)).toBe(false);
+
+    // Switching to Article shows only the post pane.
+    act(() => paneBtn('Article').click());
+    expect(container.querySelector('[aria-label="Post pane"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="comments-body"]')).toBeNull();
+
+    // Switching back to Both restores two panes with no duplicated text.
+    act(() => paneBtn('Both').click());
+    expect(container.querySelector('[aria-label="Post pane"]')).not.toBeNull();
+    expect(container.querySelector('.nw-thread-header__text')).toBeNull();
+    expect(states.at(-1)).toBe(true);
+
+    // commentsOnly forces Comments view and reports postPaneVisible=false, then restores Both.
+    renderSplit(true);
+    expect(container.querySelector('[aria-label="Post pane"]')).toBeNull();
+    expect(container.querySelector('.nw-thread-header__text')).not.toBeNull();
+    expect(states.at(-1)).toBe(false);
+    renderSplit(false);
+    expect(container.querySelector('[aria-label="Post pane"]')).not.toBeNull();
+    expect(states.at(-1)).toBe(true);
+  });
+});
+
+describe('text post pane helpers & ArticlePane post mode', () => {
+  const longText =
+    '<p>Tell HN: we rebuilt our internal telemetry pipeline over the winter using flat files on object storage and DuckDB for ad-hoc queries.</p>' +
+    '<p>The old cluster needed three engineers to keep healthy during traffic spikes. The new setup runs on two small machines and handles ten times the volume without breaking a sweat.</p>';
+
+  it('distinguishes real text posts from short, empty, bare-URL, and link stories', () => {
+    expect(isLongTextPost(null)).toBe(false);
+    expect(isLongTextPost({ url: undefined, text: undefined })).toBe(false);
+    expect(isLongTextPost({ url: undefined, text: '<p>   </p>' })).toBe(false);
+    expect(
+      isLongTextPost({
+        url: undefined,
+        text: '<p>Anyone using Postgres 17 in production yet? Any surprises?</p>',
+      }),
+    ).toBe(false);
+    // Long single URL with only 1 word must not get a post pane.
+    expect(
+      isLongTextPost({
+        url: undefined,
+        text: `<p>https://example.com/${'a'.repeat(POST_PANE_MIN_CHARS)}</p>`,
+      }),
+    ).toBe(false);
+    // Link stories with text stay unchanged.
+    expect(isLongTextPost({ url: 'https://example.com/post', text: longText })).toBe(false);
+
+    const stats = getTextPostStats(longText);
+    expect(stats.charCount).toBeGreaterThanOrEqual(POST_PANE_MIN_CHARS);
+    expect(stats.wordCount).toBeGreaterThanOrEqual(POST_PANE_MIN_WORDS);
+    expect(isLongTextPost({ url: undefined, text: longText })).toBe(true);
+    expect(storyToTextPost(makeStory({ url: undefined, text: longText }))).toMatchObject({
+      title: 'Zero-Allocation JSON Streaming in Zig',
+      text: longText,
+    });
+  });
+
+  it('renders post metadata, body, and font controls without URL controls or fetches', () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const onFontScaleChange = vi.fn();
+    try {
+      act(() => {
+        render(
+          <ArticlePane
+            post={{
+              title: 'Tell HN: Flat files beat our cluster',
+              text: longText,
+              by: 'quiet_ops',
+              time: 1_699_996_400,
+              score: 215,
+            }}
+            nowMs={1_700_000_000_000}
+            onFontScaleChange={onFontScaleChange}
+          />,
+          container,
+        );
+      });
+
+      const pane = container.querySelector('[aria-label="Post pane"]');
+      expect(pane).not.toBeNull();
+      expect(pane?.querySelector('.nw-reader-title')?.textContent).toBe(
+        'Tell HN: Flat files beat our cluster',
+      );
+      expect(pane?.textContent).toContain('by quiet_ops');
+      expect(pane?.textContent).toContain('1h ago');
+      expect(pane?.textContent).toContain('215 pts');
+      expect(pane?.querySelector('.nw-reader-body')?.textContent).toContain(
+        'flat files on object storage',
+      );
+      expect(pane?.querySelector('.nw-article-toolbar__domain')?.textContent).toBe('Post');
+
+      // Font controls still work.
+      act(() => {
+        pane?.querySelector<HTMLButtonElement>('button[aria-label="Increase font size"]')?.click();
+      });
+      expect(onFontScaleChange).toHaveBeenCalledWith(1.1);
+
+      // No URL-only chrome, favicon, access prompt, ladder, summarize button, or network requests.
+      expect(pane?.querySelector('.nw-favicon')).toBeNull();
+      expect(pane?.querySelector('.nw-ladder-switcher')).toBeNull();
+      expect(pane?.querySelector('.nw-summarize-btn')).toBeNull();
+      expect(pane?.querySelector('iframe')).toBeNull();
+      expect(pane?.textContent).not.toContain('Open original');
+      expect(pane?.textContent).not.toContain('Grant site access');
+      expect(pane?.textContent).not.toContain('Live frame');
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

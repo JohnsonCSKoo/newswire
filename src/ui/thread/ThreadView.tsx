@@ -65,6 +65,8 @@ export interface ThreadViewProps {
   threadSettings?: Partial<ThreadSettings>;
   maxIndentLevels?: number;
   highlightedCommentId?: ItemId | null;
+  /** Hide the story body in the header when it is already shown in the post pane. */
+  hideStoryText?: boolean;
   cached?: boolean;
   pinned?: boolean;
   loading?: boolean;
@@ -109,6 +111,7 @@ export function ThreadView({
   threadSettings,
   maxIndentLevels,
   highlightedCommentId = null,
+  hideStoryText = false,
   cached = false,
   pinned = false,
   loading = false,
@@ -487,7 +490,7 @@ export function ThreadView({
           </div>
         ) : null}
 
-        {story.text ? (
+        {story.text && !hideStoryText ? (
           <div class="nw-thread-header__text" dangerouslySetInnerHTML={{ __html: story.text }} />
         ) : null}
 

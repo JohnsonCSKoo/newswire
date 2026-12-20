@@ -18,6 +18,17 @@
     line-height: var(--nw-lh-ui);
   }
 
+  /* When only the comments pane is shown in split view, center it at a readable width. */
+  .nw-split-reader[data-pane='secondary'] .nw-thread-root {
+    max-width: min(
+      var(--nw-max-w),
+      calc(
+        var(--nw-measure) + var(--nw-comment-indent, 20px) * var(--nw-comment-max-depth, 7) +
+          var(--nw-s-7)
+      )
+    );
+  }
+
   /* =========================================================================
      Story Header
      ========================================================================= */
@@ -69,12 +80,9 @@
     border-top: 1px solid var(--nw-border);
   }
 
+  /* HN leaves the first paragraph as bare text, so space goes above each <p>, not below. */
   .nw-thread-header__text p {
-    margin: 0 0 var(--nw-s-2);
-  }
-
-  .nw-thread-header__text p:last-child {
-    margin-bottom: 0;
+    margin: var(--nw-s-2) 0 0;
   }
 
   .nw-thread-header__meta-row {
@@ -419,12 +427,9 @@
     word-break: break-word;
   }
 
+  /* HN leaves the first paragraph as bare text, so space goes above each <p>, not below. */
   .nw-comment__body p {
-    margin: 0 0 var(--nw-s-2);
-  }
-
-  .nw-comment__body p:last-child {
-    margin-bottom: 0;
+    margin: var(--nw-s-2) 0 0;
   }
 
   .nw-comment__body a {
