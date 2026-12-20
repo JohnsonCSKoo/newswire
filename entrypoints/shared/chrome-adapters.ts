@@ -363,21 +363,49 @@ export function headerRuleToDnrRule(rule: HeaderRule): chrome.declarativeNetRequ
 // PlatformAdapter
 // ---------------------------------------------------------------------------
 
-interface TabsWithSplit {
-  createSplit?: (opts: { tabIds?: number[]; url?: string }) => Promise<unknown>;
+const SPLIT_PARTNER_PREFIX = 'nw.splitPartner.';
+
+/**
+ * Shows `url` beside `tabId` in Chrome's split view (Chrome 155+).
+ * `tab` means the page opened but Chrome would not join it; `none` means nothing opened.
+ */
+export async function openBesideTab(url: string, tabId: number): Promise<'split' | 'tab' | 'none'> {
+  if (typeof chrome.tabs?.createSplit !== 'function') return 'none';
+  const inSplit = (tab: chrome.tabs.Tab) => (tab.splitViewId ?? -1) !== -1;
+  const partnerKey = `${SPLIT_PARTNER_PREFIX}${tabId}`;
+  let created: chrome.tabs.Tab | undefined;
+  try {
+    const host = await chrome.tabs.get(tabId);
+    if (inSplit(host)) {
+      // Reuse only a tab opened from here: the other half may be something the reader put there.
+      const partnerId: unknown = (await chrome.storage.session.get(partnerKey))[partnerKey];
+      if (typeof partnerId !== 'number') return 'none';
+      const partner = await chrome.tabs.get(partnerId);
+      if (partner.splitViewId !== host.splitViewId) return 'none';
+      await chrome.tabs.update(partnerId, { url });
+      return 'split';
+    }
+    created = await chrome.tabs.create({ url, splitWithTabId: tabId, active: false });
+    if (created.id === undefined) return 'tab';
+    if (inSplit(created)) {
+      await chrome.storage.session.set({ [partnerKey]: created.id });
+      return 'split';
+    }
+    await chrome.tabs.update(created.id, { active: true });
+    return 'tab';
+  } catch {
+    return created ? 'tab' : 'none';
+  }
 }
 
 function detectCapabilities(): PlatformCapabilities {
   const hasChrome = typeof chrome !== 'undefined';
-  const tabsApi = hasChrome
-    ? (chrome.tabs as (typeof chrome.tabs & TabsWithSplit) | undefined)
-    : undefined;
   const g = globalThis as { Summarizer?: unknown };
 
   return {
     offscreen: hasChrome && typeof chrome.offscreen?.createDocument === 'function',
     sidePanel: hasChrome && typeof chrome.sidePanel?.open === 'function',
-    nativeSplit: typeof tabsApi?.createSplit === 'function',
+    nativeSplit: hasChrome && typeof chrome.tabs?.createSplit === 'function',
     alarms: hasChrome && typeof chrome.alarms?.create === 'function',
     notifications: hasChrome && typeof chrome.notifications?.create === 'function',
     headerRewrite:
@@ -592,16 +620,7 @@ export function createChromePlatformAdapter(opts: ChromePlatformOptions = {}): P
 
       async openSplit(url: string, tabId: number): Promise<boolean> {
         if (typeof chrome === 'undefined') return false;
-        const tabsApi = chrome.tabs as (typeof chrome.tabs & TabsWithSplit) | undefined;
-        if (typeof tabsApi?.createSplit !== 'function') return false;
-        try {
-          const created = await chrome.tabs.create({ url, active: false });
-          if (created.id === undefined) return false;
-          await tabsApi.createSplit({ tabIds: [tabId, created.id] });
-          return true;
-        } catch {
-          return false;
-        }
+        return (await openBesideTab(url, tabId)) === 'split';
       },
     },
 

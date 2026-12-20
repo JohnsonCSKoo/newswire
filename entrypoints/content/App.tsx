@@ -194,6 +194,8 @@ export function App({
   const [splitThreadError, setSplitThreadError] = useState<string | null>(null);
   const [threadSplitOpen, setThreadSplitOpen] = useState(false);
   const splitStoryIdRef = useRef<ItemId | null>(null);
+  /** Article open in Chrome's own split view, beside this tab. */
+  const [besideUrl, setBesideUrl] = useState<string | null>(null);
   const visibleStoriesRef = useRef<Story[]>([]);
   /** The feed as it was when the split view opened: reading a story can drop it from the feed. */
   const [splitQueue, setSplitQueue] = useState<Story[]>([]);
@@ -486,6 +488,7 @@ export function App({
     splitStoryIdRef.current = null;
     setSplitStory(null);
     setSplitThread(null);
+    setBesideUrl(null);
   }, []);
 
   const handleExecuteHnAction = useCallback(async (action: OpaqueAction, successLabel: string) => {
@@ -585,6 +588,9 @@ export function App({
         .sendMessage('reading.open-split', { url })
         .then((res) => {
           if (!res?.ok) openTab(url);
+          else if (res.mode === 'native-split') setBesideUrl(url);
+          else
+            pushToast({ message: 'Chrome could not split this tab, so it opened in a new one.' });
         })
         .catch(() => openTab(url));
     },
@@ -1219,6 +1225,7 @@ export function App({
             <SplitReaderView
               {...splitProps}
               article={buildArticlePaneProps(parsed.thread.story)}
+              articleBeside={besideUrl !== null && besideUrl === parsed.thread.story.url}
               onBackToFeed={() => handleFeedTabChange('top')}
               onClose={() => setThreadSplitOpen(false)}
             >
@@ -1247,6 +1254,7 @@ export function App({
                 <SplitReaderView
                   {...splitProps}
                   article={buildArticlePaneProps(splitStory)}
+                  articleBeside={besideUrl !== null && besideUrl === splitStory.url}
                   onBackToFeed={closeFeedSplit}
                   onClose={closeFeedSplit}
                   onPrevStory={prevStory ? () => handleOpenSplitFromFeed(prevStory) : undefined}

@@ -500,6 +500,31 @@ describe('SplitReaderView', () => {
   });
 });
 
+describe('SplitReaderView with the article in the next tab', () => {
+  it('shows only the comments until the article is needed here again', () => {
+    const show = (articleBeside: boolean) => {
+      act(() => {
+        render(
+          <SplitReaderView article={{ doc: makeDoc() }} articleBeside={articleBeside}>
+            <div>Comments</div>
+          </SplitReaderView>,
+          container,
+        );
+      });
+      return container.querySelector('.nw-split-reader')?.getAttribute('data-pane');
+    };
+    expect(show(false)).toBe('both');
+    expect(show(true)).toBe('secondary');
+    const both = [...container.querySelectorAll<HTMLButtonElement>('.nw-ladder-step')].find(
+      (b) => b.textContent === 'Both',
+    )!;
+    act(() => both.click());
+    expect(show(true)).toBe('both');
+    show(false);
+    expect(show(true)).toBe('secondary');
+  });
+});
+
 describe('SplitReaderView story rail', () => {
   const stories = [
     makeStory({ id: 1, title: 'First', rank: 1, score: 300, descendants: 12 }),

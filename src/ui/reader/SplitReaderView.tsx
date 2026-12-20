@@ -61,6 +61,8 @@ export interface SplitReaderViewProps {
   railShowCommentCount?: boolean;
   /** The story has no link, so there is no article pane to show. */
   commentsOnly?: boolean;
+  /** The article is open in the tab beside this one, so only the comments are needed here. */
+  articleBeside?: boolean;
   /** Shown in the toolbar, for split views that cover the page they came from. */
   title?: string;
   titleHref?: string;
@@ -125,6 +127,7 @@ export function SplitReaderView({
   railShowRank = true,
   railShowCommentCount = true,
   commentsOnly = false,
+  articleBeside = false,
   title,
   titleHref,
   defaultPane = null,
@@ -136,7 +139,9 @@ export function SplitReaderView({
     horizontal: ratioHorizontal,
     vertical: ratioVertical,
   });
-  const [chosenPane, setOnlyPane] = useState<SplitPaneTarget | null>(defaultPane);
+  const [chosenPane, setOnlyPane] = useState<SplitPaneTarget | null>(
+    articleBeside ? 'secondary' : defaultPane,
+  );
   const onlyPane = commentsOnly ? 'secondary' : chosenPane;
   const [internalShowRail, setInternalShowRail] = useState<boolean>(controlledShowRail ?? true);
   const [railWidth, setRailWidth] = useState<number>(() => clampRail(controlledRailWidth));
@@ -167,6 +172,13 @@ export function SplitReaderView({
       setInternalShowRail(controlledShowRail);
     }
   }, [controlledShowRail]);
+
+  const wasBeside = useRef(articleBeside);
+  useEffect(() => {
+    if (wasBeside.current === articleBeside) return;
+    wasBeside.current = articleBeside;
+    setOnlyPane(articleBeside ? 'secondary' : null);
+  }, [articleBeside]);
 
   // The panes stay mounted between stories, so they would keep the last story's scroll position.
   useLayoutEffect(() => {

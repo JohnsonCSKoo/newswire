@@ -31,6 +31,7 @@ interface MockChrome {
     create: ReturnType<typeof vi.fn>;
     get: ReturnType<typeof vi.fn>;
     query: ReturnType<typeof vi.fn>;
+    update: ReturnType<typeof vi.fn>;
     createSplit?: ReturnType<typeof vi.fn>;
   };
   sidePanel: {
@@ -96,6 +97,7 @@ function createMockChrome(): MockChrome {
       })),
       get: vi.fn(async (id: number) => ({ id, index: 3 })),
       query: vi.fn(async () => [{ id: 101, index: 0 }]),
+      update: vi.fn(async () => undefined),
     },
     sidePanel: {
       open: vi.fn(async () => undefined),
@@ -261,7 +263,7 @@ describe('background router', () => {
     expect(mockChrome.runtime.openOptionsPage).toHaveBeenCalledOnce();
   });
 
-  it('uses native createSplit when available and falls back to adjacent tab otherwise', async () => {
+  it('opens an adjacent tab when Chrome has no split view API', async () => {
     const router = createBackgroundRouter();
     const sender = { tab: { id: 10, index: 2 } } as chrome.runtime.MessageSender;
 
@@ -277,16 +279,60 @@ describe('background router', () => {
       active: true,
       index: 3,
     });
+  });
 
-    // With createSplit -> native split
-    mockChrome.tabs.createSplit = vi.fn(async () => undefined);
-    const native = await sendViaRouter(
-      router,
-      { type: 'reading.open-split', url: 'https://example.org' },
-      sender,
-    );
-    expect(native.response).toEqual({ ok: true, mode: 'native-split' });
-    expect(mockChrome.tabs.createSplit).toHaveBeenCalledWith({ tabIds: [10, 202] });
+  describe('Chrome split view', () => {
+    const sender = { tab: { id: 10, index: 2 } } as chrome.runtime.MessageSender;
+    const open = async () =>
+      (
+        await sendViaRouter(
+          createBackgroundRouter(),
+          { type: 'reading.open-split', url: 'https://example.org' },
+          sender,
+        )
+      ).response;
+
+    beforeEach(() => {
+      mockChrome.tabs.createSplit = vi.fn();
+    });
+
+    it('opens the article once, beside the HN tab', async () => {
+      mockChrome.tabs.create.mockResolvedValue({ id: 202, splitViewId: 7 });
+      expect(await open()).toEqual({ ok: true, mode: 'native-split' });
+      expect(mockChrome.tabs.create.mock.calls).toEqual([
+        [{ url: 'https://example.org', splitWithTabId: 10, active: false }],
+      ]);
+    });
+
+    it('shows the one tab it opened when Chrome does not join it', async () => {
+      mockChrome.tabs.create.mockResolvedValue({ id: 202, splitViewId: -1 });
+      expect(await open()).toEqual({ ok: true, mode: 'newtab' });
+      expect(mockChrome.tabs.create).toHaveBeenCalledOnce();
+      expect(mockChrome.tabs.update).toHaveBeenCalledWith(202, { active: true });
+    });
+
+    it('opens a plain tab when Chrome refuses to split', async () => {
+      mockChrome.tabs.create.mockRejectedValueOnce(new Error('Tab is pinned'));
+      expect(await open()).toEqual({ ok: true, mode: 'newtab' });
+      expect(mockChrome.tabs.create).toHaveBeenLastCalledWith({
+        url: 'https://example.org',
+        active: true,
+        index: 3,
+      });
+    });
+
+    it('reuses its own half of an existing split, and leaves other tabs alone', async () => {
+      mockChrome.tabs.get.mockImplementation(async (id: number) => ({ id, splitViewId: 7 }));
+      mockChrome.storage.session.get.mockResolvedValue({ 'nw.splitPartner.10': 202 });
+      expect(await open()).toEqual({ ok: true, mode: 'native-split' });
+      expect(mockChrome.tabs.update).toHaveBeenCalledWith(202, { url: 'https://example.org' });
+      expect(mockChrome.tabs.create).not.toHaveBeenCalled();
+
+      mockChrome.tabs.update.mockClear();
+      mockChrome.storage.session.get.mockResolvedValue({});
+      expect(await open()).toEqual({ ok: true, mode: 'newtab' });
+      expect(mockChrome.tabs.update).not.toHaveBeenCalled();
+    });
   });
 
   it('ensures offscreen document and forwards heavy requests with __nwTarget envelope', async () => {

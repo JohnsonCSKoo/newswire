@@ -36,6 +36,7 @@ import {
   headerRuleToDnrRule,
   isHostCall,
   isOffscreenEnvelope,
+  openBesideTab,
   toErrorResponse,
   type HostCall,
   type OffscreenEnvelope,
@@ -125,10 +126,6 @@ export function scheduledPlans(offline: OfflineSettings): CachePlan[] {
     }));
   }
   return [];
-}
-
-interface TabsWithSplit {
-  createSplit?: (opts: { tabIds?: number[]; url?: string }) => Promise<unknown>;
 }
 
 export function createBackgroundRouter(opts: BackgroundRouterOptions = {}): BackgroundRouter {
@@ -452,18 +449,10 @@ export function createBackgroundRouter(opts: BackgroundRouterOptions = {}): Back
     req: RequestMap['reading.open-split']['req'],
     sender: chrome.runtime.MessageSender,
   ): Promise<RequestMap['reading.open-split']['res']> {
-    const tabsApi = chrome.tabs as (typeof chrome.tabs & TabsWithSplit) | undefined;
-    const senderTabId = sender.tab?.id;
-
-    if (typeof tabsApi?.createSplit === 'function' && senderTabId !== undefined) {
-      try {
-        const created = await chrome.tabs.create({ url: req.url, active: false });
-        if (created.id !== undefined) {
-          await tabsApi.createSplit({ tabIds: [senderTabId, created.id] });
-          return { ok: true, mode: 'native-split' };
-        }
-      } catch {
-        // Fall back to adjacent tab.
+    if (sender.tab?.id !== undefined) {
+      const opened = await openBesideTab(req.url, sender.tab.id);
+      if (opened !== 'none') {
+        return { ok: true, mode: opened === 'split' ? 'native-split' : 'newtab' };
       }
     }
 
