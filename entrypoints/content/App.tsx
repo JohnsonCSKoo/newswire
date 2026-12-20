@@ -46,7 +46,7 @@ import {
 } from '@ui/reader';
 import { ThreadView } from '@ui/thread';
 import { fetchThread } from './fetch-thread';
-import { executeActionHref, submitReplyForm } from './hn-actions';
+import { executeActionHref, loadReplyForm, submitReplyForm } from './hn-actions';
 import { canReadInline, chooseOpenTarget, NARROW_PX, splitDirection } from './open-story';
 import {
   createRuntimeClient,
@@ -619,6 +619,21 @@ export function App({
       pushToast({ message: res.error ?? 'HN action failed.', tone: 'danger' });
     }
   }, []);
+
+  const handleLoadReplyForm = useCallback(
+    async (link: OpaqueAction) => {
+      const res = await loadReplyForm(link);
+      if (res.ok) return res.form;
+      const { loginUrl } = res;
+      pushToast({
+        message: res.error,
+        tone: 'danger',
+        ...(loginUrl ? { action: { label: 'Log in', onClick: () => navigateTo(loginUrl) } } : {}),
+      });
+      return null;
+    },
+    [navigateTo],
+  );
 
   const handleSubmitReply = useCallback(async (form: ReplyForm, text: string) => {
     const res = await submitReplyForm(form, text);
@@ -1296,6 +1311,7 @@ export function App({
             void handleExecuteHnAction(action, 'Updated favorite.')
           }
           onFlagComment={(_comment, action) => void handleExecuteHnAction(action, 'Updated flag.')}
+          onLoadReplyForm={handleLoadReplyForm}
           onSubmitReply={handleSubmitReply}
           onLoadMore={(href) => navigateTo(href)}
         />

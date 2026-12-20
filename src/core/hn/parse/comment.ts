@@ -117,10 +117,13 @@ export function parseCommentRow(
     }
   }
 
+  const scanned = scanActions([row], id);
   if (ctx.loggedIn) {
-    const scanned = scanActions([row], id);
     if (scanned.any) comment.actions = scanned.actions;
     if (hasViewerState(scanned.viewer)) comment.viewer = scanned.viewer;
+  } else if (scanned.actions.replyLink) {
+    // HN shows this link to everyone; it leads to the login page first.
+    comment.actions = { replyLink: scanned.actions.replyLink };
   }
   return raw;
 }

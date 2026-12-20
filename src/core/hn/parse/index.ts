@@ -109,6 +109,7 @@ export function createHnParser(opts: HnParserOptions = {}): HnParser {
 /** Alias matching README naming. */
 export const createParser = createHnParser;
 
+export { parseReplyForm } from './actions';
 export { cleanHref, htmlToText, sanitizeHtml } from './sanitize';
 export {
   HN_ORIGIN,

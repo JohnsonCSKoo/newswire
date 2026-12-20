@@ -332,6 +332,54 @@ describe('ThreadView & CommentNode', () => {
     expect(onSubmitReply).toHaveBeenCalledWith(replyForm, 'Great point about rsync!');
   });
 
+  it('loads the form behind a reply link, and hides Reply where HN offers none', async () => {
+    const thread = loadThreadFixture(
+      'hn/item-8863.html',
+      'https://news.ycombinator.com/item?id=8863',
+    );
+    const [a, b] = thread.comments;
+    const withLinks: Thread = {
+      ...thread,
+      comments: thread.comments.map((c) =>
+        c === a ? { ...c, actions: { replyLink: 'reply?id=1' } } : { ...c, actions: undefined },
+      ),
+    };
+    const form: ReplyForm = { action: 'comment', hidden: { hmac: 'h' }, textField: 'text' };
+    const results = [null, form];
+    const onLoadReplyForm = vi.fn(async () => results.shift()!);
+    act(() => {
+      render(
+        <ThreadView
+          thread={withLinks}
+          onLoadReplyForm={onLoadReplyForm}
+          onSubmitReply={vi.fn()}
+          nowMs={NOW_MS}
+        />,
+        container,
+      );
+    });
+    const reply = (id: number) =>
+      [...container.querySelectorAll(`article[data-comment-id="${id}"] button`)].find(
+        (el) => el.textContent?.trim() === 'Reply',
+      ) as HTMLButtonElement | undefined;
+    const press = () =>
+      act(async () => {
+        reply(a!.id)!.click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    expect(reply(b!.id)).toBeUndefined();
+
+    await press();
+    expect(onLoadReplyForm).toHaveBeenCalledWith('reply?id=1');
+    expect(container.querySelector('.nw-reply-composer')).toBeNull();
+    await press();
+    expect(
+      container.querySelector(`article[data-comment-id="${a!.id}"] .nw-reply-composer`),
+    ).not.toBeNull();
+    await press();
+    expect(container.querySelector('.nw-reply-composer')).toBeNull();
+  });
+
   it('shows loading state on Summarize thread button when summaryLoading is true', () => {
     const thread = loadThreadFixture(
       'hn/item-8863.html',

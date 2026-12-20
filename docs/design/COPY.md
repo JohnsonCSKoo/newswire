@@ -71,6 +71,9 @@ Voice: plain, specific, dry. Nouns in headings. Verb + object on buttons. Settin
 - **Ancestor popover:** Heading: `Parent chain` · Buttons: `Jump to comment`, `Close`
 - **Inline reply composer:**
   - Textarea label: `Write a reply`
+  - Reply button while the form loads: `Opening`
+  - Signed out: `Log in to Hacker News to reply.` · Button: `Log in`
+  - Replies closed: `Hacker News does not allow replies to this comment.`
   - Buttons: `Post reply`, `Preview`, `Cancel`
   - Hint: `Sends through your signed-in HN session.`
 - **Floating jump dock:** `Previous root` (`[`), `Next root` (`]`), `Next new` (`n`), `Parent` (`p`)

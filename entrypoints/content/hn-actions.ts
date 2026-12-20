@@ -4,11 +4,12 @@
  * Security invariants:
  *  - NEVER fabricates HN URLs, auth tokens, or HMAC fields.
  *  - Only executes opaque hrefs (`ItemActions`) and opaque forms (`ReplyForm`)
- *    parsed directly from the live HN DOM.
+ *    parsed directly from the live HN DOM or from a page one of those hrefs leads to.
  *  - Enforces same-origin requests with `credentials: 'include'` and
  *    `redirect: 'manual'` so cookies are sent only to HN itself.
  */
 
+import { parseReplyForm } from '@core/hn/parse';
 import type { OpaqueAction, ReplyForm } from '@core/types';
 
 export interface HnActionResult {
@@ -116,6 +117,35 @@ export async function executeActionHref(
       redirected: false,
       error: err instanceof Error ? err.message : 'Network error executing HN action.',
     };
+  }
+}
+
+export type ReplyFormResult =
+  { ok: true; form: ReplyForm } | { ok: false; error: string; loginUrl?: string };
+
+/**
+ * Loads the reply form behind a comment's reply link. HN only puts a link in the comment; the
+ * form and its one-time fields live on the page it leads to, or a login page when signed out.
+ */
+export async function loadReplyForm(
+  href: OpaqueAction,
+  opts?: HnActionOptions,
+): Promise<ReplyFormResult> {
+  const url = resolveSameOriginUrl(href, resolveBaseOrigin(opts));
+  if (!url) return { ok: false, error: 'Invalid or cross-origin HN reply link.' };
+  const fetchImpl = opts?.fetchFn ?? globalThis.fetch;
+  try {
+    const res = await fetchImpl(url.toString(), { credentials: 'include', redirect: 'manual' });
+    if (!res.ok) return { ok: false, error: refusalMessage(res) };
+    const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+    const form = parseReplyForm(doc);
+    if (form) return { ok: true, form };
+    if (doc.querySelector('input[name="acct"]')) {
+      return { ok: false, error: 'Log in to Hacker News to reply.', loginUrl: url.toString() };
+    }
+    return { ok: false, error: 'Hacker News does not allow replies to this comment.' };
+  } catch {
+    return { ok: false, error: 'Could not reach Hacker News.' };
   }
 }
 

@@ -84,6 +84,7 @@ export const COPY = {
     collapseUnchanged: 'Collapse unchanged',
     writeReply: 'Write a reply',
     postReply: 'Post reply',
+    openingReply: 'Opening',
     preview: 'Preview',
     replyHint: 'Sends through your signed-in HN session.',
     loadingTree: 'Loading comment tree',

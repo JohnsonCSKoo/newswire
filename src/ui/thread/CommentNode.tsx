@@ -39,6 +39,9 @@ export interface CommentNodeProps {
   showAncestorPopover?: boolean;
   ancestors?: readonly Comment[];
   replying?: boolean;
+  replyForm?: ReplyForm | null;
+  /** The reply form is being fetched from HN. */
+  loadingReply?: boolean;
   submittingReply?: boolean;
   onToggleCollapse: (commentId: ItemId) => void;
   onSelect?: (commentId: ItemId) => void;
@@ -46,6 +49,7 @@ export interface CommentNodeProps {
   onJumpToParent?: (comment: Comment) => void;
   onJumpToRoot?: (comment: Comment) => void;
   onToggleAncestors?: (commentId: ItemId) => void;
+  /** Left out when HN offers no reply for this comment. */
   onOpenReply?: (comment: Comment) => void;
   onCancelReply?: () => void;
   onSubmitReply?: (form: ReplyForm, text: string) => void | Promise<void>;
@@ -78,6 +82,8 @@ export function CommentNode({
   showAncestorPopover = false,
   ancestors = [],
   replying = false,
+  replyForm = null,
+  loadingReply = false,
   submittingReply = false,
   onToggleCollapse,
   onSelect,
@@ -327,13 +333,15 @@ export function CommentNode({
                 </button>
               ) : null}
 
-              {comment.actions?.reply || comment.actions?.replyLink || onOpenReply ? (
+              {onOpenReply ? (
                 <button
                   type="button"
                   class="nw-comment__action"
-                  onClick={() => onOpenReply?.(comment)}
+                  aria-expanded={replying ? 'true' : 'false'}
+                  aria-busy={loadingReply ? 'true' : undefined}
+                  onClick={() => onOpenReply(comment)}
                 >
-                  Reply
+                  {loadingReply ? COPY.thread.openingReply : 'Reply'}
                 </button>
               ) : null}
 
@@ -377,9 +385,9 @@ export function CommentNode({
               ) : null}
             </footer>
 
-            {replying && comment.actions?.reply && onSubmitReply && onCancelReply ? (
+            {replying && replyForm && onSubmitReply && onCancelReply ? (
               <ReplyComposer
-                form={comment.actions.reply}
+                form={replyForm}
                 submitting={submittingReply}
                 onSubmitReply={onSubmitReply}
                 onCancel={onCancelReply}

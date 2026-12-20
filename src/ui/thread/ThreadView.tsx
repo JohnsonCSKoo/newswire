@@ -89,6 +89,8 @@ export interface ThreadViewProps {
   onUnvoteComment?: (comment: Comment, action: OpaqueAction) => void;
   onFaveComment?: (comment: Comment, action: OpaqueAction) => void;
   onFlagComment?: (comment: Comment, action: OpaqueAction) => void;
+  /** Load the form behind a comment's reply link. The host reports failures and returns null. */
+  onLoadReplyForm?: (link: OpaqueAction) => Promise<ReplyForm | null>;
   onSubmitReply?: (form: ReplyForm, text: string) => void | Promise<void>;
   onLoadMore?: (moreHref: OpaqueAction) => void;
   onRetry?: () => void;
@@ -122,6 +124,7 @@ export function ThreadView({
   onCollapsedChange,
   onBackToFeed,
   onOpenSplit,
+  onLoadReplyForm,
   onSummarize,
   summaryLoading = false,
   hasSummary = false,
@@ -174,6 +177,10 @@ export function ThreadView({
   const [activeCommentId, setActiveCommentId] = useState<ItemId | null>(highlightedCommentId);
   const [ancestorPopoverId, setAncestorPopoverId] = useState<ItemId | null>(null);
   const [replyingToId, setReplyingToId] = useState<ItemId | null>(null);
+  const [replyForm, setReplyForm] = useState<ReplyForm | null>(null);
+  const [loadingReplyId, setLoadingReplyId] = useState<ItemId | null>(null);
+  /** Latest reply request, so a slow one never replaces a newer choice. */
+  const replyRequestRef = useRef<ItemId | null>(null);
   const [replyingToStory, setReplyingToStory] = useState(false);
   const [submittingReply, setSubmittingReply] = useState(false);
 
@@ -371,6 +378,27 @@ export function ThreadView({
       for (const id of unchanged) next.add(id);
       return next;
     });
+  };
+
+  const handleOpenReply = async (comment: Comment) => {
+    if (replyingToId === comment.id) {
+      setReplyingToId(null);
+      return;
+    }
+    if (replyRequestRef.current === comment.id) return;
+    const { reply, replyLink } = comment.actions ?? {};
+    replyRequestRef.current = comment.id;
+    let form = reply ?? null;
+    if (!form && replyLink && onLoadReplyForm) {
+      setLoadingReplyId(comment.id);
+      form = await onLoadReplyForm(replyLink).catch(() => null);
+      if (replyRequestRef.current !== comment.id) return;
+      setLoadingReplyId(null);
+    }
+    replyRequestRef.current = null;
+    if (!form) return;
+    setReplyForm(form);
+    setReplyingToId(comment.id);
   };
 
   const handleReplySubmit = async (form: ReplyForm, text: string) => {
@@ -733,6 +761,8 @@ export function ThreadView({
                 showAncestorPopover={showAncestors}
                 ancestors={ancestors}
                 replying={replyingToId === comment.id}
+                replyForm={replyingToId === comment.id ? replyForm : null}
+                loadingReply={loadingReplyId === comment.id}
                 submittingReply={submittingReply}
                 onToggleCollapse={handleToggleCollapse}
                 onSelect={(id) => setActiveCommentId(id)}
@@ -747,11 +777,12 @@ export function ThreadView({
                 onToggleAncestors={(id) =>
                   setAncestorPopoverId((prev) => (prev === id ? null : id))
                 }
-                onOpenReply={(c) => {
-                  if (c.actions?.reply) {
-                    setReplyingToId((prev) => (prev === c.id ? null : c.id));
-                  }
-                }}
+                onOpenReply={
+                  onSubmitReply &&
+                  (comment.actions?.reply || (comment.actions?.replyLink && onLoadReplyForm))
+                    ? (c) => void handleOpenReply(c)
+                    : undefined
+                }
                 onCancelReply={() => setReplyingToId(null)}
                 onSubmitReply={onSubmitReply ? handleReplySubmit : undefined}
                 onUpvote={onUpvoteComment}
