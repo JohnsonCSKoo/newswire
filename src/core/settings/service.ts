@@ -8,7 +8,7 @@ import type { Preset, Settings, SettingsGroupId, SettingsPatch } from '../types'
 import { DEFAULT_PRESET_ID, defaultSettings } from './defaults';
 import { deepClone, fail, issue, ok, type Result } from './issues';
 import { migrateSettings } from './migrations';
-import { isBuiltinPresetId } from './presets';
+import { findPreset, isBuiltinPresetId } from './presets';
 import { resolveEffective, type EffectiveConfig } from './resolve';
 import { validatePreset, validateSettings } from './validate';
 
@@ -84,12 +84,11 @@ export class SettingsService {
   /** Switches the active preset by id. */
   async setPreset(presetId: string): Promise<Result<Settings>> {
     const current = await this.load();
-    const exists =
-      isBuiltinPresetId(presetId) || current.userPresets.some((p) => p.id === presetId);
-    if (!exists) {
+    const found = findPreset(presetId, current.userPresets);
+    if (!found) {
       return fail([issue('not-found', 'appearance.presetId', `Preset "${presetId}" not found.`)]);
     }
-    return this.patch({ appearance: { presetId } });
+    return this.patch({ appearance: { presetId: found.id } });
   }
 
   /** Adds or updates a user preset (built-in presets cannot be overwritten). */

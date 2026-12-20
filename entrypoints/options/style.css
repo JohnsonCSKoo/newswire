@@ -6,8 +6,8 @@
 
 body {
   margin: 0;
-  background: var(--nw-bg, #faf9f6);
-  color: var(--nw-text, #181715);
+  background: var(--nw-bg, #eaecef);
+  color: var(--nw-text, #111315);
   font-family: var(--nw-font-ui, system-ui, -apple-system, sans-serif);
   font-size: var(--nw-text-sm, 14px);
   line-height: 1.45;
@@ -27,9 +27,10 @@ body {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: var(--nw-surface, #ffffff);
-  border-bottom: 1px solid var(--nw-border, #ddd8ce);
-  min-height: var(--nw-nav-h, 52px);
+  background: var(--nw-chrome-bg, var(--nw-surface, #ffffff));
+  color: var(--nw-chrome-text, var(--nw-text, #111315));
+  border-bottom: 2px solid var(--nw-chrome-border, var(--nw-border, #cfd4dc));
+  min-height: var(--nw-nav-h, 46px);
 }
 
 .nw-topbar__inner {
@@ -47,9 +48,9 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-weight: 600;
+  font-weight: 700;
   font-size: var(--nw-text-md, 15px);
-  color: var(--nw-text);
+  color: var(--nw-chrome-text, var(--nw-text));
   text-decoration: none;
 }
 
@@ -57,13 +58,14 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: var(--nw-r-xs, 4px);
-  background: var(--nw-accent, #bd3f00);
+  width: 24px;
+  height: 24px;
+  border-radius: var(--nw-r-xs, 2px);
+  background: var(--nw-accent, #c93b00);
   color: var(--nw-accent-text, #ffffff);
+  font-family: var(--nw-font-mono, monospace);
   font-weight: 700;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .nw-topbar__tools {
@@ -419,21 +421,22 @@ body {
 /* Alerts */
 .nw-opt-alert {
   padding: 10px 12px;
-  border-radius: var(--nw-r-xs, 4px);
-  border-left: 3px solid var(--nw-border-strong);
+  border-radius: var(--nw-r-xs, 2px);
+  border: 1px solid var(--nw-border-strong);
   background: var(--nw-surface-raised);
   font-size: var(--nw-text-xs);
 }
 
 .nw-opt-alert--danger {
-  border-left-color: var(--nw-danger, #b3261e);
+  border-color: var(--nw-danger, #b3261e);
+  background: var(--nw-danger-subtle, #fdeceb);
   color: var(--nw-danger, #b3261e);
 }
 
 .nw-opt-alert--warn {
-  border-left-color: var(--nw-highlight-border, #b06200);
-  background: var(--nw-highlight, #fff2ce);
-  color: var(--nw-highlight-text, #472800);
+  border-color: var(--nw-highlight-border, #a86600);
+  background: var(--nw-highlight, #fff2cc);
+  color: var(--nw-highlight-text, #4a2c00);
 }
 
 /* Live Preview Pane */

@@ -42,6 +42,7 @@ export {
 export {
   BUILTIN_PRESETS,
   BUILTIN_PRESET_IDS,
+  LEGACY_PRESET_ALIASES,
   duplicatePreset,
   findPreset,
   getBuiltinPreset,

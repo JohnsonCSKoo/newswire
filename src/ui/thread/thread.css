@@ -29,7 +29,7 @@
     border-bottom: 1px solid var(--nw-border);
   }
 
-  .nw-thread-header__kicker {
+  .nw-thread-header__submeta {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -222,7 +222,9 @@
   }
 
   .nw-comment--new {
-    box-shadow: inset 3px 0 0 var(--nw-new-color, var(--nw-accent));
+    background: var(--nw-accent-subtle);
+    background: color-mix(in srgb, var(--nw-new-color, var(--nw-accent)) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--nw-new-color, var(--nw-accent)) 32%, transparent);
   }
 
   [data-nw-root][data-new-style='tint'] .nw-comment--new,
@@ -231,9 +233,9 @@
     background: color-mix(in srgb, var(--nw-new-color, var(--nw-accent)) 10%, transparent);
   }
 
-  [data-nw-root][data-new-style='tint'] .nw-comment--new,
   [data-nw-root][data-new-style='badge'] .nw-comment--new {
-    box-shadow: none;
+    background: transparent;
+    border-color: transparent;
   }
 
   /* Threads are told apart by a rule and space, replies by their rails. */
@@ -555,9 +557,9 @@
     justify-content: space-between;
     gap: var(--nw-s-2);
     padding: 6px 10px;
-    border-left: 2px solid var(--nw-accent);
+    border: 1px solid var(--nw-border);
     background: var(--nw-surface);
-    border-radius: 0 var(--nw-r-xs) var(--nw-r-xs) 0;
+    border-radius: var(--nw-r-xs);
     font-size: var(--nw-text-xs);
   }
 
@@ -632,7 +634,7 @@
   }
 
   /* =========================================================================
-     Floating Jump Dock
+     Floating Jump Dock (Anchored Wayfinder)
      ========================================================================= */
   .nw-thread-dock {
     position: sticky;
@@ -641,11 +643,22 @@
     z-index: var(--nw-z-sticky);
     display: inline-flex;
     align-items: center;
-    padding: 3px;
-    background: var(--nw-surface);
-    border: 1px solid var(--nw-border);
-    border-radius: var(--nw-r-md);
+    gap: 2px;
+    padding: 4px;
+    background: var(--nw-chrome-bg, var(--nw-surface));
+    color: var(--nw-chrome-text, var(--nw-text));
+    border: 1px solid var(--nw-border-strong);
+    border-radius: var(--nw-r-sm);
     box-shadow: var(--nw-shadow-popover);
+  }
+
+  .nw-thread-dock .nw-icon-btn,
+  .nw-thread-dock .nw-btn--ghost {
+    color: var(--nw-chrome-text, var(--nw-text));
+  }
+
+  .nw-thread-header__back {
+    margin-bottom: var(--nw-s-1);
   }
 
   @media (max-width: 640px) {

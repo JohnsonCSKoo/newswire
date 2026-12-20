@@ -6,6 +6,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FeedPage, FilterRule, ReadState, Story, UserNote } from '@core/types';
 import { FEED_UI_CSS, FeedView, buildDefaultCommands, matchesBinding } from './index';
+import { StoryRow } from './StoryRow';
 
 let container: HTMLDivElement;
 
@@ -290,6 +291,107 @@ describe('FeedView & StoryRow', () => {
     expect(container.querySelector('li[data-story-id="101"]')).toBeNull();
   });
 
+  it('puts the domain beside or above the title, as set', () => {
+    const show = (domainDisplay: 'inline' | 'kicker' | 'hidden') => {
+      act(() => {
+        render(
+          <StoryRow
+            story={makeStory({ id: 1, title: 'a', domain: 'example.com' })}
+            domainDisplay={domainDisplay}
+            nowMs={NOW_MS}
+          />,
+          container,
+        );
+      });
+      return {
+        above: container.querySelector('.nw-story__kicker .nw-story__domain') !== null,
+        beside: container.querySelector('.nw-story__title-row .nw-story__domain') !== null,
+      };
+    };
+    expect(show('inline')).toEqual({ above: false, beside: true });
+    expect(show('kicker')).toEqual({ above: true, beside: false });
+    expect(show('hidden')).toEqual({ above: false, beside: false });
+  });
+
+  it('marks the first story as the lead, except in cards and while searching', () => {
+    const leads = () =>
+      [...container.querySelectorAll('[data-lead="true"]')].map((el) =>
+        el.getAttribute('data-story-id'),
+      );
+    const show = (props: Partial<Parameters<typeof FeedView>[0]>) =>
+      act(() => render(<FeedView page={SAMPLE_PAGE} nowMs={NOW_MS} {...props} />, container));
+
+    show({ layout: 'table' });
+    expect(leads()).toEqual(['101']);
+    expect(container.querySelector('.nw-story--lead')?.getAttribute('data-story-id')).toBe('101');
+
+    show({ layout: 'table', searchQuery: 'zig' });
+    expect(container.querySelectorAll('li.nw-story')).toHaveLength(1);
+    expect(leads()).toEqual([]);
+
+    show({ layout: 'table', searchQuery: '  ' });
+    expect(leads()).toEqual(['101']);
+
+    show({ layout: 'cards', searchQuery: '' });
+    expect(leads()).toEqual([]);
+  });
+
+  it('grades stories by score and speed and tags the top three ranks', () => {
+    const stories = [
+      makeStory({ id: 1, title: 'a', rank: 1, score: 250, time: NOW_SEC - 90 * 3600 }),
+      makeStory({ id: 2, title: 'b', rank: 3, score: 100, time: NOW_SEC - 90 * 3600 }),
+      makeStory({ id: 3, title: 'c', rank: 4, score: 99, time: NOW_SEC - 90 * 3600 }),
+      makeStory({ id: 4, title: 'd', rank: undefined, score: undefined }),
+      makeStory({ id: 5, title: 'e', rank: 9, score: 180, time: NOW_SEC - 30 * 60 }),
+    ];
+    const read = (attr: string) =>
+      Object.fromEntries(
+        [...container.querySelectorAll('li.nw-story')].map((el) => [
+          el.getAttribute('data-story-id'),
+          el.getAttribute(attr),
+        ]),
+      );
+    const page: FeedPage = { ref: { kind: 'top' }, stories };
+
+    act(() => render(<FeedView page={page} nowMs={NOW_MS} />, container));
+    expect(read('data-heat')).toEqual({ 1: 'high', 2: 'mid', 3: 'low', 4: 'low', 5: 'mid' });
+    expect(read('data-top3')).toEqual({ 1: 'true', 2: 'true', 3: null, 4: null, 5: null });
+
+    // 72 points per hour counts as hot while speed is on show.
+    act(() => render(<FeedView page={page} nowMs={NOW_MS} sort="points-per-hour" />, container));
+    expect(read('data-heat')[5]).toBe('high');
+
+    act(() =>
+      render(
+        <FeedView page={page} nowMs={NOW_MS} layoutSettings={{ scores: 'hidden' }} />,
+        container,
+      ),
+    );
+    expect(Object.values(read('data-heat'))).toEqual([null, null, null, null, null]);
+  });
+
+  it('reports the stories on screen in their sorted and filtered order', () => {
+    const onVisible = vi.fn();
+    const show = (searchQuery: string) =>
+      act(() =>
+        render(
+          <FeedView
+            page={SAMPLE_PAGE}
+            nowMs={NOW_MS}
+            sort="points-per-hour"
+            searchQuery={searchQuery}
+            onVisibleStoriesChange={onVisible}
+          />,
+          container,
+        ),
+      );
+    const last = () => (onVisible.mock.lastCall![0] as Story[]).map((s) => s.id);
+    show('');
+    expect(last()).toEqual([102, 101, 103]);
+    show('medium.com');
+    expect(last()).toEqual([103]);
+  });
+
   it('matches key bindings and builds default command palette commands', () => {
     const cmdK = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true });
     expect(matchesBinding(cmdK, 'Mod+k')).toBe(true);
@@ -298,11 +400,11 @@ describe('FeedView & StoryRow', () => {
     const onNavigateFeed = vi.fn();
     const commands = buildDefaultCommands({
       onNavigateFeed,
-      presets: [{ id: 'reader', name: 'Reader' }],
+      presets: [{ id: 'focus', name: 'Focus' }],
       onSwitchPreset: vi.fn(),
     });
     expect(commands.some((c) => c.id === 'nav.top' && c.shortcut === 'g t')).toBe(true);
-    expect(commands.some((c) => c.id === 'preset.reader')).toBe(true);
+    expect(commands.some((c) => c.id === 'preset.focus')).toBe(true);
   });
 });
 

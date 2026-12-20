@@ -8,8 +8,8 @@ Project site: https://johnsoncskoo.github.io/newswire/
 
 ## Features
 
-- **Split view and inline reading**: Read linked articles beside their comment threads with a draggable divider, or expand stories inline directly inside the feed.
-- **Eight built-in presets**: Classic+, Compact, Reader, Comments-first, Content-first, Night / AMOLED, High-contrast / E-ink, and Focus. Switch from the toolbar or duplicate any preset in settings.
+- **Split view and inline reading**: Read linked articles beside their comment threads, with the story list docked alongside. Resize or hide any pane, or expand stories inline directly inside the feed.
+- **Eight built-in presets**: Dense Grid (default), Classic+, Field Atlas, Star Atlas, Ruled Inlay, Factory Catalog, High-contrast / E-ink, and Focus, each in light and dark. Switch from the toolbar or duplicate any preset in settings.
 - **Comment thread controls**: Remembered branch collapses, new-since-last-visit markers, filters for New or OP comments, in-thread search, and top-level jump buttons.
 - **Offline cache**: Cache the front page (threads and extracted articles) in one click and read without a connection.
 - **Keyboard navigation and command palette**: Move with `j` and `k`, open split view with `v`, open reader view with `r`, and open the command palette with `Ctrl+K` / `Cmd+K`.

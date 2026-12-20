@@ -44,14 +44,17 @@ import { canReadInline, chooseOpenTarget, NARROW_PX, splitDirection } from './op
 import {
   createRuntimeClient,
   readClassicModeHint,
+  readWelcomeDismissed,
   writeClassicModeHint,
   writeEarlyThemeHint,
+  writeWelcomeDismissed,
   type RuntimeClient,
 } from './runtime-client';
 import { isHiddenBySettings, withoutTracking } from './page-settings';
 import { TAB_TO_FEED_KIND, Topbar } from './Topbar';
 import { useArticles } from './use-articles';
 import { useStoryState } from './use-story-state';
+import { WelcomeModal } from './WelcomeModal';
 
 export interface AppProps {
   parsed: ParsedPage;
@@ -67,6 +70,8 @@ export interface AppProps {
   onClassicModeChange?: (classic: boolean) => void;
   /** Optional navigation hook (defaults to `window.location.assign`). */
   onNavigate?: (url: string) => void;
+  /** Opens the first-run preset & defaults setup dialog when no setup choice is recorded yet. */
+  enableFirstRunWelcome?: boolean;
 }
 
 interface SummaryFetchState {
@@ -86,6 +91,8 @@ interface LocalListState {
 const LIST_HASH_PREFIX = '#newswire-';
 const PLAN_POLL_MS = 1500;
 const SPLIT_SAVE_DELAY_MS = 600;
+/** Matches the width under which `reader.css` hides the story rail. */
+const RAIL_MIN_VIEWPORT_PX = 961;
 
 /** `tabs.createSplit` shipped in Chrome 155. Content scripts cannot see `chrome.tabs`. */
 function readingCapabilities() {
@@ -154,6 +161,7 @@ export function App({
   initialSettings,
   onClassicModeChange,
   onNavigate,
+  enableFirstRunWelcome = false,
 }: AppProps) {
   const client = useMemo(() => injectedClient ?? createRuntimeClient(), [injectedClient]);
 
@@ -171,6 +179,7 @@ export function App({
   const [cacheProgress, setCacheProgress] = useState<{ done: number; total: number } | null>(null);
   const [classicMode, setClassicMode] = useState<boolean>(() => readClassicModeHint());
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [driftDismissed, setDriftDismissed] = useState(false);
 
   // Feed
@@ -185,6 +194,9 @@ export function App({
   const [splitThreadError, setSplitThreadError] = useState<string | null>(null);
   const [threadSplitOpen, setThreadSplitOpen] = useState(false);
   const splitStoryIdRef = useRef<ItemId | null>(null);
+  const visibleStoriesRef = useRef<Story[]>([]);
+  /** The feed as it was when the split view opened: reading a story can drop it from the feed. */
+  const [splitQueue, setSplitQueue] = useState<Story[]>([]);
 
   // Thread
   const [threadSummaryOpen, setThreadSummaryOpen] = useState(false);
@@ -225,6 +237,10 @@ export function App({
     onClassicModeChange?.(isClassicActive);
   }, [isClassicActive, onClassicModeChange]);
 
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const ownWrites = useRef(new Set<number>());
+
   useEffect(() => {
     let active = true;
     void client.loadSettings().then((loaded) => {
@@ -233,7 +249,11 @@ export function App({
       setSettingsReady(true);
     });
     const unsub = client.subscribeSettings((next) => {
-      if (active) setSettings(next);
+      if (!active) return;
+      // Chrome echoes every save; a late echo must not undo the change made after it.
+      const stale =
+        ownWrites.current.has(next.updatedAt) && next.updatedAt !== settingsRef.current.updatedAt;
+      if (!stale) setSettings(next);
     });
     return () => {
       active = false;
@@ -241,8 +261,19 @@ export function App({
     };
   }, [client]);
 
-  const settingsRef = useRef(settings);
-  settingsRef.current = settings;
+  // First-run welcome setup sheet (skippable, never shown again once dismissed or configured)
+  const welcomeCheckedRef = useRef(false);
+  useEffect(() => {
+    if (!enableFirstRunWelcome || !settingsReady || isClassicActive) return;
+    if (welcomeCheckedRef.current) return;
+    welcomeCheckedRef.current = true;
+    const hasConfigured =
+      readWelcomeDismissed() ||
+      settings.updatedAt > 0 ||
+      settings.userPresets.length > 0 ||
+      Object.values(settings.overrides).some((group) => Object.keys(group ?? {}).length > 0);
+    if (!hasConfigured) setWelcomeOpen(true);
+  }, [enableFirstRunWelcome, settingsReady, settings, isClassicActive]);
 
   /** Merges `patch` into the user's overrides and saves. */
   const overrideSettings = useCallback(
@@ -252,7 +283,9 @@ export function App({
         const key = group as keyof SettingsPatch;
         Object.assign(overrides, { [key]: { ...overrides[key], ...values } });
       }
-      const next: Settings = { ...settingsRef.current, overrides };
+      const updatedAt = Math.max(Date.now(), settingsRef.current.updatedAt + 1);
+      ownWrites.current.add(updatedAt);
+      const next: Settings = { ...settingsRef.current, overrides, updatedAt };
       settingsRef.current = next;
       setSettings(next);
       client.saveSettings(next).catch(() => {
@@ -435,9 +468,12 @@ export function App({
 
   const handleOpenSplitFromFeed = useCallback(
     (story: Story) => {
+      if (splitStoryIdRef.current === story.id) return;
+      if (splitStoryIdRef.current === null) setSplitQueue(visibleStoriesRef.current);
       handleMarkStoryRead(story);
       splitStoryIdRef.current = story.id;
       setSplitStory(story);
+      setHighlightedCommentId(null);
       setArticleSummaryOpen(false);
       setThreadSummaryOpen(false);
       if (story.url) void loadArticle(story.url, story.id);
@@ -677,21 +713,81 @@ export function App({
     });
   }, [settingsReady, threadSplitOpen]);
 
-  const ratioTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // The split view covers the page: focus moves into it, and what is behind cannot be reached.
+  const overlayOpen = splitStory !== null;
+  useLayoutEffect(() => {
+    const shell = shellRef.current;
+    const overlay = shell?.querySelector('.nw-split-overlay');
+    if (!overlayOpen || !shell || !overlay) return;
+    const previous = (shell.getRootNode() as Document | ShadowRoot).activeElement;
+    const behind = shell.querySelectorAll('.nw-topbar, .nw-drift-banner, .nw-main-content');
+    behind.forEach((el) => el.setAttribute('inert', ''));
+    (
+      overlay.querySelector<HTMLElement>('.nw-split-reader__comments') ??
+      overlay.querySelector<HTMLElement>('button')
+    )?.focus({ preventScroll: true });
+    return () => {
+      behind.forEach((el) => el.removeAttribute('inert'));
+      const target = previous instanceof HTMLElement && previous.isConnected ? previous : shell;
+      target.focus({ preventScroll: true });
+    };
+  }, [overlayOpen, isClassicActive]);
+
+  // Dragging a divider sends many values; Chrome limits how often synced settings are written.
+  const pendingLayout = useRef<SettingsPatch['layout']>(undefined);
+  const layoutTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const flushLayout = useCallback(() => {
+    clearTimeout(layoutTimer.current);
+    const layout = pendingLayout.current;
+    pendingLayout.current = undefined;
+    if (layout) overrideSettings({ layout });
+  }, [overrideSettings]);
+  const saveLayoutSoon = useCallback(
+    (layout: SettingsPatch['layout']) => {
+      pendingLayout.current = { ...pendingLayout.current, ...layout };
+      clearTimeout(layoutTimer.current);
+      layoutTimer.current = setTimeout(flushLayout, SPLIT_SAVE_DELAY_MS);
+    },
+    [flushLayout],
+  );
+  useEffect(() => {
+    window.addEventListener('pagehide', flushLayout);
+    return () => {
+      window.removeEventListener('pagehide', flushLayout);
+      flushLayout();
+    };
+  }, [flushLayout]);
+
   const handleRatioChange = useCallback(
-    (ratio: number, direction: 'horizontal' | 'vertical') => {
-      clearTimeout(ratioTimer.current);
-      ratioTimer.current = setTimeout(() => {
-        overrideSettings({
-          layout:
-            direction === 'horizontal'
-              ? { splitRatioHorizontal: ratio }
-              : { splitRatioVertical: ratio },
-        });
-      }, SPLIT_SAVE_DELAY_MS);
+    (ratio: number, direction: 'horizontal' | 'vertical') =>
+      saveLayoutSoon(
+        direction === 'horizontal'
+          ? { splitRatioHorizontal: ratio }
+          : { splitRatioVertical: ratio },
+      ),
+    [saveLayoutSoon],
+  );
+
+  const handleRailWidthChange = useCallback(
+    (widthPx: number) => saveLayoutSoon({ feedRailWidthPx: widthPx }),
+    [saveLayoutSoon],
+  );
+
+  const handleVisibleStoriesChange = useCallback((stories: Story[]) => {
+    visibleStoriesRef.current = stories;
+  }, []);
+
+  const handleToggleFeedRail = useCallback(
+    (open: boolean) => {
+      overrideSettings({ layout: { showFeedRail: open } });
     },
     [overrideSettings],
   );
+
+  const handleDismissWelcome = useCallback(() => {
+    writeWelcomeDismissed(true);
+    setWelcomeOpen(false);
+  }, []);
 
   // Global Command Palette commands
   const commands = useMemo<CommandItem[]>(() => {
@@ -711,6 +807,18 @@ export function App({
     );
 
     const extra: CommandItem[] = [
+      // Classic HN has nothing to preview a preset on.
+      ...(isClassicActive
+        ? []
+        : [
+            {
+              id: 'newswire.openWelcome',
+              label: 'Open preset setup guide',
+              group: 'Presets & layout',
+              keywords: ['welcome', 'onboarding', 'setup', 'presets'],
+              onSelect: () => setWelcomeOpen(true),
+            },
+          ]),
       {
         id: 'newswire.toggleClassic',
         label: isClassicActive ? 'Switch to Newswire UI' : 'Switch to Classic HN',
@@ -761,6 +869,7 @@ export function App({
   ]);
 
   const aiConfigured = effective.settings.ai.provider !== 'off';
+  const shortcutsOn = effective.settings.keyboard.enabled && !paletteOpen && !welcomeOpen;
 
   // Classic HN / passthrough mode: keep original HN visible with a subtle Newswire bar.
   if (isClassicActive) {
@@ -939,6 +1048,7 @@ export function App({
         ) : null}
 
         <ThreadView
+          key={storyId}
           thread={thread}
           readState={storyState.forThread(storyId)}
           userNotes={userNotes}
@@ -949,12 +1059,13 @@ export function App({
           cached={cachedStoryIds.has(storyId)}
           pinned={Boolean(readStates[storyId]?.pinned)}
           keymap={effective.settings.keyboard.keymap}
-          keyboardEnabled={effective.settings.keyboard.enabled && !paletteOpen}
+          keyboardEnabled={shortcutsOn}
           onCollapsedChange={(collapsedIds) => {
             if (effective.settings.threads.rememberCollapse) {
               updateReadState(storyId, { collapsedIds });
             }
           }}
+          onBackToFeed={!inSplit ? () => handleFeedTabChange('top') : undefined}
           onOpenSplit={!inSplit && thread.story.url ? () => setThreadSplitOpen(true) : undefined}
           onSummarize={
             !effective.settings.ai.useThreadSummary
@@ -1003,7 +1114,6 @@ export function App({
           : ('primary' as const),
   };
   const threadSplit = parsed.kind === 'item' && threadSplitOpen && parsed.thread?.story.url;
-  const shortcutsOn = effective.settings.keyboard.enabled && !paletteOpen;
 
   return (
     <div
@@ -1020,9 +1130,12 @@ export function App({
         feeds={effective.settings.feeds.tabs}
         presets={allPresets}
         activePresetId={activePresetId}
+        scheme={scheme}
+        showBackToFeed={parsed.kind === 'item' && !threadSplit}
         sticky={effective.settings.layout.stickyHeader}
         onTab={handleFeedTabChange}
         onPreset={handlePresetChange}
+        onToggleScheme={handleToggleDarkMode}
         onOpenPalette={() => setPaletteOpen(true)}
         onClassic={handleToggleClassic}
         onSettings={() => client.openOptionsPage()}
@@ -1099,12 +1212,14 @@ export function App({
             onToggleSave={handleToggleSave}
             onTogglePin={handleTogglePin}
             onHide={handleHide}
+            onVisibleStoriesChange={handleVisibleStoriesChange}
           />
         ) : parsed.thread ? (
           threadSplit ? (
             <SplitReaderView
               {...splitProps}
               article={buildArticlePaneProps(parsed.thread.story)}
+              onBackToFeed={() => handleFeedTabChange('top')}
               onClose={() => setThreadSplitOpen(false)}
             >
               {renderThreadView(parsed.thread, true)}
@@ -1115,34 +1230,82 @@ export function App({
         ) : null}
       </main>
 
-      {splitStory ? (
-        <div class="nw-split-overlay" role="dialog" aria-label={splitStory.title}>
-          <SplitReaderView
-            {...splitProps}
-            article={buildArticlePaneProps(splitStory)}
-            onClose={closeFeedSplit}
-            title={splitStory.title}
-            titleHref={`https://news.ycombinator.com/item?id=${splitStory.id}`}
-          >
-            {splitThreadError ? (
-              <ErrorState
-                heading={splitThreadError}
-                onRetry={() => void loadSplitThread(splitStory)}
-              />
-            ) : splitThread ? (
-              renderThreadView(splitThread, true)
-            ) : (
-              <ThreadView loading />
-            )}
-          </SplitReaderView>
-        </div>
-      ) : null}
+      {splitStory
+        ? (() => {
+            const queue = splitQueue;
+            const currentIdx = queue.findIndex((s) => s.id === splitStory.id);
+            const prevStory = currentIdx > 0 ? queue[currentIdx - 1] : undefined;
+            const nextStory =
+              currentIdx >= 0 && currentIdx < queue.length - 1 ? queue[currentIdx + 1] : undefined;
+            return (
+              <div
+                class="nw-split-overlay"
+                role="dialog"
+                aria-modal="true"
+                aria-label={splitStory.title}
+              >
+                <SplitReaderView
+                  {...splitProps}
+                  article={buildArticlePaneProps(splitStory)}
+                  onBackToFeed={closeFeedSplit}
+                  onClose={closeFeedSplit}
+                  onPrevStory={prevStory ? () => handleOpenSplitFromFeed(prevStory) : undefined}
+                  onNextStory={nextStory ? () => handleOpenSplitFromFeed(nextStory) : undefined}
+                  hasPrevStory={Boolean(prevStory)}
+                  hasNextStory={Boolean(nextStory)}
+                  storyPositionLabel={
+                    currentIdx >= 0 ? `${currentIdx + 1} / ${queue.length}` : undefined
+                  }
+                  stories={viewportWidth >= RAIL_MIN_VIEWPORT_PX ? queue : undefined}
+                  commentsOnly={!splitStory.url}
+                  activeStoryId={splitStory.id}
+                  readStates={readStates}
+                  cachedStoryIds={cachedStoryIds}
+                  onSelectStory={handleOpenSplitFromFeed}
+                  showFeedRail={effective.settings.layout.showFeedRail}
+                  onToggleFeedRail={handleToggleFeedRail}
+                  feedRailWidthPx={effective.settings.layout.feedRailWidthPx}
+                  onFeedRailWidthChange={handleRailWidthChange}
+                  railShowScores={effective.settings.layout.scores !== 'hidden'}
+                  railShowRank={effective.settings.layout.showRank}
+                  railShowCommentCount={effective.settings.layout.showCommentCount}
+                  title={splitStory.title}
+                  titleHref={`https://news.ycombinator.com/item?id=${splitStory.id}`}
+                >
+                  {splitThreadError ? (
+                    <ErrorState
+                      heading={splitThreadError}
+                      onRetry={() => void loadSplitThread(splitStory)}
+                    />
+                  ) : splitThread ? (
+                    renderThreadView(splitThread, true)
+                  ) : (
+                    <ThreadView loading />
+                  )}
+                </SplitReaderView>
+              </div>
+            );
+          })()
+        : null}
+
+      <WelcomeModal
+        open={welcomeOpen}
+        presets={BUILTIN_PRESETS}
+        activePresetId={activePresetId}
+        scheme={scheme}
+        settings={effective.settings}
+        // No toast: the dialog itself shows which preset is active.
+        onSelectPreset={(presetId) => overrideSettings({ appearance: { presetId } })}
+        onPatch={overrideSettings}
+        onComplete={handleDismissWelcome}
+        onSkip={handleDismissWelcome}
+      />
 
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
         commands={commands}
-        onToggleShortcut={() => setPaletteOpen((o) => !o)}
+        onToggleShortcut={() => setPaletteOpen((o) => !o && !welcomeOpen)}
       />
       <ToastHost />
     </div>

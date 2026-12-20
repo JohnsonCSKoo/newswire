@@ -6,4 +6,5 @@ export { ArticlePane, highlightQuotesInHtml, type ArticlePaneProps } from './Art
 export { NonArticleView, type NonArticleViewProps } from './NonArticleView';
 export { SummaryPanel, type SummaryPanelProps } from './SummaryPanel';
 export { SplitReaderView, type SplitReaderViewProps } from './SplitReaderView';
+export { FeedRail, type FeedRailProps } from './FeedRail';
 export { InlineReader, type InlineReaderProps } from './InlineReader';

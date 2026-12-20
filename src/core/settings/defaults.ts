@@ -15,7 +15,7 @@ import type {
 import { deepClone } from './issues';
 
 export const CURRENT_SCHEMA_VERSION = 1;
-export const DEFAULT_PRESET_ID = 'classic-plus';
+export const DEFAULT_PRESET_ID = 'dense-grid';
 
 export interface FontCatalogueEntry {
   id: FontId;
@@ -124,40 +124,40 @@ export function resolveFontStack(
   return FONT_STACK_BY_ID.get('inter')!;
 }
 
-/** Default light palette matching `docs/design/tokens.css`. */
+/** Default light palette (Dense Utility Grid anchor, WCAG AA+ verified). */
 export const DEFAULT_LIGHT_PALETTE: Readonly<Record<ColorToken, string>> = {
-  bg: '#FAF9F6',
+  bg: '#EAECEF',
   surface: '#FFFFFF',
-  surfaceRaised: '#F2EFE9',
-  text: '#181715',
-  textMuted: '#595650',
-  accent: '#BD3F00',
+  surfaceRaised: '#F4F5F7',
+  text: '#111315',
+  textMuted: '#4E5560',
+  accent: '#C93B00',
   accentText: '#FFFFFF',
-  link: '#12529C',
-  linkVisited: '#525E6B',
-  border: '#DDD8CE',
-  highlight: '#FFF2CE',
+  link: '#144D96',
+  linkVisited: '#525C69',
+  border: '#CFD4DC',
+  highlight: '#FFF2CC',
   danger: '#B3261E',
-  success: '#176640',
-  focus: '#BD3F00',
+  success: '#14663E',
+  focus: '#C93B00',
 };
 
-/** Default dark palette matching `docs/design/tokens.css`. */
+/** Default dark palette (Dense Utility Grid anchor, WCAG AA+ verified). */
 export const DEFAULT_DARK_PALETTE: Readonly<Record<ColorToken, string>> = {
-  bg: '#111315',
-  surface: '#181B1F',
-  surfaceRaised: '#21252B',
-  text: '#ECEAE4',
-  textMuted: '#A4A096',
-  accent: '#F07135',
-  accentText: '#111315',
-  link: '#73B7FF',
-  linkVisited: '#9AA5B1',
-  border: '#2D323A',
+  bg: '#0F1114',
+  surface: '#16191D',
+  surfaceRaised: '#1F2329',
+  text: '#ECEEF0',
+  textMuted: '#9CA3AE',
+  accent: '#F06A2E',
+  accentText: '#0F1114',
+  link: '#74B8FF',
+  linkVisited: '#97A2B0',
+  border: '#2B3038',
   highlight: '#332409',
   danger: '#F2746E',
   success: '#4BC48B',
-  focus: '#F07135',
+  focus: '#F06A2E',
 };
 
 /** Default keyboard shortcuts (effective map = DEFAULT_KEYMAP + user overrides). */
@@ -232,8 +232,10 @@ export const DEFAULT_SETTINGS_VALUES: Readonly<SettingsValues> = {
     threadLineColor: '',
     depthColors: [],
     splitOrientation: 'auto',
-    splitRatioHorizontal: 0.5,
+    splitRatioHorizontal: 0.54,
     splitRatioVertical: 0.5,
+    showFeedRail: true,
+    feedRailWidthPx: 340,
     defaultPane: 'article',
     inlineReader: 'button',
     inlineReaderAccordion: true,

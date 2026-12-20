@@ -122,14 +122,14 @@ Voice: plain, specific, dry. Nouns in headings. Verb + object on buttons. Settin
 - Buttons on card: `Apply preset`, `Duplicate`
 - Buttons in bar: `Import preset`, `Export preset`, `Reset preset`
 - **One-line preset descriptions:**
-  - **Classic+:** `HN table rows on warm paper with modern type, collapse memory, and split reading on demand.`
-  - **Compact:** `Single-line full-width rows with tabular scores, inline favicons, and tight 16px thread rails.`
-  - **Reader:** `Single 66ch editorial column in Newsreader and Source Serif 4 with generous air and inline reading.`
-  - **Comments-first:** `Discussion-led view with 2px colour depth rails, new-reply focus, and a 38/62 comments-dominant split.`
-  - **Content-first:** `Multi-column card grid with lead thumbnails, reading times, and a 64/36 article-dominant split.`
-  - **Night / AMOLED:** `True black ground, dimmed thumbnails, and low-glare warm ink tuned for OLED displays.`
-  - **High-contrast / E-ink:** `Pure black on white at 21:1, Atkinson Hyperlegible type, patterned depth rails, and zero motion.`
-  - **Focus:** `Scores, ranks, and counters hidden, auto-hide read on, calm slate chrome in a 720px column.`
+  - **Dense Grid (default):** `Full-width ruled rows with rank tiles and compact spacing.`
+  - **Classic+:** `Soft slate frame, balanced spacing, and Hacker News orange.`
+  - **Field Atlas:** `Dark slate-green top bar with contour lines for comment depth.`
+  - **Star Atlas:** `Midnight blue with serif articles and dots sized by story score.`
+  - **Ruled Inlay:** `Paper tones ruled in cobalt and vermilion, with serif articles.`
+  - **Factory Catalog:** `Near-black index with large story numbers and serif articles.`
+  - **High-contrast / E-ink:** `Pure black and white, Atkinson Hyperlegible, patterned depth lines, and no motion.`
+  - **Focus:** `Hides scores, ranks, counters, and stories you have read.`
 
 ### Setting Names & Hints
 
@@ -206,7 +206,7 @@ Voice: plain, specific, dry. Nouns in headings. Verb + object on buttons. Settin
 - **Group headings:** `Navigation`, `Presets & layout`, `Current page`, `Offline & AI`, `Recent stories`
 - **Commands:**
   - `Go to Top` (`g t`), `Go to New` (`g n`), `Go to Ask HN` (`g a`), `Go to Show HN` (`g s`), `Go to Saved` (`g v`)
-  - `Switch preset: Classic+`, `Switch preset: Compact`, `Switch preset: Reader`, `Switch preset: Comments-first`, `Switch preset: Content-first`, `Switch preset: Night / AMOLED`, `Switch preset: High-contrast / E-ink`, `Switch preset: Focus`
+  - `Switch preset: Dense Grid`, `Switch preset: Classic+`, `Switch preset: Field Atlas`, `Switch preset: Star Atlas`, `Switch preset: Ruled Inlay`, `Switch preset: Factory Catalog`, `Switch preset: High-contrast / E-ink`, `Switch preset: Focus`
   - `Toggle dark mode` (`Alt+D`), `Cycle split layout` (`l`), `Expand article inline` (`x`), `Collapse unchanged comments` (`z`), `Jump to next new comment` (`n`)
   - `Cache current thread offline`, `Summarize thread`, `Search offline archive` (`/`), `Open settings` (`,`)
 - **Empty state:** `No commands match "xyz".`
@@ -243,14 +243,14 @@ Newswire rebuilds news.ycombinator.com inside your browser tab while keeping you
 **Eight built-in presets**
 Switch layouts in one keystroke (Alt+T) or duplicate any preset to edit its tokens, typography, and layout flags:
 
-- Classic+: HN table rows on warm paper with modern type and collapse memory.
-- Compact: Full-width single-line rows with tabular scores and 16px thread rails.
-- Reader: Single 66ch serif column in Newsreader and Source Serif 4.
-- Comments-first: Colour-coded depth rails, new-reply focus, and a 38/62 split.
-- Content-first: Multi-column cards with thumbnails, reading times, and a 64/36 split.
-- Night / AMOLED: True black ground and dimmed media for OLED screens.
-- High-contrast / E-ink: 21:1 black-on-white, Atkinson Hyperlegible, patterned depth lines, zero motion.
-- Focus: Hides scores, ranks, and counters; auto-hides read stories.
+- Dense Grid: Full-width ruled rows with rank tiles and compact spacing.
+- Classic+: Soft slate frame, balanced spacing, and Hacker News orange.
+- Field Atlas: Dark slate-green top bar with contour lines for comment depth.
+- Star Atlas: Midnight blue with serif articles and dots sized by story score.
+- Ruled Inlay: Paper tones ruled in cobalt and vermilion, with serif articles.
+- Factory Catalog: Near-black index with large story numbers and serif articles.
+- High-contrast / E-ink: Pure black and white, Atkinson Hyperlegible, patterned depth lines, and no motion.
+- Focus: Hides scores, ranks, counters, and stories you have read.
 
 **Read without leaving Hacker News**
 Open linked articles in a resizable split pane beside comments or expand them inline inside the feed. Newswire extracts readable articles locally via Mozilla Readability and Defuddle, handles PDFs, GitHub repositories, images, and videos, and supports Chrome native Split View and Side Panel when a site blocks framing.

@@ -28,6 +28,8 @@ export type StoryRowLayout = FeedLayout | 'card';
 export interface StoryRowProps {
   story: Story;
   layout?: StoryRowLayout;
+  /** Emphasizes the #1 front-page story with bold lead-dispatch hierarchy. */
+  lead?: boolean;
   readState?: ReadState;
   userNote?: UserNote;
   decision?: FilterDecision;
@@ -102,6 +104,7 @@ function normalizeLayout(layout: StoryRowLayout): FeedLayout {
 export function StoryRow({
   story,
   layout = 'list',
+  lead = false,
   readState,
   userNote,
   decision,
@@ -152,10 +155,19 @@ export function StoryRow({
   const relativeTime = formatRelativeTime(story.time, nowMs);
   const scoreHidden = scores === 'hidden';
   const scoreHover = scores === 'hover';
+  const scoreVal = story.score ?? 0;
+  const heat: 'high' | 'mid' | 'low' =
+    scoreVal >= 250 || (pointsPerHour !== undefined && pointsPerHour >= 60)
+      ? 'high'
+      : scoreVal >= 100
+        ? 'mid'
+        : 'low';
+  const isTopRank = (story.rank ?? 99) <= 3;
 
   const rowClasses = [
     'nw-story',
     `nw-story--${normalizedLayout}`,
+    lead && normalizedLayout !== 'cards' ? 'nw-story--lead' : '',
     active ? 'nw-story--active' : '',
     isRead ? 'nw-story--read' : '',
     decision?.highlighted ? 'nw-story--highlighted' : '',
@@ -214,13 +226,22 @@ export function StoryRow({
       class={rowClasses}
       data-story-id={story.id}
       data-layout={normalizedLayout}
+      data-lead={lead && normalizedLayout !== 'cards' ? 'true' : undefined}
+      // Heat is drawn from the score, so it would give a hidden score away.
+      data-heat={scoreHidden ? undefined : heat}
+      data-top3={isTopRank ? 'true' : undefined}
       data-read-style={isRead ? readStyle : undefined}
       data-active={active ? 'true' : undefined}
       onClick={() => onSelect?.(story)}
     >
       <div class="nw-story__main">
         {showRank && normalizedLayout !== 'cards' ? (
-          <span class="nw-story__rank nw-tabular">{story.rank ?? ''}</span>
+          <span class="nw-story__rank nw-tabular">
+            <span class="nw-story__mag-dot" aria-hidden="true" />
+            <span class="nw-story__rank-num">
+              {story.rank !== undefined ? String(story.rank).padStart(2, '0') : ''}
+            </span>
+          </span>
         ) : null}
 
         {scoreHover ? null : voteButton}

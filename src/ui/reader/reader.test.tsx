@@ -13,6 +13,7 @@ import {
   READER_UI_CSS,
   SplitReaderView,
   SummaryPanel,
+  type SplitReaderViewProps,
 } from './index';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -496,6 +497,219 @@ describe('SplitReaderView', () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('SplitReaderView story rail', () => {
+  const stories = [
+    makeStory({ id: 1, title: 'First', rank: 1, score: 300, descendants: 12 }),
+    makeStory({ id: 2, title: 'Second', rank: 2, score: 120, descendants: 30 }),
+    makeStory({ id: 3, title: 'Third', rank: 3, score: 8, descendants: 0 }),
+  ];
+
+  function show(props: Partial<SplitReaderViewProps> = {}) {
+    act(() => {
+      render(
+        <SplitReaderView
+          article={{ doc: makeDoc() }}
+          stories={stories}
+          activeStoryId={2}
+          onSelectStory={() => undefined}
+          {...props}
+        >
+          <div data-testid="comments-body">Comments</div>
+        </SplitReaderView>,
+        container,
+      );
+    });
+  }
+  const button = (label: string) =>
+    container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  const click = (el: HTMLElement | null | undefined) => {
+    expect(el).toBeTruthy();
+    act(() => el!.click());
+  };
+  const divider = () =>
+    container.querySelector<HTMLElement>('[role="separator"][aria-label="Resize story list pane"]');
+  const railPane = () => container.querySelector<HTMLElement>('.nw-split-reader__rail-pane');
+  const width = () => Number(divider()!.getAttribute('aria-valuenow'));
+  const press = (key: string, shiftKey = false) =>
+    act(() => {
+      divider()!.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true }));
+    });
+
+  it('resizes with the keyboard within its limits', () => {
+    const onWidth = vi.fn();
+    show({ feedRailWidthPx: 340, onFeedRailWidthChange: onWidth });
+    expect(width()).toBe(340);
+
+    press('ArrowRight');
+    expect(width()).toBe(356);
+    press('ArrowLeft', true);
+    expect(width()).toBe(316);
+    press('Home');
+    expect(width()).toBe(240);
+    press('ArrowLeft');
+    expect(width()).toBe(240);
+    press('End');
+    expect(width()).toBe(560);
+    press('Enter');
+    expect(width()).toBe(340);
+    expect(onWidth.mock.calls.map(([px]) => px)).toEqual([356, 316, 240, 240, 560, 340]);
+    expect(railPane()!.style.flex).toContain('340px');
+  });
+
+  it('resizes by dragging, only between press and release', () => {
+    const onWidth = vi.fn();
+    show({ feedRailWidthPx: 340, onFeedRailWidthChange: onWidth });
+    const move = (clientX: number) =>
+      act(() => {
+        window.dispatchEvent(new MouseEvent('pointermove', { clientX }));
+      });
+    const down = (init: MouseEventInit) =>
+      act(() => {
+        divider()!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, ...init }));
+      });
+
+    move(500);
+    down({ button: 2 });
+    move(500);
+    expect(onWidth).not.toHaveBeenCalled();
+
+    // Grabbing the divider anywhere on its width must not move it.
+    down({ button: 0, clientX: 446 });
+    move(446);
+    expect(width()).toBe(340);
+    move(506);
+    expect(width()).toBe(400);
+    move(5000);
+    expect(width()).toBe(560);
+    act(() => {
+      window.dispatchEvent(new MouseEvent('pointerup'));
+    });
+    move(400);
+    expect(width()).toBe(560);
+
+    act(() => {
+      divider()!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    });
+    expect(width()).toBe(340);
+  });
+
+  it('collapses and reopens, moving focus to the toggle that brings it back', () => {
+    const onToggle = vi.fn();
+    show({ onToggleFeedRail: onToggle });
+    const toggle = () => button('Story list');
+    expect(toggle()?.getAttribute('aria-pressed')).toBe('true');
+
+    button('Hide story list')!.focus();
+    click(button('Hide story list'));
+    expect(railPane()).toBeNull();
+    expect(divider()).toBeNull();
+    expect(onToggle).toHaveBeenLastCalledWith(false);
+    expect(document.activeElement).toBe(toggle());
+    expect(toggle()?.getAttribute('aria-pressed')).toBe('false');
+
+    click(toggle());
+    expect(railPane()).not.toBeNull();
+    expect(onToggle).toHaveBeenLastCalledWith(true);
+  });
+
+  it('follows showFeedRail when it is controlled', () => {
+    const onToggle = vi.fn();
+    show({ showFeedRail: false, onToggleFeedRail: onToggle });
+    expect(railPane()).toBeNull();
+    click(button('Story list'));
+    expect(onToggle).toHaveBeenCalledWith(true);
+    expect(railPane()).toBeNull();
+    show({ showFeedRail: true, onToggleFeedRail: onToggle });
+    expect(railPane()).not.toBeNull();
+  });
+
+  it('goes back to the feed, falling back to closing the split', () => {
+    const back = () =>
+      [...container.querySelectorAll('button')].find((b) => b.textContent === 'All stories');
+    const onBackToFeed = vi.fn();
+    const onClose = vi.fn();
+    show({ onBackToFeed, onClose });
+    click(back());
+    expect(onBackToFeed).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    show({ onBackToFeed: undefined, onClose });
+    click(back());
+    expect(onClose).toHaveBeenCalledTimes(1);
+    show({ onBackToFeed: undefined, onClose: undefined });
+    expect(back()).toBeUndefined();
+  });
+
+  it('steps between stories and disables the ends', () => {
+    const onPrevStory = vi.fn();
+    const onNextStory = vi.fn();
+    show({
+      onPrevStory,
+      onNextStory,
+      hasPrevStory: true,
+      hasNextStory: true,
+      storyPositionLabel: '2 / 3',
+    });
+    expect(container.textContent).toContain('2 / 3');
+    click(button('Previous story'));
+    click(button('Next story'));
+    expect(onPrevStory).toHaveBeenCalledTimes(1);
+    expect(onNextStory).toHaveBeenCalledTimes(1);
+
+    show({ onPrevStory: undefined, onNextStory, hasPrevStory: false, hasNextStory: true });
+    expect(button('Previous story')?.disabled).toBe(true);
+    expect(button('Next story')?.disabled).toBe(false);
+  });
+
+  it('selects a story from the rail and keeps the active one in view', () => {
+    const scrolled: (string | null)[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.getAttribute('data-story-id'));
+    };
+    const onSelectStory = vi.fn();
+    show({ onSelectStory });
+    const current = () =>
+      container.querySelector('.nw-feed-rail [aria-current="true"]')?.textContent;
+    expect(current()).toContain('Second');
+    click(container.querySelector<HTMLElement>('.nw-feed-rail [data-story-id="3"] button'));
+    expect(onSelectStory).toHaveBeenCalledWith(stories[2]);
+
+    show({ onSelectStory, activeStoryId: 3 });
+    expect(current()).toContain('Third');
+    expect(scrolled).toEqual(['2', '3']);
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  });
+
+  it('starts the next story at the top of both panes', () => {
+    show();
+    const scrollers = [
+      ...container.querySelectorAll('.nw-article-scroll, .nw-split-reader__comments'),
+    ];
+    expect(scrollers).toHaveLength(2);
+    for (const el of scrollers) el.scrollTop = 400;
+    show();
+    expect(scrollers.map((el) => el.scrollTop)).toEqual([400, 400]);
+    show({ activeStoryId: 3 });
+    expect(scrollers.map((el) => el.scrollTop)).toEqual([0, 0]);
+  });
+
+  it('gives nothing about scores or counts away when they are hidden', () => {
+    show({ railShowScores: false, railShowCommentCount: false, railShowRank: false });
+    const rail = container.querySelector('.nw-feed-rail__list')!;
+    expect(rail.textContent).not.toMatch(/300|▲|cmt/);
+    expect(rail.querySelector('[data-heat]')).toBeNull();
+    expect(rail.querySelector('.nw-feed-rail__rank')).toBeNull();
+  });
+
+  it('shows only comments for a story without a link', () => {
+    show({ commentsOnly: true });
+    expect(container.querySelector('.nw-article-pane')).toBeNull();
+    expect(container.querySelector('[data-testid="comments-body"]')).not.toBeNull();
+    // The choice made for other stories comes back with the next article.
+    show({ commentsOnly: false });
+    expect(container.querySelector('.nw-article-pane')).not.toBeNull();
   });
 });
 

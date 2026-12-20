@@ -122,6 +122,8 @@ export interface FeedViewProps {
   onToggleSave?: (story: Story) => void;
   onTogglePin?: (story: Story) => void;
   onHide?: (story: Story, action?: OpaqueAction) => void;
+  /** Reports the stories on screen, in order, after sorting, filtering and search. */
+  onVisibleStoriesChange?: (stories: Story[]) => void;
 }
 
 function toReadStateMap(lookup?: ReadStateLookup): Map<ItemId, ReadState> {
@@ -199,6 +201,7 @@ export function FeedView({
   onToggleSave,
   onTogglePin,
   onHide,
+  onVisibleStoriesChange,
 }: FeedViewProps) {
   const [internalSort, setInternalSort] = useState<StorySort>(defaultSort);
   const [internalWindow, setInternalWindow] = useState<StoryTimeWindow>(defaultTimeWindow);
@@ -326,6 +329,10 @@ export function FeedView({
     filterRules,
     revealedIds,
   ]);
+
+  useEffect(() => {
+    onVisibleStoriesChange?.(visibleEntries.map((entry) => entry.story));
+  }, [onVisibleStoriesChange, visibleEntries]);
 
   // Clamp activeIndex if visible list shrinks
   useEffect(() => {
@@ -600,6 +607,7 @@ export function FeedView({
                 key={story.id}
                 story={story}
                 layout={normalizedLayout}
+                lead={index === 0 && !effectiveSearch.trim()}
                 readState={readStateMap.get(story.id)}
                 userNote={getUserNote(userNotes, story.by)}
                 decision={decision}

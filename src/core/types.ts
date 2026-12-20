@@ -469,6 +469,10 @@ export interface LayoutSettings {
   splitRatioHorizontal: number;
   /** Article pane share when stacked. */
   splitRatioVertical: number;
+  /** Dock the resizable, collapsible story queue rail beside split view on wide screens. */
+  showFeedRail: boolean;
+  /** Width in px of the docked story queue rail (240..560). */
+  feedRailWidthPx: number;
   defaultPane: 'article' | 'comments' | 'last-used';
   inlineReader: 'off' | 'button' | 'title-click';
   /** Opening one inline reader collapses the others. */

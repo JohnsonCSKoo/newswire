@@ -94,23 +94,58 @@ describe('OptionsApp', () => {
     await mount(<OptionsApp bridge={bridge} />);
 
     const previewRoot = () => container.querySelector('[data-testid="preset-preview-root"]');
-    expect(previewRoot()?.getAttribute('data-preset')).toBe('classic-plus');
+    expect(previewRoot()?.getAttribute('data-preset')).toBe('dense-grid');
 
-    // Click the "Reader" preset card
-    const readerCardBtn = container.querySelector<HTMLButtonElement>(
-      '[data-testid="preset-card-reader"] button.nw-preset-card__select',
+    const ruledCardBtn = container.querySelector<HTMLButtonElement>(
+      '[data-testid="preset-card-ruled-inlay"] button.nw-preset-card__select',
     );
-    expect(readerCardBtn).not.toBeNull();
+    expect(ruledCardBtn).not.toBeNull();
 
     act(() => {
-      readerCardBtn!.click();
+      ruledCardBtn!.click();
     });
     await flushMicrotasks();
 
-    expect(previewRoot()?.getAttribute('data-preset')).toBe('reader');
+    expect(previewRoot()?.getAttribute('data-preset')).toBe('ruled-inlay');
     expect(saveSpy).toHaveBeenCalled();
     const saved = await bridge.getSettings();
-    expect(saved.overrides.appearance?.presetId).toBe('reader');
+    expect(saved.overrides.appearance?.presetId).toBe('ruled-inlay');
+  });
+
+  it('shows the successor as active when a retired preset id is stored', async () => {
+    const settings = defaultSettings(1000);
+    settings.overrides.appearance = { presetId: 'reader' };
+    await mount(<OptionsApp bridge={createMemoryOptionsBridge({ settings })} />);
+
+    const pressed = [
+      ...container.querySelectorAll('.nw-preset-card__select[aria-pressed="true"]'),
+    ].map((el) => el.parentElement?.getAttribute('data-testid'));
+    expect(pressed).toEqual(['preset-card-ruled-inlay']);
+  });
+
+  it('falls back to the default preset when the active custom preset is deleted', async () => {
+    const bridge = createMemoryOptionsBridge();
+    await mount(<OptionsApp bridge={bridge} />);
+    clickButtonByText(container, 'Duplicate');
+    await flushMicrotasks();
+    clickButtonByText(container, 'Delete');
+    await flushMicrotasks();
+    const root = container.querySelector('[data-testid="preset-preview-root"]');
+    expect(root?.getAttribute('data-preset')).toBe('dense-grid');
+  });
+
+  it('draws preset swatches for the scheme in use', async () => {
+    const swatch = () =>
+      container.querySelector<HTMLElement>(
+        '[data-testid="preset-card-classic-plus"] .nw-swatch-dot',
+      )!.style.background;
+    await mount(<OptionsApp bridge={createMemoryOptionsBridge()} />);
+    const light = swatch();
+    act(() => {
+      container.querySelector<HTMLButtonElement>('[aria-label="Toggle dark mode"]')!.click();
+    });
+    await flushMicrotasks();
+    expect(swatch()).not.toBe(light);
   });
 
   it('rejects remote @import and url(https://...) in custom CSS with real-time errors', async () => {

@@ -3,7 +3,15 @@
  * Guarantees that secrets and API keys are NEVER exported or imported here.
  */
 
-import type { EpochMs, Preset, PresetExport, Settings, SettingsBackup } from '../types';
+import type {
+  EpochMs,
+  Preset,
+  PresetExport,
+  Settings,
+  SettingsBackup,
+  SettingsGroupId,
+  SettingsPatch,
+} from '../types';
 import { CURRENT_SCHEMA_VERSION } from './defaults';
 import {
   FORBIDDEN_KEYS,
@@ -16,7 +24,8 @@ import {
   type SettingsIssue,
 } from './issues';
 import { migrateSettings } from './migrations';
-import { isBuiltinPresetId } from './presets';
+import { LEGACY_PRESET_ALIASES, isBuiltinPresetId } from './presets';
+import { isPresettableField } from './registry';
 import {
   validatePreset,
   validatePresetExport,
@@ -61,9 +70,22 @@ function scrubSecrets<T>(value: T): T {
   return cloned;
 }
 
+/** An active preset is merged with every user override; only preset fields can be imported. */
+function presettableOnly(patch: SettingsPatch): SettingsPatch {
+  const out: Record<string, Record<string, unknown>> = {};
+  for (const [group, values] of Object.entries(patch)) {
+    const kept = Object.entries(values ?? {}).filter(([field]) =>
+      isPresettableField(group as SettingsGroupId, field),
+    );
+    if (kept.length > 0) out[group] = Object.fromEntries(kept);
+  }
+  return out as SettingsPatch;
+}
+
 /** Creates a shareable `PresetExport` envelope for one preset. */
 export function exportPreset(preset: Preset, now: EpochMs = 0): PresetExport {
   const clean = scrubSecrets(preset);
+  clean.settings = presettableOnly(clean.settings);
   // Exported presets are shareable copies, never marked as immutable built-ins
   const shareable: Preset = {
     ...clean,
@@ -85,6 +107,9 @@ export function serializePresetExport(preset: Preset, now: EpochMs = 0): string 
 }
 
 function resolveUniquePresetId(baseId: string, existingIds: ReadonlySet<string>): string {
+  // A user preset under a retired built-in id would take over that id's alias.
+  const isFree = (id: string) =>
+    !existingIds.has(id) && !isBuiltinPresetId(id) && !Object.hasOwn(LEGACY_PRESET_ALIASES, id);
   const sanitized =
     baseId
       .toLowerCase()
@@ -92,18 +117,18 @@ function resolveUniquePresetId(baseId: string, existingIds: ReadonlySet<string>)
       .replace(/^-+|-+$/g, '')
       .slice(0, 50) || 'custom-preset';
 
-  if (!existingIds.has(sanitized) && !isBuiltinPresetId(sanitized)) {
+  if (isFree(sanitized)) {
     return sanitized;
   }
 
   let candidate = `${sanitized}-custom`;
-  if (!existingIds.has(candidate) && !isBuiltinPresetId(candidate)) {
+  if (isFree(candidate)) {
     return candidate;
   }
 
   for (let i = 2; i < 1000; i++) {
     candidate = `${sanitized}-${i}`;
-    if (!existingIds.has(candidate) && !isBuiltinPresetId(candidate)) {
+    if (isFree(candidate)) {
       return candidate;
     }
   }

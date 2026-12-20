@@ -1,6 +1,15 @@
 import { feedRefToUrl } from '@core/hn/parse';
 import type { FeedKind, Preset, Viewer } from '@core/types';
-import { Button, COPY, IconButton, SearchIcon, SettingsIcon } from '@ui/design-system';
+import {
+  ArrowLeftIcon,
+  Button,
+  COPY,
+  IconButton,
+  MoonIcon,
+  SearchIcon,
+  SettingsIcon,
+  SunIcon,
+} from '@ui/design-system';
 import type { FeedTabId } from '@ui/feed';
 
 export const TAB_TO_FEED_KIND: Partial<Record<FeedTabId, FeedKind>> = {
@@ -30,9 +39,12 @@ export interface TopbarProps {
   feeds: readonly FeedKind[];
   presets: readonly Preset[];
   activePresetId: string;
+  scheme?: 'light' | 'dark';
+  showBackToFeed?: boolean;
   sticky: boolean;
   onTab(tab: FeedTabId): void;
   onPreset(id: string): void;
+  onToggleScheme?(): void;
   onOpenPalette(): void;
   onClassic(): void;
   onSettings(): void;
@@ -49,9 +61,12 @@ export function Topbar({
   feeds,
   presets,
   activePresetId,
+  scheme = 'light',
+  showBackToFeed = false,
   sticky,
   onTab,
   onPreset,
+  onToggleScheme,
   onOpenPalette,
   onClassic,
   onSettings,
@@ -75,6 +90,13 @@ export function Topbar({
         </span>
         <span class="nw-brand__name">Newswire</span>
       </a>
+
+      {showBackToFeed ? (
+        <a class="nw-topbar__back" href="/news" onClick={(e) => openTab(e, 'top')}>
+          <ArrowLeftIcon size={14} />
+          <span>Feed</span>
+        </a>
+      ) : null}
 
       <nav class="nw-topbar__nav" aria-label="Feeds">
         {tabs.map((tab) => (
@@ -111,13 +133,34 @@ export function Topbar({
           ))}
         </select>
 
+        {onToggleScheme ? (
+          <IconButton
+            aria-label={COPY.nav.toggleDarkMode}
+            size="sm"
+            title={scheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            onClick={onToggleScheme}
+          >
+            {scheme === 'dark' ? <SunIcon size={15} /> : <MoonIcon size={15} />}
+          </IconButton>
+        ) : null}
+
         <Button class="nw-topbar__classic" variant="ghost" size="sm" onClick={onClassic}>
           Classic HN
         </Button>
-        <IconButton aria-label="Command palette" size="sm" onClick={onOpenPalette}>
+        <IconButton
+          aria-label="Command palette"
+          size="sm"
+          title="Commands (Ctrl+K)"
+          onClick={onOpenPalette}
+        >
           <SearchIcon size={15} />
         </IconButton>
-        <IconButton aria-label={COPY.nav.openSettings} size="sm" onClick={onSettings}>
+        <IconButton
+          aria-label={COPY.nav.openSettings}
+          size="sm"
+          title="Settings"
+          onClick={onSettings}
+        >
           <SettingsIcon size={15} />
         </IconButton>
       </div>

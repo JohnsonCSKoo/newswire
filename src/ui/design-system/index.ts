@@ -21,6 +21,7 @@ export { Toggle, type ToggleProps } from './components/Toggle';
 export { Slider, type SliderProps } from './components/Slider';
 export { Select, type SelectProps, type SelectOption } from './components/Select';
 export { Dialog, type DialogProps } from './components/Dialog';
+export { useModalFocus } from './use-modal-focus';
 export { Popover, type PopoverProps, type PopoverPlacement } from './components/Popover';
 export { Tooltip, type TooltipProps, type TooltipPlacement } from './components/Tooltip';
 export {
@@ -82,5 +83,7 @@ export {
   ExpandIcon,
   SwapIcon,
   AlertIcon,
+  ArrowLeftIcon,
+  SidebarLeftIcon,
   type IconProps,
 } from './components/Icons';

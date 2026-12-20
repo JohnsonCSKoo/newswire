@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHnParser } from '@core/hn/parse';
-import { BUILTIN_PRESETS, defaultSettings } from '@core/settings';
+import { BUILTIN_PRESETS, DEFAULT_PRESET_ID, defaultSettings } from '@core/settings';
+import type { FilterRule } from '@core/types';
 import { clearToasts } from '@ui/design-system';
 import { executeActionHref, submitReplyForm } from './hn-actions';
 import { ACTIVE_CLASS, HOST_ID, mountShell, type MountedShell } from './mount';
@@ -73,9 +74,7 @@ describe('content script shell & App', () => {
     const firstTitle = parsed.feed!.stories[0]!.title;
     expect(a.shadow.textContent).toContain(firstTitle);
     expect(a.rootEl.hasAttribute('data-nw-root')).toBe(true);
-    expect(a.rootEl.getAttribute('data-preset')).toBe(
-      defaultSettings().overrides.appearance?.presetId ?? 'classic-plus',
-    );
+    expect(a.rootEl.getAttribute('data-preset')).toBe(DEFAULT_PRESET_ID);
   });
 
   it('switches presets via the topbar quick-picker and updates Shadow DOM root', async () => {
@@ -284,6 +283,352 @@ describe('content script shell & App', () => {
 
     expect(document.documentElement.classList.contains(ACTIVE_CLASS)).toBe(false);
     expect(mounted.shadow.querySelector('.nw-classic-bar')).not.toBeNull();
+  });
+});
+
+describe('feed split workspace & first-run setup', () => {
+  let mounted: MountedShell | null = null;
+
+  /** Lets renders and effects finish: each can schedule the next, one task at a time. */
+  async function settle(): Promise<void> {
+    for (let i = 0; i < 8; i++) await new Promise((done) => setTimeout(done, 0));
+  }
+  const front = () =>
+    parser.parseHtml(readFixture('hn/front.html'), 'https://news.ycombinator.com/news');
+
+  async function mountFront(
+    opts: MemoryClientOptions = {},
+    extra: Partial<Parameters<typeof mountShell>[0]> = {},
+  ) {
+    const parsed = front();
+    const client = createMemoryRuntimeClient(opts);
+    const onNavigate = vi.fn();
+    mounted = mountShell({ parsed, client, onNavigate, ...extra });
+    await settle();
+    return { shadow: mounted.shadow, root: mounted.rootEl, client, stories: parsed.feed!.stories };
+  }
+
+  const $ = (selector: string) => mounted!.shadow.querySelector<HTMLElement>(selector);
+  const $$ = (selector: string) => [...mounted!.shadow.querySelectorAll<HTMLElement>(selector)];
+  const buttonIn = (selector: string, text: string) =>
+    $$(`${selector} button`).find(
+      (b) => b.textContent?.trim() === text || b.getAttribute('aria-label') === text,
+    );
+  const click = async (el: HTMLElement | null | undefined) => {
+    expect(el).toBeTruthy();
+    el!.click();
+    await settle();
+  };
+  const key = async (name: string, init: KeyboardEventInit = {}) => {
+    (mounted!.shadow.activeElement ?? document.body).dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: name,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+        ...init,
+      }),
+    );
+    await settle();
+  };
+  const openTitle = (id: number) =>
+    click($(`.nw-main-content [data-story-id="${id}"] .nw-story__title`));
+  const splitTitle = () => $('.nw-split-overlay')?.getAttribute('aria-label');
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('', { status: 503 })),
+    );
+    vi.stubGlobal('innerWidth', 1400);
+    // Preact runs effects after a frame; a busy machine can make a real one late.
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) =>
+      setTimeout(() => cb(0), 0),
+    );
+    vi.stubGlobal('cancelAnimationFrame', clearTimeout);
+  });
+
+  afterEach(() => {
+    mounted?.unmount();
+    mounted = null;
+    clearToasts();
+    vi.unstubAllGlobals();
+    document.documentElement.className = '';
+    document.documentElement.removeAttribute('style');
+    window.sessionStorage.clear();
+    window.localStorage.clear();
+  });
+
+  it('steps through the stories on screen and picks one from the rail', async () => {
+    const { stories } = await mountFront();
+    const [a, b, c] = stories.filter((s) => s.url);
+    await openTitle(a!.id);
+    expect(splitTitle()).toBe(a!.title);
+    expect($$('.nw-feed-rail__item')).toHaveLength(stories.length);
+
+    const at = stories.indexOf(a!);
+    await click(buttonIn('.nw-split-overlay', 'Next story'));
+    expect(splitTitle()).toBe(stories[at + 1]!.title);
+    await click(buttonIn('.nw-split-overlay', 'Previous story'));
+    expect(splitTitle()).toBe(a!.title);
+
+    await click($(`.nw-feed-rail [data-story-id="${c!.id}"] button`));
+    expect(splitTitle()).toBe(c!.title);
+    await click($(`.nw-feed-rail [data-story-id="${b!.id}"] button`));
+    await click(buttonIn('.nw-split-overlay', 'All stories'));
+    expect($('.nw-split-overlay')).toBeNull();
+  });
+
+  it('keeps its place when reading a story hides it from the feed', async () => {
+    const settings = defaultSettings();
+    settings.overrides.threads = { autoHideRead: true };
+    const { stories } = await mountFront({ settings });
+    const story = stories.find((s) => s.url)!;
+    await openTitle(story.id);
+    expect($(`.nw-main-content [data-story-id="${story.id}"]`)).toBeNull();
+    expect($('.nw-story-stepper__pos')?.textContent).toBe(
+      `${stories.indexOf(story) + 1} / ${stories.length}`,
+    );
+    expect((buttonIn('.nw-split-overlay', 'Next story') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('leaves stories muted by a filter out of the rail', async () => {
+    const stories = front().feed!.stories;
+    const [muted, kept] = stories.filter((s) => s.url);
+    const rule: FilterRule = {
+      id: 'r1',
+      enabled: true,
+      name: 'mute',
+      target: 'title',
+      mode: 'contains',
+      pattern: muted!.title,
+      action: 'hide',
+      createdAt: 1,
+    };
+    await mountFront({ filterRules: [rule] });
+    await openTitle(kept!.id);
+    expect($(`.nw-feed-rail [data-story-id="${muted!.id}"]`)).toBeNull();
+    expect($$('.nw-feed-rail__item')).toHaveLength(stories.length - 1);
+  });
+
+  it('moves focus into the split view, blocks the page behind it, and gives focus back', async () => {
+    const { shadow, stories } = await mountFront();
+    const story = stories.find((s) => s.url)!;
+    const title = $(`.nw-main-content [data-story-id="${story.id}"] .nw-story__title`)!;
+    title.focus();
+    await click(title);
+    expect($('.nw-split-overlay')!.contains(shadow.activeElement)).toBe(true);
+    expect($('.nw-main-content')!.hasAttribute('inert')).toBe(true);
+    await key('Escape');
+    expect($('.nw-split-overlay')).toBeNull();
+    expect($('.nw-main-content')!.hasAttribute('inert')).toBe(false);
+    expect(shadow.activeElement).toBe(title);
+  });
+
+  it('saves the rail state, and a width changed just before leaving', async () => {
+    const { client, stories } = await mountFront();
+    await openTitle(stories.find((s) => s.url)!.id);
+    const divider = $('.nw-rail-divider')!;
+    divider.focus();
+    await key('ArrowRight');
+    const width = Number(divider.getAttribute('aria-valuenow'));
+    expect((await client.loadSettings()).overrides.layout?.feedRailWidthPx).toBeUndefined();
+    window.dispatchEvent(new Event('pagehide'));
+    expect((await client.loadSettings()).overrides.layout?.feedRailWidthPx).toBe(width);
+
+    await click(buttonIn('.nw-feed-rail', 'Hide story list'));
+    expect($('.nw-feed-rail')).toBeNull();
+    expect((await client.loadSettings()).overrides.layout).toEqual({
+      feedRailWidthPx: width,
+      showFeedRail: false,
+    });
+  });
+
+  it('offers no rail when the window is too narrow to show it', async () => {
+    vi.stubGlobal('innerWidth', 900);
+    const { stories } = await mountFront();
+    await openTitle(stories.find((s) => s.url)!.id);
+    expect($('.nw-feed-rail')).toBeNull();
+    expect($('[data-rail-toggle]')).toBeNull();
+    expect(buttonIn('.nw-split-overlay', 'Next story')).toBeTruthy();
+  });
+
+  it('ignores a late echo of an older save', async () => {
+    const listeners: ((s: ReturnType<typeof defaultSettings>) => void)[] = [];
+    const base = createMemoryRuntimeClient();
+    const saved: ReturnType<typeof defaultSettings>[] = [];
+    const client = {
+      ...base,
+      saveSettings: async (next: ReturnType<typeof defaultSettings>) => {
+        saved.push(structuredClone(next));
+      },
+      subscribeSettings: (cb: (typeof listeners)[number]) => {
+        listeners.push(cb);
+        return () => undefined;
+      },
+    };
+    const { root } = await mountFront({}, { client });
+    const select = $('select.nw-preset-select') as HTMLSelectElement;
+    for (const id of ['focus', 'star-atlas']) {
+      select.value = id;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      await settle();
+    }
+    listeners.forEach((cb) => cb(saved[0]!));
+    await settle();
+    expect(root.getAttribute('data-preset')).toBe('star-atlas');
+
+    // A change from another tab still comes through.
+    const other = { ...saved[0]!, updatedAt: 7 };
+    listeners.forEach((cb) => cb(other));
+    await settle();
+    expect(root.getAttribute('data-preset')).toBe('focus');
+  });
+
+  describe('welcome dialog', () => {
+    const first = { enableFirstRunWelcome: true };
+    const card = (name: string) =>
+      $$('.nw-welcome__card').find((el) => el.textContent?.includes(name));
+    const pressed = (group: string) =>
+      $(`.nw-welcome [aria-label="${group}"] [aria-pressed="true"]`)?.textContent;
+
+    it('opens on the first run only when enabled', async () => {
+      await mountFront();
+      expect($('.nw-welcome')).toBeNull();
+      mounted!.unmount();
+      const { shadow } = await mountFront({}, first);
+      expect($('.nw-welcome')).not.toBeNull();
+      expect($$('.nw-welcome__card')).toHaveLength(8);
+      expect($('.nw-welcome')!.contains(shadow.activeElement)).toBe(true);
+    });
+
+    it.each([
+      { updatedAt: 5, overrides: {} },
+      { updatedAt: 0, overrides: { layout: { splitRatioHorizontal: 0.6 } } },
+    ])('stays closed for someone who already has settings (%o)', async (patch) => {
+      await mountFront({ settings: { ...defaultSettings(), ...patch } }, first);
+      expect($('.nw-welcome')).toBeNull();
+    });
+
+    it('waits for Newswire to be shown when the session starts on Classic HN', async () => {
+      window.sessionStorage.setItem('newswire.classicMode', '1');
+      await mountFront({}, first);
+      expect($('.nw-welcome')).toBeNull();
+      await click(buttonIn('.nw-classic-bar', 'Back to Newswire'));
+      expect($('.nw-welcome')).not.toBeNull();
+    });
+
+    it('previews a preset live and follows the scheme', async () => {
+      const { root, client } = await mountFront({}, first);
+      const swatch = () =>
+        card('Dense Grid')!.querySelector<HTMLElement>('.nw-welcome__swatch')!.style
+          .backgroundColor;
+      const light = swatch();
+      await click(card('Star Atlas'));
+      expect(root.getAttribute('data-preset')).toBe('star-atlas');
+      expect(root.getAttribute('data-theme')).toBe('dark');
+      expect(pressed('Color scheme')).toBe('Dark');
+      expect(card('Star Atlas')!.getAttribute('aria-pressed')).toBe('true');
+      expect(swatch()).not.toBe(light);
+      expect($('.nw-toast')).toBeNull();
+
+      await click(buttonIn('.nw-welcome', 'Light'));
+      expect(root.getAttribute('data-theme')).toBe('light');
+      expect(root.getAttribute('data-preset')).toBe('star-atlas');
+      expect(root.style.getPropertyValue('--nw-bg')).toBe(
+        BUILTIN_PRESETS.find((p) => p.id === 'star-atlas')!.tokens.light!['--nw-bg'],
+      );
+      // A scheme the reader chose outlasts a preset that prefers another one.
+      await click(card('Factory'));
+      expect(root.getAttribute('data-theme')).toBe('light');
+      expect((await client.loadSettings()).overrides.appearance).toEqual({
+        presetId: 'factory-catalog',
+        themeMode: 'light',
+      });
+    });
+
+    it('applies density, rail, reading and score choices', async () => {
+      const { root, client } = await mountFront({}, first);
+      await click(buttonIn('.nw-welcome', 'Spacious'));
+      expect(root.getAttribute('data-density')).toBe('spacious');
+      expect(root.style.getPropertyValue('--nw-row-py')).toBe('18px');
+      expect(pressed('Density')).toBe('Spacious');
+      await click(buttonIn('.nw-welcome', 'Hidden'));
+      expect(pressed('Story list rail')).toBe('Hidden');
+      await click(buttonIn('.nw-welcome', 'Inline expand'));
+      await click(buttonIn('.nw-welcome', 'Hide'));
+      expect($('.nw-main-content .nw-story__rank')).toBeNull();
+      expect((await client.loadSettings()).overrides).toEqual({
+        appearance: { density: 'spacious' },
+        layout: { showFeedRail: false, scores: 'hidden', showRank: false, showCommentCount: false },
+        reading: { openMode: 'inline' },
+      });
+    });
+
+    it.each(['Skip', 'Start reading', 'Skip setup', 'Escape'])(
+      'is not shown again after %s',
+      async (how) => {
+        await mountFront({}, first);
+        if (how === 'Escape') await key('Escape');
+        else await click(buttonIn('.nw-welcome', how));
+        expect($('.nw-welcome')).toBeNull();
+        mounted!.unmount();
+        await mountFront({}, first);
+        expect($('.nw-welcome')).toBeNull();
+      },
+    );
+
+    it('keeps Tab inside and leaves feed shortcuts and the palette alone', async () => {
+      const { shadow } = await mountFront({}, first);
+      const inside = $$('.nw-welcome button');
+      inside.at(-1)!.focus();
+      await key('Tab');
+      expect(shadow.activeElement).toBe(inside[0]);
+      await key('Tab', { shiftKey: true });
+      expect(shadow.activeElement).toBe(inside.at(-1));
+
+      await key('j');
+      expect($('.nw-story[data-active="true"]')).toBeNull();
+      await key('k', { ctrlKey: true });
+      expect($('.nw-palette')).toBeNull();
+
+      // Changing a setting re-renders the dialog; focus must not jump.
+      await click(card('Focus'));
+      expect(shadow.activeElement).toBe(inside.at(-1));
+    });
+
+    it('closes only itself with Escape on a thread page in split view', async () => {
+      const parsed = parser.parseHtml(
+        readFixture('hn/item-8863.html'),
+        'https://news.ycombinator.com/item?id=8863',
+      );
+      await mountFront({}, { parsed, ...first });
+      await settle();
+      expect($('.nw-welcome')).not.toBeNull();
+      expect($('.nw-split-reader')).not.toBeNull();
+      await key('Escape');
+      expect($('.nw-welcome')).toBeNull();
+      expect($('.nw-split-reader')).not.toBeNull();
+      await key('Escape');
+      expect($('.nw-split-reader')).toBeNull();
+    });
+
+    it('reopens from the command palette, but not over Classic HN', async () => {
+      await mountFront({}, first);
+      await click(buttonIn('.nw-welcome', 'Skip'));
+      const command = () =>
+        $$('.nw-palette-item').find((el) => el.textContent?.includes('Open preset setup guide'));
+      await key('k', { ctrlKey: true });
+      await click(command());
+      expect($('.nw-palette')).toBeNull();
+      expect($('.nw-welcome')).not.toBeNull();
+      await key('Escape');
+
+      await click(buttonIn('.nw-topbar', 'Classic HN'));
+      await key('k', { ctrlKey: true });
+      expect($$('.nw-palette-item').length).toBeGreaterThan(0);
+      expect(command()).toBeUndefined();
+    });
   });
 });
 

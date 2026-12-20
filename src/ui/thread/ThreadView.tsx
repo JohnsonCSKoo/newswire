@@ -21,6 +21,7 @@ import {
   type ScopedFilterRule,
 } from '@features/filters';
 import {
+  ArrowLeftIcon,
   BookmarkIcon,
   ChevronDownIcon,
   ChevronUpIcon,
@@ -71,6 +72,7 @@ export interface ThreadViewProps {
   keymap?: Readonly<Record<CommandId, readonly KeyChord[]>>;
   keyboardEnabled?: boolean;
   onCollapsedChange?: (collapsedIds: ItemId[]) => void;
+  onBackToFeed?: () => void;
   onOpenSplit?: (story: Story) => void;
   onSummarize?: (thread: Thread) => void;
   onTogglePin?: (story: Story) => void;
@@ -111,6 +113,7 @@ export function ThreadView({
   keymap,
   keyboardEnabled = true,
   onCollapsedChange,
+  onBackToFeed,
   onOpenSplit,
   onSummarize,
   onTogglePin,
@@ -441,16 +444,18 @@ export function ThreadView({
       ) : null}
 
       <section class="nw-thread-header" aria-label="Story header">
-        <div class="nw-thread-header__kicker">
-          {story.domain ? (
-            <>
-              <Favicon domain={story.domain} size={16} />
-              <span>{story.domain}</span>
-            </>
-          ) : null}
-          {cached ? <Tag tone="success">Cached</Tag> : null}
-          {isStoryPinned ? <Tag tone="highlight">Pinned</Tag> : null}
-        </div>
+        {onBackToFeed ? (
+          <div class="nw-thread-header__back">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<ArrowLeftIcon size={14} />}
+              onClick={onBackToFeed}
+            >
+              All stories
+            </Button>
+          </div>
+        ) : null}
 
         <h1 class="nw-thread-header__title">
           {story.url ? (
@@ -461,6 +466,19 @@ export function ThreadView({
             story.title
           )}
         </h1>
+
+        {story.domain || cached || isStoryPinned ? (
+          <div class="nw-thread-header__submeta">
+            {story.domain ? (
+              <>
+                <Favicon domain={story.domain} size={16} />
+                <span>{story.domain}</span>
+              </>
+            ) : null}
+            {cached ? <Tag tone="success">Cached</Tag> : null}
+            {isStoryPinned ? <Tag tone="highlight">Pinned</Tag> : null}
+          </div>
+        ) : null}
 
         {story.text ? (
           <div class="nw-thread-header__text" dangerouslySetInnerHTML={{ __html: story.text }} />

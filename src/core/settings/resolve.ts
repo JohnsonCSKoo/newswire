@@ -27,6 +27,12 @@ import {
 import { deepClone } from './issues';
 import { findPreset, getBuiltinPreset } from './presets';
 
+/** Unknown ids fall back to the default preset; retired ids resolve to their successor. */
+function findActivePreset(settings: Settings): Preset {
+  const requestedId = settings.overrides.appearance?.presetId ?? DEFAULT_PRESET_ID;
+  return findPreset(requestedId, settings.userPresets) ?? getBuiltinPreset(DEFAULT_PRESET_ID)!;
+}
+
 /** 1:1 mapping from `COLOR_TOKENS` in `src/core/types.ts` to `--nw-*` CSS custom properties. */
 export const COLOR_TOKEN_TO_CSS_VAR: Readonly<Record<ColorToken, string>> = {
   bg: '--nw-bg',
@@ -115,6 +121,25 @@ const RADIUS_VARS: Readonly<Record<RadiusScale, TokenMap>> = {
   },
 };
 
+/**
+ * Preset tokens win over the values its settings imply, so a setting the user changed
+ * themselves has to take the matching tokens out of the way to have any effect.
+ */
+function dropOverriddenTokens(tokens: Preset['tokens'], overrides: SettingsPatch): void {
+  const { appearance, layout, reading } = overrides;
+  const drop = [
+    ...(appearance?.density ? Object.keys(DENSITY_VARS[appearance.density] ?? {}) : []),
+    ...(appearance?.radius ? Object.keys(RADIUS_VARS[appearance.radius] ?? {}) : []),
+    ...(appearance?.lineHeight !== undefined ? ['--nw-lh-comment'] : []),
+    ...(reading?.readerLineHeight !== undefined ? ['--nw-lh-read'] : []),
+    ...(layout?.commentIndentPx !== undefined ? ['--nw-comment-indent'] : []),
+    ...(layout?.threadLineWidthPx !== undefined ? ['--nw-rail-w'] : []),
+  ];
+  for (const map of [tokens.all, tokens.light, tokens.dark]) {
+    if (map) for (const name of drop) delete map[name];
+  }
+}
+
 function motionVars(motion: MotionLevel): TokenMap {
   if (motion === 'reduced' || motion === 'off') {
     return {
@@ -198,12 +223,11 @@ export function resolveEffectivePreset(settings: Settings): Preset {
     };
   }
 
-  const requestedId = settings.overrides.appearance?.presetId ?? DEFAULT_PRESET_ID;
-  const active =
-    findPreset(requestedId, settings.userPresets) ?? getBuiltinPreset(DEFAULT_PRESET_ID)!;
-
+  const active = findActivePreset(settings);
   const mergedSettings = mergePatches(active.settings, settings.overrides);
+  mergedSettings.appearance = { ...mergedSettings.appearance, presetId: active.id };
   const tokens = deepClone(active.tokens);
+  dropOverriddenTokens(tokens, settings.overrides);
 
   // Reflect explicit accent override into tokens.all
   const accentOverride = settings.overrides.appearance?.accent;
@@ -233,17 +257,13 @@ export function resolveSettings(settings: Settings): EffectiveSettings {
   effective.keyboard.keymap = deepClone(DEFAULT_KEYMAP) as Record<string, string[]>;
 
   const safeMode = settings.overrides.advanced?.safeMode === true;
-  if (!safeMode) {
-    const requestedId = settings.overrides.appearance?.presetId ?? DEFAULT_PRESET_ID;
-    const active =
-      findPreset(requestedId, settings.userPresets) ?? getBuiltinPreset(DEFAULT_PRESET_ID)!;
-    applyPatch(effective, active.settings);
-  }
-
+  const active = safeMode ? undefined : findActivePreset(settings);
+  applyPatch(effective, active?.settings);
   applyPatch(effective, settings.overrides);
+  // The stored id may be retired or deleted, and a copied preset still carries its source's id.
+  effective.appearance.presetId = active?.id ?? DEFAULT_PRESET_ID;
 
   if (safeMode) {
-    effective.appearance.presetId = DEFAULT_PRESET_ID;
     effective.advanced.customCssEnabled = false;
   }
 
@@ -339,9 +359,16 @@ export function presetToCssVars(preset: Preset, scheme?: 'light' | 'dark'): Reco
 
   // 5. Explicit accent override in appearance (if set)
   if (appearance?.accent && appearance.accent.trim() !== '') {
-    vars['--nw-accent'] = appearance.accent;
-    vars['--nw-focus'] = appearance.accent;
-    vars['--nw-accent-text'] = pickAccentText(appearance.accent);
+    const accent = appearance.accent;
+    vars['--nw-accent'] = accent;
+    vars['--nw-focus'] = accent;
+    vars['--nw-lead-border'] = accent;
+    vars['--nw-accent-text'] = pickAccentText(accent);
+    vars['--nw-accent-hover'] =
+      effectiveScheme === 'dark'
+        ? `color-mix(in srgb, ${accent} 85%, #ffffff)`
+        : `color-mix(in srgb, ${accent} 84%, #000000)`;
+    vars['--nw-accent-subtle'] = `color-mix(in srgb, ${accent} 14%, var(--nw-surface))`;
   }
 
   return vars;

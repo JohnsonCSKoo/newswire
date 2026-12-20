@@ -33,6 +33,7 @@ export type LocalState = ResponseOf<'state.load'>;
 export const SETTINGS_STORAGE_KEY = SETTINGS_SYNC_KEY;
 const THEME_HINT_KEY = 'newswire.themeHint';
 const CLASSIC_MODE_KEY = 'newswire.classicMode';
+const WELCOME_DISMISSED_KEY = 'newswire.welcomeDismissed';
 
 export interface EarlyThemeHint {
   themeMode: ColorScheme;
@@ -120,6 +121,30 @@ export function writeClassicModeHint(classic: boolean): void {
       window.sessionStorage.setItem(CLASSIC_MODE_KEY, '1');
     } else {
       window.sessionStorage.removeItem(CLASSIC_MODE_KEY);
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+/** Reads whether the user already completed or skipped the first-run welcome picker. */
+export function readWelcomeDismissed(): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    return window.localStorage.getItem(WELCOME_DISMISSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Marks the first-run welcome picker as completed or skipped. */
+export function writeWelcomeDismissed(dismissed = true): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (dismissed) {
+      window.localStorage.setItem(WELCOME_DISMISSED_KEY, '1');
+    } else {
+      window.localStorage.removeItem(WELCOME_DISMISSED_KEY);
     }
   } catch {
     // Ignore storage errors.

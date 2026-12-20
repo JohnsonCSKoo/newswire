@@ -106,6 +106,8 @@ export interface MountShellOptions {
   initialSettings?: Settings;
   /** Optional navigation handler (for tests). */
   onNavigate?: (url: string) => void;
+  /** Show the first-run welcome setup dialog when no setup choice is stored yet. */
+  enableFirstRunWelcome?: boolean;
 }
 
 export interface MountedShell {
@@ -199,6 +201,7 @@ export function mountShell(options: MountShellOptions = {}): MountedShell {
         initialSettings={options.initialSettings}
         onClassicModeChange={handleClassicModeChange}
         onNavigate={options.onNavigate}
+        enableFirstRunWelcome={options.enableFirstRunWelcome}
       />
     </ErrorBoundary>,
     mountPoint,

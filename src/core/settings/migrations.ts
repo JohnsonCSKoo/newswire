@@ -6,6 +6,7 @@
 import type { EpochMs, Preset, Settings, SettingsPatch } from '../types';
 import { CURRENT_SCHEMA_VERSION, defaultSettings } from './defaults';
 import { FORBIDDEN_KEYS, deepClone, isPlainObject } from './issues';
+import { isBuiltinPresetId } from './presets';
 
 export interface MigrationResult {
   settings: Settings;
@@ -50,6 +51,36 @@ function stripSecretFields(obj: Record<string, unknown>, warnings: string[], pat
       });
     }
   }
+}
+
+/**
+ * A preset the user made may share its id with a built-in added by a later release.
+ * Validation rejects that, which would block every later save, so the user's copy is renamed.
+ */
+function renameCollidingPresets(
+  presets: Preset[],
+  overrides: SettingsPatch,
+  warnings: string[],
+): { presets: Preset[]; overrides: SettingsPatch } {
+  if (!presets.some((p) => isBuiltinPresetId(p?.id))) return { presets, overrides };
+  const taken = new Set(presets.map((p) => p?.id));
+  const renamed = new Map<string, string>();
+  const nextPresets = presets.map((preset) => {
+    if (!isBuiltinPresetId(preset?.id) || renamed.has(preset.id)) return preset;
+    let id = `${preset.id}-custom`;
+    for (let i = 2; taken.has(id); i++) id = `${preset.id}-custom-${i}`;
+    taken.add(id);
+    renamed.set(preset.id, id);
+    warnings.push(`Renamed custom preset "${preset.id}" to "${id}"; the name is now built in.`);
+    return { ...preset, id };
+  });
+  const activeId = renamed.get(overrides.appearance?.presetId ?? '');
+  return {
+    presets: nextPresets,
+    overrides: activeId
+      ? { ...overrides, appearance: { ...overrides.appearance, presetId: activeId } }
+      : overrides,
+  };
 }
 
 type MigrationStep = (data: Record<string, unknown>, warnings: string[]) => Record<string, unknown>;
@@ -181,11 +212,14 @@ export function migrateSettings(raw: unknown, now: EpochMs = 0): MigrationResult
     migrated = true;
   }
 
+  const unique = renameCollidingPresets(normalizedUserPresets, normalizedOverrides, warnings);
+  if (unique.presets !== normalizedUserPresets) migrated = true;
+
   const settings: Settings = {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     updatedAt: migrated && now > 0 ? now : updatedAt,
-    userPresets: normalizedUserPresets,
-    overrides: normalizedOverrides,
+    userPresets: unique.presets,
+    overrides: unique.overrides,
   };
 
   return { settings, migrated, warnings };

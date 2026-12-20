@@ -17,6 +17,7 @@ import {
   DEFAULT_LIGHT_PALETTE,
   DEFAULT_PRESET_ID,
   DEFAULT_SETTINGS_VALUES,
+  LEGACY_PRESET_ALIASES,
   SETTINGS_GROUPS,
   SETTINGS_REGISTRY,
   SYNC_STORAGE_REJECT_BYTES,
@@ -76,16 +77,57 @@ function createMemorySettingsStore(initial?: Settings): SettingsStore {
 describe('built-in presets', () => {
   it('ships all 8 finalized design presets with expected IDs', () => {
     expect(BUILTIN_PRESET_IDS).toEqual([
+      'dense-grid',
       'classic-plus',
-      'compact',
-      'reader',
-      'comments-first',
-      'content-first',
-      'night-amoled',
+      'field-atlas',
+      'star-atlas',
+      'ruled-inlay',
+      'factory-catalog',
       'high-contrast-eink',
       'focus',
     ]);
-    expect(BUILTIN_PRESETS).toHaveLength(8);
+    expect(DEFAULT_PRESET_ID).toBe('dense-grid');
+    expect(resolveEffective(defaultSettings(1)).preset.id).toBe('dense-grid');
+  });
+
+  it.each(
+    BUILTIN_PRESETS.flatMap((p) => (['light', 'dark'] as const).map((s) => [p.id, s] as const)),
+  )('%s defines every color and passes WCAG AA in %s', (id, scheme) => {
+    const { tokens } = getBuiltinPreset(id)!;
+    const palette = { ...tokens.all, ...tokens[scheme] };
+    // A missing color would fall back to the default palette and hide a gap.
+    for (const token of COLOR_TOKENS) {
+      expect(palette, token).toHaveProperty([COLOR_TOKEN_TO_CSS_VAR[token]]);
+    }
+    expect(validateThemeContrast(palette, scheme)).toEqual([]);
+  });
+
+  it.each([
+    ['compact', 'dense-grid'],
+    ['reader', 'ruled-inlay'],
+    ['comments-first', 'field-atlas'],
+    ['content-first', 'classic-plus'],
+    ['night-amoled', 'factory-catalog'],
+  ])('resolves the retired id %s to %s everywhere', (legacy, successor) => {
+    expect(LEGACY_PRESET_ALIASES[legacy]).toBe(successor);
+    expect(getBuiltinPreset(legacy)?.id).toBe(successor);
+    const { preset, settings } = resolveEffective({
+      ...defaultSettings(1),
+      overrides: { appearance: { presetId: legacy } },
+    });
+    expect(preset.id).toBe(successor);
+    expect(preset.settings.appearance?.presetId).toBe(successor);
+    expect(settings.appearance.presetId).toBe(successor);
+  });
+
+  it('keeps a user preset that has a retired id', () => {
+    const mine = duplicatePreset(getBuiltinPreset('focus')!, { id: 'reader', name: 'Mine' });
+    const { preset } = resolveEffective({
+      ...defaultSettings(1),
+      userPresets: [mine],
+      overrides: { appearance: { presetId: 'reader' } },
+    });
+    expect(preset.name).toBe('Mine');
   });
 
   it('every built-in preset passes full schema, CSS, and WCAG AA contrast validation', () => {
@@ -99,31 +141,15 @@ describe('built-in presets', () => {
     }
   });
 
-  it('matches key structural properties from docs/design/presets.json', () => {
-    const classic = getBuiltinPreset('classic-plus')!;
-    expect(classic.settings.layout?.feedStyle).toBe('table');
-    expect(classic.settings.appearance?.contentWidthPx).toBe(1024);
-    expect(classic.tokens.light?.['--nw-bg']).toBe('#F6F6EF');
+  it('gives each preset its defining layout', () => {
+    const dense = getBuiltinPreset('dense-grid')!;
+    expect(dense.settings.layout?.feedStyle).toBe('table');
+    expect(dense.settings.appearance?.density).toBe('compact');
+    expect(dense.settings.layout?.showFeedRail).toBe(true);
 
-    const reader = getBuiltinPreset('reader')!;
-    expect(reader.settings.appearance?.density).toBe('spacious');
-    expect(reader.settings.appearance?.measureCh).toBe(66);
-    expect(reader.settings.reading?.openMode).toBe('inline');
-    expect(reader.settings.layout?.scores).toBe('hover');
-
-    const commentsFirst = getBuiltinPreset('comments-first')!;
-    expect(commentsFirst.settings.layout?.splitRatioHorizontal).toBe(0.38);
-    expect(commentsFirst.settings.threads?.collapseNoNew).toBe(true);
-    expect(commentsFirst.settings.threads?.autoCollapseDepth).toBe(3);
-
-    const contentFirst = getBuiltinPreset('content-first')!;
-    expect(contentFirst.settings.layout?.feedStyle).toBe('cards');
-    expect(contentFirst.settings.layout?.thumbnails).toBe('medium');
-    expect(contentFirst.settings.layout?.splitRatioHorizontal).toBe(0.64);
-
-    const amoled = getBuiltinPreset('night-amoled')!;
-    expect(amoled.settings.appearance?.themeMode).toBe('dark');
-    expect(amoled.tokens.dark?.['--nw-bg']).toBe('#000000');
+    for (const id of ['star-atlas', 'factory-catalog']) {
+      expect(getBuiltinPreset(id)!.settings.appearance?.themeMode).toBe('dark');
+    }
 
     const eink = getBuiltinPreset('high-contrast-eink')!;
     expect(eink.settings.appearance?.fontUi).toBe('atkinson');
@@ -133,15 +159,18 @@ describe('built-in presets', () => {
     const focus = getBuiltinPreset('focus')!;
     expect(focus.settings.threads?.autoHideRead).toBe(true);
     expect(focus.settings.layout?.scores).toBe('hidden');
+    expect(focus.settings.layout?.showFeedRail).toBe(false);
   });
 
   it('duplicatePreset creates an editable user copy with provenance', () => {
-    const source = getBuiltinPreset('reader')!;
+    const source = getBuiltinPreset('ruled-inlay')!;
     const copy = duplicatePreset(source, { id: 'my-reader', name: 'My Reader', now: 1234 });
     expect(copy.id).toBe('my-reader');
     expect(copy.name).toBe('My Reader');
     expect(copy.builtin).toBe(false);
-    expect(copy.baseId).toBe('reader');
+    expect(copy.baseId).toBe('ruled-inlay');
+    expect(copy.settings.appearance?.presetId).toBe('my-reader');
+    expect(source.settings.appearance?.presetId).toBe('ruled-inlay');
     expect(copy.createdAt).toBe(1234);
   });
 });
@@ -174,14 +203,14 @@ describe('resolution and CSS variable mapping', () => {
     const settings: Settings = {
       ...defaultSettings(1000),
       overrides: {
-        appearance: { presetId: 'reader', fontScale: 1.25 },
+        appearance: { presetId: 'focus', fontScale: 1.25 },
         threads: { showDead: true },
         keyboard: { keymap: { 'nav.next': ['n'] } },
       },
     };
 
     const effective = resolveSettings(settings);
-    // From reader preset:
+    // From the focus preset:
     expect(effective.appearance.density).toBe('spacious');
     expect(effective.layout.feedStyle).toBe('list');
     expect(effective.reading.openMode).toBe('inline');
@@ -209,20 +238,49 @@ describe('resolution and CSS variable mapping', () => {
     expect(merged.tokens.all?.['--nw-accent-text']).toBe('#FFFFFF');
   });
 
+  it('lets a setting the user changed win over the preset tokens behind it', () => {
+    const cssVars = (overrides: Settings['overrides']) =>
+      resolveEffective({ ...defaultSettings(1), overrides }, 'light').cssVars;
+
+    // Dense Grid ships its own radius, indent, rail and bar height tokens.
+    expect(cssVars({})['--nw-r-md']).toBe('2px');
+    expect(cssVars({ appearance: { radius: 'lg' } })['--nw-r-md']).toBe('12px');
+    expect(cssVars({ layout: { commentIndentPx: 30 } })['--nw-comment-indent']).toBe('30px');
+    expect(cssVars({ layout: { threadLineWidthPx: 4 } })['--nw-rail-w']).toBe('4px');
+    expect(cssVars({ appearance: { density: 'spacious' } })['--nw-nav-h']).toBe('56px');
+    const ruled = { presetId: 'ruled-inlay' };
+    expect(cssVars({ appearance: ruled })['--nw-row-py']).toBe('13px');
+    expect(cssVars({ appearance: { ...ruled, density: 'compact' } })['--nw-row-py']).toBe('6px');
+    expect(cssVars({ appearance: { ...ruled, lineHeight: 1.4 } })['--nw-lh-comment']).toBe('1.4');
+  });
+
+  it('reports the default preset when the stored one no longer exists', () => {
+    const settings = { ...defaultSettings(1), overrides: { appearance: { presetId: 'gone' } } };
+    expect(resolveSettings(settings).appearance.presetId).toBe(DEFAULT_PRESET_ID);
+    expect(resolveEffectivePreset(settings).id).toBe(DEFAULT_PRESET_ID);
+  });
+
+  it('validates the feed rail settings', () => {
+    const check = (feedRailWidthPx: number) =>
+      validateSettings({ ...defaultSettings(1), overrides: { layout: { feedRailWidthPx } } }).ok;
+    expect([239, 240, 560, 561].map(check)).toEqual([false, true, true, false]);
+  });
+
   it('presetToCssVars emits --nw-* vars for typography, spacing, radius, and colors', () => {
     for (const token of COLOR_TOKENS) {
       expect(COLOR_TOKEN_TO_CSS_VAR[token]).toMatch(/^--nw-/);
     }
 
-    const amoled = getBuiltinPreset('night-amoled')!;
-    const vars = presetToCssVars(amoled, 'dark');
-    expect(vars['--nw-bg']).toBe('#000000');
-    expect(vars['--nw-text']).toBe('#E8E6E0');
-    expect(vars['--nw-accent']).toBe('#EC6E32');
-    expect(vars['--nw-max-w']).toBe('1080px');
-    expect(vars['--nw-measure']).toBe('68ch');
+    const classic = getBuiltinPreset('classic-plus')!;
+    const vars = presetToCssVars(classic, 'dark');
+    for (const [name, value] of Object.entries(classic.tokens.dark!)) {
+      expect(vars[name]).toBe(value);
+    }
+    expect(vars['--nw-max-w']).toBe('1120px');
+    expect(vars['--nw-measure']).toBe('70ch');
     expect(vars['--nw-r-md']).toBe('8px');
-    expect(vars['--nw-comment-indent']).toBe('20px');
+    expect(vars['--nw-comment-indent']).toBe('22px');
+    expect(presetToCssVars(classic, 'light')['--nw-bg']).toBe(classic.tokens.light!['--nw-bg']);
 
     const eink = getBuiltinPreset('high-contrast-eink')!;
     const einkVars = presetToCssVars(eink, 'light');
@@ -236,7 +294,7 @@ describe('resolution and CSS variable mapping', () => {
     const settings: Settings = {
       ...defaultSettings(1000),
       overrides: {
-        appearance: { presetId: 'night-amoled' },
+        appearance: { presetId: 'factory-catalog' },
         advanced: {
           safeMode: true,
           customCssEnabled: true,
@@ -390,6 +448,28 @@ describe('migrations', () => {
     expect(JSON.stringify(res.settings)).not.toContain('sk-secret');
   });
 
+  it('renames a user preset whose id has become a built-in, so saving still works', () => {
+    const mine = {
+      ...duplicatePreset(getBuiltinPreset('focus')!, { id: 'star-atlas', name: 'My Atlas' }),
+    };
+    const stored = {
+      ...defaultSettings(5),
+      userPresets: [mine],
+      overrides: { appearance: { presetId: 'star-atlas', fontScale: 1.25 } },
+    };
+    expect(validateSettings(stored).ok).toBe(false);
+
+    const { settings, migrated } = migrateSettings(stored);
+    expect(migrated).toBe(true);
+    expect(settings.userPresets[0]).toMatchObject({ id: 'star-atlas-custom', name: 'My Atlas' });
+    expect(settings.overrides.appearance).toEqual({
+      presetId: 'star-atlas-custom',
+      fontScale: 1.25,
+    });
+    expect(validateSettings(settings).ok).toBe(true);
+    expect(migrateSettings(settings).migrated).toBe(false);
+  });
+
   it('handles corrupt non-object payloads gracefully', () => {
     const res = migrateSettings('corrupt-string', 42);
     expect(res.migrated).toBe(true);
@@ -400,21 +480,41 @@ describe('migrations', () => {
 
 describe('import and export IO', () => {
   it('round-trips a preset export/import and resolves built-in ID collisions', () => {
-    const reader = getBuiltinPreset('reader')!;
+    const reader = getBuiltinPreset('ruled-inlay')!;
     const json = serializePresetExport(reader, 2000);
     const parsed = exportPreset(reader, 2000);
     expect(parsed.format).toBe('newswire.preset');
     expect(parsed.preset.builtin).toBe(false);
 
-    const imported = importPreset(json, { existingIds: ['reader-custom'], now: 3000 });
+    const imported = importPreset(json, { existingIds: ['ruled-inlay-custom'], now: 3000 });
     expect(imported.ok).toBe(true);
     if (imported.ok) {
-      // 'reader' is built-in, 'reader-custom' is taken -> should resolve to 'reader-2'
-      expect(imported.value.id).toBe('reader-2');
+      // 'ruled-inlay' is built-in and 'ruled-inlay-custom' is taken.
+      expect(imported.value.id).toBe('ruled-inlay-2');
       expect(imported.value.builtin).toBe(false);
-      expect(imported.value.baseId).toBe('reader');
-      expect(imported.value.tokens.light?.['--nw-bg']).toBe('#FCFBF8');
+      expect(imported.value.baseId).toBe('ruled-inlay');
+      expect(imported.value.tokens).toEqual(reader.tokens);
     }
+  });
+
+  it('exports an active preset that its own importer accepts', () => {
+    const active = resolveEffectivePreset({
+      ...defaultSettings(1),
+      overrides: {
+        appearance: { fontScale: 1.25 },
+        ai: { provider: 'ollama' },
+        offline: { cacheArticles: true },
+      },
+    });
+    const imported = importPreset(serializePresetExport(active));
+    expect(imported.ok && imported.value.settings.appearance?.fontScale).toBe(1.25);
+    expect(JSON.stringify(exportPreset(active))).not.toContain('ollama');
+  });
+
+  it('does not let an import take over the id of a retired preset', () => {
+    const old = { ...getBuiltinPreset('focus')!, id: 'reader', builtin: false };
+    const imported = importPreset(old);
+    expect(imported.ok && imported.value.id).toBe('reader-custom');
   });
 
   it('rejects imported presets with unsafe CSS or failing WCAG AA contrast', () => {
@@ -503,6 +603,7 @@ describe('SettingsService', () => {
     const switchRes = await service.setPreset('team-compact');
     expect(switchRes.ok).toBe(true);
 
+    expect((await service.setPreset('nope')).ok).toBe(false);
     const effective = await service.getEffective('light');
     expect(effective.preset.id).toBe('team-compact');
     expect(effective.settings.appearance.fontScale).toBe(1.125);

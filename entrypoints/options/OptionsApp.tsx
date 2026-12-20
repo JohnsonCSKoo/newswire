@@ -6,7 +6,9 @@
 import {
   BUILTIN_PRESETS,
   CUSTOM_CSS_MAX_BYTES,
+  DEFAULT_DARK_PALETTE,
   DEFAULT_LIGHT_PALETTE,
+  DEFAULT_PRESET_ID,
   defaultSettings,
   duplicatePreset,
   importPreset,
@@ -66,11 +68,12 @@ export function isOptionsTab(id: string): id is OptionsTabId {
   return NAV_ITEMS.some((item) => item.id === id);
 }
 
-function getPresetSwatches(preset: Preset): [string, string, string] {
-  const tokens = preset.tokens.light ?? preset.tokens.dark ?? preset.tokens.all ?? {};
-  const bg = tokens['--nw-bg'] ?? DEFAULT_LIGHT_PALETTE.bg;
-  const text = tokens['--nw-text'] ?? DEFAULT_LIGHT_PALETTE.text;
-  const accent = tokens['--nw-accent'] ?? DEFAULT_LIGHT_PALETTE.accent;
+function getPresetSwatches(preset: Preset, scheme: 'light' | 'dark'): [string, string, string] {
+  const palette = scheme === 'dark' ? DEFAULT_DARK_PALETTE : DEFAULT_LIGHT_PALETTE;
+  const tokens = { ...preset.tokens.all, ...preset.tokens[scheme] };
+  const bg = tokens['--nw-chrome-bg'] ?? tokens['--nw-bg'] ?? palette.bg;
+  const text = tokens['--nw-text'] ?? palette.text;
+  const accent = tokens['--nw-accent'] ?? palette.accent;
   return [bg, text, accent];
 }
 
@@ -292,7 +295,7 @@ export function OptionsApp({ bridge, initialTab = 'presets' }: OptionsAppProps) 
               ...settings.overrides,
               appearance: {
                 ...(settings.overrides.appearance ?? {}),
-                presetId: 'classic-plus',
+                presetId: DEFAULT_PRESET_ID,
               },
             }
           : settings.overrides,
@@ -334,11 +337,13 @@ export function OptionsApp({ bridge, initialTab = 'presets' }: OptionsAppProps) 
       handleUpdateField('appearance', 'accent', '');
       return;
     }
+    // Same rule as `validateSettings`, so a bad color is explained here instead of failing to save.
+    const themeMode = settings.overrides.appearance?.themeMode ?? 'auto';
     const issues = [
-      ...(eff.appearance.themeMode !== 'dark'
+      ...(themeMode !== 'dark'
         ? validateAccentContrast(trimmed, 'light', {}, 'appearance.accent')
         : []),
-      ...(eff.appearance.themeMode !== 'light'
+      ...(themeMode !== 'light'
         ? validateAccentContrast(trimmed, 'dark', {}, 'appearance.accent')
         : []),
     ];
@@ -487,7 +492,7 @@ export function OptionsApp({ bridge, initialTab = 'presets' }: OptionsAppProps) 
                 <div class="nw-preset-grid" role="group" aria-label="Built-in presets">
                   {BUILTIN_PRESETS.map((preset) => {
                     const selected = eff.appearance.presetId === preset.id;
-                    const [s1, s2, s3] = getPresetSwatches(preset);
+                    const [s1, s2, s3] = getPresetSwatches(preset, scheme);
                     return (
                       <div
                         key={preset.id}
@@ -696,7 +701,7 @@ export function OptionsApp({ bridge, initialTab = 'presets' }: OptionsAppProps) 
                           type="color"
                           class="nw-opt-color-swatch"
                           aria-label="Accent color picker"
-                          value={accentDraft || '#BD3F00'}
+                          value={accentDraft || effectiveConfig.cssVars['--nw-accent']}
                           onInput={(e) => handleAccentInput(e.currentTarget.value)}
                         />
                         <input

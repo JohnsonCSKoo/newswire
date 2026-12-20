@@ -25,7 +25,7 @@ export default defineContentScript({
 
     const mountWhenReady = () => {
       try {
-        mountShell();
+        mountShell({ enableFirstRunWelcome: true });
       } catch (err) {
         console.error('[newswire] could not start, showing the original page', err);
         setClassicHnMode(true, document);
