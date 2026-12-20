@@ -32,7 +32,10 @@ export function useModalFocus(
     const dialogEl = dialogRef.current;
     if (!open || !dialogEl) return;
 
-    const focusables = () => Array.from(dialogEl.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+    const focusables = () =>
+      Array.from(dialogEl.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+        (el) => !el.closest('[inert]'),
+      );
     const previous = getActiveElement(dialogEl);
     (focusables()[0] ?? dialogEl).focus();
 

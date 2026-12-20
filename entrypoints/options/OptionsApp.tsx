@@ -22,6 +22,7 @@ import {
 } from '@core/settings';
 import type { Preset, Secrets, Settings, SettingsGroupId } from '@core/types';
 import {
+  Brand,
   Button,
   Card,
   IconButton,
@@ -421,12 +422,7 @@ export function OptionsApp({ bridge, initialTab = 'presets' }: OptionsAppProps) 
       {/* Top Header Bar */}
       <header class="nw-topbar">
         <div class="nw-topbar__inner">
-          <div class="nw-brand">
-            <span class="nw-brand__mark" aria-hidden="true">
-              N
-            </span>
-            <span>Newswire Settings</span>
-          </div>
+          <Brand suffix="Settings" />
 
           <div class="nw-topbar__tools">
             <Select

@@ -2,6 +2,7 @@ import { feedRefToUrl } from '@core/hn/parse';
 import type { FeedKind, Preset, Viewer } from '@core/types';
 import {
   ArrowLeftIcon,
+  Brand,
   Button,
   COPY,
   IconButton,
@@ -84,12 +85,7 @@ export function Topbar({
 
   return (
     <header class="nw-topbar" data-sticky={sticky ? 'true' : 'false'}>
-      <a class="nw-brand" href="/news" onClick={(e) => openTab(e, 'top')}>
-        <span class="nw-brand__mark" aria-hidden="true">
-          N
-        </span>
-        <span class="nw-brand__name">Newswire</span>
-      </a>
+      <Brand href="/news" onClick={(e) => openTab(e, 'top')} />
 
       {showBackToFeed ? (
         <a class="nw-topbar__back" href="/news" onClick={(e) => openTab(e, 'top')}>

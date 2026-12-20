@@ -52,18 +52,9 @@
   }
 
   [data-nw-root][data-preset='dense-grid'] .nw-brand {
-    background: var(--nw-accent);
-    color: var(--nw-accent-text);
     align-self: stretch;
-    padding: 0 16px;
-    font-weight: 800;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    font-size: 13px;
-  }
-
-  [data-nw-root][data-preset='dense-grid'] .nw-brand__mark {
-    display: none;
+    padding: 0 14px;
+    border-right: 1px solid var(--nw-border);
   }
 
   [data-nw-root][data-preset='dense-grid'] .nw-topbar__nav {
@@ -90,6 +81,7 @@
     [data-nw-root][data-preset='dense-grid'] .nw-brand {
       padding: 0 12px;
       height: 40px;
+      border-right: 0;
     }
 
     [data-nw-root][data-preset='dense-grid'] .nw-topbar__nav {
@@ -303,20 +295,6 @@
     --nw-focus: #f0642e;
   }
 
-  [data-nw-root][data-preset='star-atlas'] .nw-brand__name {
-    font-family: var(--nw-font-heading);
-    font-style: italic;
-    font-size: 17px;
-  }
-
-  [data-nw-root][data-preset='star-atlas'] .nw-brand__mark {
-    width: 10px;
-    height: 10px;
-    border-radius: 999px;
-    font-size: 0;
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--nw-accent) 28%, transparent);
-  }
-
   /* =========================================================================
      5. RULED INLAY (Daylight archival paper, cobalt + vermilion stripes)
      ========================================================================= */
@@ -363,12 +341,6 @@
 
   [data-nw-root][data-preset='ruled-inlay'] .nw-topbar {
     border-bottom: 2px solid var(--nw-chrome-border);
-  }
-
-  [data-nw-root][data-preset='ruled-inlay'] .nw-brand {
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    font-weight: 800;
   }
 
   [data-nw-root][data-preset='ruled-inlay'] .nw-topbar__link[aria-current='page'] {
@@ -431,11 +403,7 @@
   }
 
   [data-nw-root][data-preset='factory-catalog'] .nw-brand {
-    font-family: var(--nw-font-mono);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    font-size: 13px;
-    padding: 0 16px;
+    padding: 0 14px;
     align-self: stretch;
     border-right: 1px solid var(--nw-border);
   }

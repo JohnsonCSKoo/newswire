@@ -578,9 +578,36 @@ describe('feed split workspace & first-run setup', () => {
       },
     );
 
-    it('keeps Tab inside and leaves feed shortcuts and the palette alone', async () => {
+    it('shows live preview, opening diagram, and what changed inside the dialog', async () => {
+      await mountFront({}, first);
+      expect($('.nw-welcome')!.textContent).not.toMatch(/behind this panel/i);
+      expect($('.nw-welcome__preview-stage')?.hasAttribute('inert')).toBe(true);
+      expect($$('.nw-welcome__preview-stage .nw-story')).toHaveLength(2);
+      expect($('.nw-welcome__diagram--split')?.getAttribute('data-rail')).toBe('open');
+      expect($('.nw-welcome__changes')!.textContent).toContain('None yet');
+
+      await click(buttonIn('.nw-welcome', 'Spacious'));
+      await click(buttonIn('.nw-welcome', 'Hidden'));
+      expect($('.nw-welcome__diagram--split')?.getAttribute('data-rail')).toBe('hidden');
+      await click(buttonIn('.nw-welcome', 'Inline expand'));
+      expect($('.nw-welcome__diagram--inline')).not.toBeNull();
+      await click(buttonIn('.nw-welcome', 'Hide'));
+      expect($('.nw-welcome__preview-stage .nw-story__rank')).toBeNull();
+
+      const changesText = $('.nw-welcome__changes')!.textContent ?? '';
+      expect(changesText).toContain('Density');
+      expect(changesText).toContain('Compact');
+      expect(changesText).toContain('Spacious');
+      expect(changesText).toContain('Open stories');
+      expect(changesText).toContain('Inline expand');
+      expect(changesText).toContain('Story list');
+      expect(changesText).toContain('Scores');
+    });
+
+    it('keeps Tab inside and skips inert preview controls', async () => {
       const { shadow } = await mountFront({}, first);
-      const inside = $$('.nw-welcome button');
+      const inside = $$('.nw-welcome button').filter((el) => !el.closest('[inert]'));
+      expect($$('.nw-welcome [inert] button, .nw-welcome [inert] a').length).toBeGreaterThan(0);
       inside.at(-1)!.focus();
       await key('Tab');
       expect(shadow.activeElement).toBe(inside[0]);
