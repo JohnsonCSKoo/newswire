@@ -19,11 +19,16 @@ import {
 import { ArticlePane, type ArticlePaneProps } from './ArticlePane';
 import { FeedRail } from './FeedRail';
 
+export interface SplitReaderPaneState {
+  /** True when the left/top reading pane is currently showing a text post. */
+  postPaneVisible: boolean;
+}
+
 export interface SplitReaderViewProps {
   /** Props forwarded to the primary `ArticlePane`. */
   article: ArticlePaneProps;
   /** Secondary pane content (typically the comments thread view). */
-  children: ComponentChildren;
+  children: ComponentChildren | ((state: SplitReaderPaneState) => ComponentChildren);
   /** Optional header element rendered above the comments pane. */
   commentsHeader?: ComponentChildren;
   /** Controlled split orientation. */
@@ -292,6 +297,9 @@ export function SplitReaderView({
 
   const classes = ['nw-split-reader', className].filter(Boolean).join(' ');
   const backHandler = onBackToFeed ?? onClose;
+  const postPaneVisible = Boolean(article.post) && !commentsOnly && onlyPane !== 'secondary';
+  const secondaryContent =
+    typeof children === 'function' ? children({ postPaneVisible }) : children;
 
   return (
     <div
@@ -457,7 +465,7 @@ export function SplitReaderView({
               <section class="nw-split-reader__pane" aria-label="Comments pane">
                 {commentsHeader}
                 <div class="nw-split-reader__comments" tabIndex={-1}>
-                  {children}
+                  {secondaryContent}
                 </div>
               </section>
             }

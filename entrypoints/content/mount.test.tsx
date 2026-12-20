@@ -668,6 +668,155 @@ describe('feed split workspace & first-run setup', () => {
     });
   });
 
+  describe('text post split view', () => {
+    const askParsed = () =>
+      parser.parseHtml(
+        readFixture('hn/item-ask.html'),
+        'https://news.ycombinator.com/item?id=50950000',
+      );
+
+    it('shows a long text post in two panes without duplicating text or fetching', async () => {
+      const fetchSpy = vi.fn(async () => new Response('', { status: 500 }));
+      vi.stubGlobal('fetch', fetchSpy);
+      const onMessage = vi.fn(async (_type: string) => ({}));
+      const parsed = askParsed();
+      expect(parsed.thread?.story.url).toBeUndefined();
+      expect(parsed.thread?.story.text).toBeTruthy();
+
+      mounted = mountShell({
+        parsed,
+        client: createMemoryRuntimeClient({ onMessage: onMessage as unknown as OnMessage }),
+      });
+      await settle();
+
+      const split = $('.nw-split-reader');
+      expect(split).not.toBeNull();
+      expect(split?.getAttribute('data-pane')).toBe('both');
+      expect($('[aria-label="Post pane"] .nw-reader-body')?.textContent).toContain(
+        'meet.hn creator here.',
+      );
+      expect($('[aria-label="Comments pane"] .nw-thread-header__text')).toBeNull();
+      expect($('[aria-label="Post pane"] .nw-summarize-btn')).toBeNull();
+      expect($('[aria-label="Post pane"] .nw-ladder-switcher')).toBeNull();
+
+      // Article | Both | Comments are all enabled.
+      const stepBtns = $$('.nw-split-reader__bar .nw-ladder-step') as HTMLButtonElement[];
+      expect(stepBtns.map((b) => b.textContent)).toEqual(['Article', 'Both', 'Comments']);
+      expect(stepBtns.every((b) => !b.disabled)).toBe(true);
+
+      // No article fetch or network request made for the post pane.
+      expect(onMessage.mock.calls.filter(([type]) => type === 'article.get')).toHaveLength(0);
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      // Switching to Comments brings the post text back into the thread header.
+      await click(buttonIn('.nw-split-reader__bar', 'Comments'));
+      expect(split?.getAttribute('data-pane')).toBe('secondary');
+      expect($('[aria-label="Post pane"]')).toBeNull();
+      expect($('[aria-label="Comments pane"] .nw-thread-header__text')?.textContent).toContain(
+        'meet.hn creator here.',
+      );
+
+      // Switching back to Both hides the header copy again.
+      await click(buttonIn('.nw-split-reader__bar', 'Both'));
+      expect($('[aria-label="Post pane"]')).not.toBeNull();
+      expect($('[aria-label="Comments pane"] .nw-thread-header__text')).toBeNull();
+    });
+
+    it('keeps short or no-text posts single-column', async () => {
+      const parsed = askParsed();
+      const shortParsed = {
+        ...parsed,
+        thread: {
+          ...parsed.thread!,
+          story: {
+            ...parsed.thread!.story,
+            text: '<p>Has anyone tried this on Linux yet?</p>',
+          },
+        },
+      };
+      mounted = mountShell({ parsed: shortParsed, client: createMemoryRuntimeClient() });
+      await settle();
+      expect($('.nw-split-reader')).toBeNull();
+      expect($('.nw-thread-header__text')?.textContent).toContain('Linux');
+
+      mounted.unmount();
+      const noTextParsed = {
+        ...parsed,
+        thread: {
+          ...parsed.thread!,
+          story: {
+            ...parsed.thread!.story,
+            url: undefined,
+            text: undefined,
+          },
+        },
+      };
+      mounted = mountShell({ parsed: noTextParsed, client: createMemoryRuntimeClient() });
+      await settle();
+      expect($('.nw-split-reader')).toBeNull();
+    });
+
+    it('keeps a long text post single-column on narrow windows', async () => {
+      vi.stubGlobal('innerWidth', 600);
+      mounted = mountShell({ parsed: askParsed(), client: createMemoryRuntimeClient() });
+      await settle();
+      expect($('.nw-split-reader')).toBeNull();
+      expect($('[aria-label="Post pane"]')).toBeNull();
+      expect($('.nw-thread-header__text')?.textContent).toContain('meet.hn creator here.');
+    });
+
+    it('upgrades a long text post in the feed overlay without fetching an article', async () => {
+      const askThread = askParsed().thread!;
+      const feed = front();
+      const textStory = {
+        ...askThread.story,
+        url: undefined,
+        domain: undefined,
+        text: undefined,
+      };
+      const feedWithText = {
+        ...feed,
+        feed: {
+          ...feed.feed!,
+          stories: [textStory, ...feed.feed!.stories],
+        },
+      };
+      const askHtml = readFixture('hn/item-ask.html');
+      const fetchSpy = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes(`item?id=${textStory.id}`)) return new Response(askHtml, { status: 200 });
+        return new Response('', { status: 503 });
+      });
+      vi.stubGlobal('fetch', fetchSpy);
+      const onMessage = vi.fn(async (_type: string) => ({}));
+
+      mounted = mountShell({
+        parsed: feedWithText,
+        client: createMemoryRuntimeClient({ onMessage: onMessage as unknown as OnMessage }),
+      });
+      await settle();
+
+      const splitBtn = $(`[data-story-id="${textStory.id}"] button[aria-label="Open split view"]`);
+      await click(splitBtn);
+      await settle();
+
+      expect($('.nw-split-overlay')).not.toBeNull();
+      expect(
+        $('.nw-split-overlay [aria-label="Post pane"] .nw-reader-body')?.textContent,
+      ).toContain('meet.hn creator here.');
+      expect(
+        $('.nw-split-overlay [aria-label="Comments pane"] .nw-thread-header__text'),
+      ).toBeNull();
+      expect(onMessage.mock.calls.filter(([type]) => type === 'article.get')).toHaveLength(0);
+
+      await click(buttonIn('.nw-split-overlay .nw-split-reader__bar', 'Comments'));
+      expect($('.nw-split-overlay [aria-label="Post pane"]')).toBeNull();
+      expect(
+        $('.nw-split-overlay [aria-label="Comments pane"] .nw-thread-header__text')?.textContent,
+      ).toContain('meet.hn creator here.');
+    });
+  });
+
   describe('summaries', () => {
     const threadHtml = () =>
       parser.parseHtml(

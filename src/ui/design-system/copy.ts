@@ -74,6 +74,7 @@ export const COPY = {
 
   thread: {
     openArticle: 'Open article',
+    openPostSplitView: 'Open post in split view',
     saveThread: 'Save thread',
     cacheOffline: 'Cache offline',
     summarizeThread: 'Summarize thread',
@@ -102,6 +103,8 @@ export const COPY = {
   },
 
   split: {
+    post: 'Post',
+    postPaneAriaLabel: 'Post pane',
     reader: 'Reader',
     livePage: 'Live page',
     archive: 'Archive',

@@ -27,10 +27,16 @@ import {
   SparklesIcon,
   SplitIcon,
 } from '@ui/design-system';
+import { formatThreadRelativeTime } from '@ui/thread';
 import { AccessPrompt } from './AccessPrompt';
 import { NonArticleView } from './NonArticleView';
+import { getTextPostStats, type TextPost } from './post-pane';
 
 export interface ArticlePaneProps {
+  /** Self-contained text post shown instead of fetching an external URL. */
+  post?: TextPost;
+  /** Optional clock override for relative post timestamps. */
+  nowMs?: number;
   url?: string;
   title?: string;
   doc?: ArticleDoc | null;
@@ -195,6 +201,8 @@ function getQualityWarning(
 }
 
 export function ArticlePane({
+  post,
+  nowMs,
   url: propUrl,
   title: propTitle,
   doc,
@@ -227,15 +235,19 @@ export function ArticlePane({
   faviconSrc,
   class: className,
 }: ArticlePaneProps) {
-  const targetUrl = propUrl ?? doc?.finalUrl ?? doc?.url ?? record?.url ?? '';
-  const displayTitle = propTitle ?? doc?.title;
+  const targetUrl = post ? '' : (propUrl ?? doc?.finalUrl ?? doc?.url ?? record?.url ?? '');
+  const displayTitle = post?.title ?? propTitle ?? doc?.title;
 
   const resolvedLink = useMemo(
-    () => propLink ?? (targetUrl ? resolveLink(targetUrl, displayTitle) : undefined),
-    [displayTitle, propLink, targetUrl],
+    () =>
+      post
+        ? undefined
+        : (propLink ?? (targetUrl ? resolveLink(targetUrl, displayTitle) : undefined)),
+    [displayTitle, post, propLink, targetUrl],
   );
 
-  const plan = useMemo<LadderPlan>(() => {
+  const plan = useMemo<LadderPlan | undefined>(() => {
+    if (post) return undefined;
     if (propPlan) return propPlan;
     return planReadingLadder({
       url: targetUrl,
@@ -249,6 +261,7 @@ export function ArticlePane({
     displayTitle,
     ladderCapabilities,
     ladderSettings,
+    post,
     propPlan,
     record?.status,
     resolvedLink,
@@ -256,7 +269,7 @@ export function ArticlePane({
   ]);
 
   const [internalStep, setInternalStep] = useState<LadderStepKind>(
-    () => defaultStep ?? plan.primary.kind,
+    () => defaultStep ?? plan?.primary.kind ?? 'reader',
   );
   const [fontScale, setFontScale] = useState<number>(() => clampFontScale(initialFontScale));
   const [frameStalled, setFrameStalled] = useState(false);
@@ -265,10 +278,10 @@ export function ArticlePane({
   const currentStep = controlledStep ?? internalStep;
 
   useEffect(() => {
-    if (controlledStep === undefined && defaultStep === undefined) {
+    if (!post && controlledStep === undefined && defaultStep === undefined && plan) {
       setInternalStep(plan.primary.kind);
     }
-  }, [controlledStep, defaultStep, plan.primary.kind, targetUrl]);
+  }, [controlledStep, defaultStep, plan, post, targetUrl]);
 
   const triggerStep = useCallback(
     (step: LadderStepKind) => {
@@ -302,16 +315,19 @@ export function ArticlePane({
   );
 
   const nextFallbackStep = useMemo<LadderStep | undefined>(() => {
+    if (!plan) return undefined;
     const idx = plan.steps.findIndex((s) => s.kind === currentStep);
     if (idx >= 0 && idx + 1 < plan.steps.length) {
       return plan.steps[idx + 1];
     }
     return plan.steps.find((s) => s.kind !== currentStep);
-  }, [currentStep, plan.steps]);
+  }, [currentStep, plan]);
+
+  const postStats = useMemo(() => (post ? getTextPostStats(post.text) : undefined), [post]);
 
   // Live-frame stall timer: demote if iframe does not fire load within timeout.
   useEffect(() => {
-    if (currentStep !== 'live-frame' || !targetUrl) {
+    if (post || currentStep !== 'live-frame' || !targetUrl) {
       setFrameStalled(false);
       frameLoadedRef.current = false;
       return;
@@ -330,7 +346,7 @@ export function ArticlePane({
     return () => {
       window.clearTimeout(timer);
     };
-  }, [currentStep, frameStallTimeoutMs, onFrameStalled, targetUrl]);
+  }, [currentStep, frameStallTimeoutMs, onFrameStalled, post, targetUrl]);
 
   const handleFontDelta = (delta: number) => {
     const next = clampFontScale(fontScale + delta);
@@ -351,10 +367,96 @@ export function ArticlePane({
   const isNonArticleFallback =
     !doc && resolvedLink !== undefined && NON_ARTICLE_KINDS.has(resolvedLink.kind);
 
-  const openSteps = plan.steps.filter((s) => OPEN_STEPS[s.kind]);
-  const viewSteps = plan.steps.filter((s) => !OPEN_STEPS[s.kind]);
+  const openSteps = plan ? plan.steps.filter((s) => OPEN_STEPS[s.kind]) : [];
+  const viewSteps = plan ? plan.steps.filter((s) => !OPEN_STEPS[s.kind]) : [];
 
   const classes = ['nw-article-pane', className].filter(Boolean).join(' ');
+
+  if (post) {
+    const effectiveNow = nowMs ?? Date.now();
+    return (
+      <section class={classes} aria-label={COPY.split.postPaneAriaLabel}>
+        <header class="nw-article-toolbar">
+          <div class="nw-article-toolbar__meta">
+            <span class="nw-article-toolbar__domain">{COPY.split.post}</span>
+            {postStats && postStats.wordCount > 0 ? (
+              <>
+                <span class="nw-article-toolbar__sep" aria-hidden="true">
+                  ·
+                </span>
+                <span class="nw-article-toolbar__time">
+                  {postStats.readingMinutes} min read · {postStats.wordCount.toLocaleString()} words
+                </span>
+              </>
+            ) : null}
+          </div>
+
+          <div class="nw-article-toolbar__controls">
+            <div class="nw-font-controls" role="group" aria-label="Article font size">
+              <button
+                type="button"
+                class="nw-font-controls__btn"
+                aria-label="Decrease font size"
+                disabled={fontScale <= MIN_FONT_SCALE}
+                onClick={() => handleFontDelta(-FONT_STEP)}
+              >
+                A-
+              </button>
+              <button
+                type="button"
+                class="nw-font-controls__btn"
+                aria-label="Increase font size"
+                disabled={fontScale >= MAX_FONT_SCALE}
+                onClick={() => handleFontDelta(FONT_STEP)}
+              >
+                A+
+              </button>
+            </div>
+
+            {onCollapse ? (
+              <Button variant="secondary" size="sm" onClick={onCollapse}>
+                Collapse
+              </Button>
+            ) : null}
+
+            {onClose ? (
+              <IconButton aria-label="Close post pane" size="sm" onClick={onClose}>
+                <CloseIcon size={15} />
+              </IconButton>
+            ) : null}
+          </div>
+        </header>
+
+        <div class="nw-article-scroll">
+          <article
+            class="nw-reader-article"
+            style={{ '--nw-reader-font-scale': String(fontScale) } as Record<string, string>}
+          >
+            <header class="nw-reader-header">
+              <h1 class="nw-reader-title">{post.title}</h1>
+              <div class="nw-reader-byline">
+                {post.by ? (
+                  <span>
+                    by <strong>{post.by}</strong>
+                  </span>
+                ) : null}
+                {typeof post.time === 'number' && post.time > 0 ? (
+                  <span>{formatThreadRelativeTime(post.time, effectiveNow)}</span>
+                ) : null}
+                {typeof post.score === 'number' ? <span>{post.score} pts</span> : null}
+              </div>
+            </header>
+
+            <div
+              class="nw-reader-body"
+              // Story.text is sanitized SafeHtml from the HN parser or API adapter.
+              dangerouslySetInnerHTML={{ __html: post.text }}
+            />
+          </article>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section class={classes} aria-label="Article pane">

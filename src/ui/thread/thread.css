@@ -18,6 +18,17 @@
     line-height: var(--nw-lh-ui);
   }
 
+  /* When only the comments pane is shown in split view, center it at a readable width. */
+  .nw-split-reader[data-pane='secondary'] .nw-thread-root {
+    max-width: min(
+      var(--nw-max-w),
+      calc(
+        var(--nw-measure) + var(--nw-comment-indent, 20px) * var(--nw-comment-max-depth, 7) +
+          var(--nw-s-7)
+      )
+    );
+  }
+
   /* =========================================================================
      Story Header
      ========================================================================= */
