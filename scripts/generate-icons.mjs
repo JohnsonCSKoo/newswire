@@ -1,4 +1,4 @@
-// Generates Newswire toolbar PNG icons locally (matches BrandMark geometry and palette).
+// Generates Newswire toolbar PNG icons locally.
 import { PNG } from 'pngjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -17,7 +17,7 @@ function inRoundRect(x, y, s, r) {
   return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
 }
 
-// Geometric "N" glyph in unit space [0,1] matching BrandMark's 24x24 SVG path.
+// Geometric "N" glyph in unit space [0,1].
 function glyph(u, v) {
   const l = 5.5 / 24;
   const r = 18.5 / 24;

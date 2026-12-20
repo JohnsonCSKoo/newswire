@@ -762,7 +762,7 @@
       grid-template-columns: auto minmax(0, 1fr);
       column-gap: 10px;
       row-gap: 4px;
-      padding: 10px 12px;
+      padding: max(8px, var(--nw-row-py)) 12px;
       align-items: start;
     }
 
