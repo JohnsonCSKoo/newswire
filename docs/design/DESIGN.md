@@ -136,7 +136,7 @@ Restrained architectural neutrals do 92% of the work; one calibrated HN vermilio
 
 ### Primary
 
-- **Vermilion Signal** (`#C93B00` light / `#F06A2E` dark): Active brand block, rank `#01` tile, primary action buttons, active upvote states, `+N new` deltas, and instant focus outlines.
+- **Vermilion Signal** (`#C93B00` light / `#F06A2E` dark): Rank `#01` tile, primary action buttons, active upvote states, `+N new` deltas, and instant focus outlines.
 - **Vermilion Deep** (`#A63000` light / `#FF8047` dark): Hover fill for primary buttons and active links.
 - **Vermilion Wash** (`#FCECE5` light / `#2B1910` dark): Tinted background for active tags, selected command-palette rows, and hovered split dividers.
 
@@ -206,25 +206,25 @@ Sharp architectural utility corners (`2px` default `--nw-r-xs` / `--nw-r-btn`, `
 
 ## Components
 
-- **Topbar (`Topbar.tsx`):** Semantic `--nw-chrome-*` surface carrying the brand mark, explicit `← Feed` back link on story pages, feed tabs (`Top..Offline`), preset quick-picker, Light/Dark scheme toggle, Classic HN escape, `Ctrl+K` Command Palette trigger, and Options button.
+- **Topbar (`Topbar.tsx`):** Semantic `--nw-chrome-*` surface carrying the `NEWSWIRE` wordmark (`BrandMark.tsx`: Inter 800, 13px, uppercase, `0.05em` tracking, identical in every preset), explicit `← Feed` back link on story pages, feed tabs (`Top..Offline`), preset quick-picker, Light/Dark scheme toggle, Classic HN escape, `Ctrl+K` Command Palette trigger, and Options button.
 - **Lead Story & Tabular Story Row (`StoryRow.tsx`):** `#01` Lead Story band (`data-lead="true"`) anchors the front page with inverted/framed emphasis and bold typography; rows `#02`–`#30` align fixed-column tabular rank tiles (`#2`/`#3` dark tiles in `Dense Grid`, magnitude heat dots in `Star Atlas`, `NW` mono prefix in `Factory Catalog`), upvote scores, inline/kicker domains, `+N new` / `Cached` tags, hover-revealed quick tools, and comment counts. Read rows dim cleanly.
 - **3-Pane Split Workspace & Story Queue Rail (`SplitReaderView.tsx`, `FeedRail.tsx`):** Top toolbar provides `← All stories`, Story Rail collapse toggle, `↑ Prev` / `1 / 30` / `↓ Next` stepper, `Article | Both | Comments` segmented switcher (disabling `Article`/`Both` on text-only stories), orientation toggle, and `Esc` close. Below, draggable dividers resize Pane 1 and the Article/Comments split.
 - **Deep Comment Tree & Jump Dock (`ThreadView.tsx`, `CommentNode.tsx`):** Clickable depth rails (8 zero-violet hues, mono, or solid/dashed/dotted patterns with `D0..D7` tags in E-ink), `All / New / OP` filters, collapse-unchanged toggle, in-thread search, inline ancestor popover, signed-in reply composer, and sticky anchored `↑ / ↓ / N new` jump dock.
-- **First-Run Welcome Setup (`WelcomeModal.tsx`):** Skippable modal with Light/Dark/Auto switcher, 8 live-previewing preset cards with scheme-aware swatches, and 4 essential toggles (Density, Open mode, Story Queue rail, Scores visibility) backed by focus-trapping `use-modal-focus.ts`.
+- **First-Run Welcome Setup (`WelcomeModal.tsx`):** Skippable modal with Light/Dark/Auto switcher, 8 preset cards with scheme-aware swatches, and 4 essential toggles (Density, Open mode, Story Queue rail, Scores visibility). A preview pane inside the dialog shows sample rows, how stories open, and a list of changes. Focus is trapped by `use-modal-focus.ts`.
 - **Command Palette & Options (`CommandPalette.tsx`, `OptionsApp.tsx`):** Keyboard-first `Ctrl+K` launcher floating above all panes (`z-index: 80`), plus a live-previewing Options studio with WCAG AA contrast readouts and custom CSS validation.
 
 ## Built-in Presets Matrix
 
-| Preset                     | ID                   | Default Mode        | Feed & Density               | Signature Character                                                                                     |
-| -------------------------- | -------------------- | ------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------- |
-| **Dense Grid** _(default)_ | `dense-grid`         | Auto (Light/Dark)   | Table · Compact · Full width | Vermilion brand block, hairline-ruled 6px-gapped modules, inverted `#01` lead, black `#2/#3` rank tiles |
-| **Classic+**               | `classic-plus`       | Auto (Light/Dark)   | List · Comfortable · 1120px  | Clean modern slate shell, 6px/8px corners, familiar HN orange cues                                      |
-| **Field Atlas**            | `field-atlas`        | Auto (Light/Dark)   | List · Comfortable · 1180px  | Dark slate-spruce chrome rail over mineral-white sheets, contour depth rails                            |
-| **Star Atlas**             | `star-atlas`         | Dark (Light avail.) | List · Comfortable · 1120px  | Midnight-indigo ground, warm stardust serif prose, magnitude-scaled heat dots                           |
-| **Ruled Inlay**            | `ruled-inlay`        | Light (Dark avail.) | List · Spacious · 1080px     | Archival paper ruled in deep cobalt + vermilion, generous serif reading                                 |
-| **Factory Catalog**        | `factory-catalog`    | Dark (Light avail.) | List · Comfortable · 1180px  | Matte obsidian ground, `NW 01` mono indexing, vermilion right-edge tabs, 0px radius                     |
-| **High-contrast / E-ink**  | `high-contrast-eink` | Light (Dark avail.) | Table · Spacious · 980px     | 21:1 monochrome tabular grid, Atkinson Hyperlegible, patterned depth rails + `D0..D7`, zero motion      |
-| **Focus**                  | `focus`              | Auto (Light/Dark)   | List · Spacious · 780px      | Calm sage-mineral reading sanctuary, scores/ranks/counters hidden, auto-hide read, serif measure        |
+| Preset                     | ID                   | Default Mode        | Feed & Density               | Signature Character                                                                                |
+| -------------------------- | -------------------- | ------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------- |
+| **Dense Grid** _(default)_ | `dense-grid`         | Auto (Light/Dark)   | Table · Compact · Full width | Hairline-ruled 6px-gapped modules, inverted `#01` lead, black `#2/#3` rank tiles                   |
+| **Classic+**               | `classic-plus`       | Auto (Light/Dark)   | List · Comfortable · 1120px  | Clean modern slate shell, 6px/8px corners, familiar HN orange cues                                 |
+| **Field Atlas**            | `field-atlas`        | Auto (Light/Dark)   | List · Comfortable · 1180px  | Dark slate-spruce chrome rail over mineral-white sheets, contour depth rails                       |
+| **Star Atlas**             | `star-atlas`         | Dark (Light avail.) | List · Comfortable · 1120px  | Midnight-indigo ground, warm stardust serif prose, magnitude-scaled heat dots                      |
+| **Ruled Inlay**            | `ruled-inlay`        | Light (Dark avail.) | List · Spacious · 1080px     | Archival paper ruled in deep cobalt + vermilion, generous serif reading                            |
+| **Factory Catalog**        | `factory-catalog`    | Dark (Light avail.) | List · Comfortable · 1180px  | Matte obsidian ground, `NW 01` mono indexing, vermilion right-edge tabs, 0px radius                |
+| **High-contrast / E-ink**  | `high-contrast-eink` | Light (Dark avail.) | Table · Spacious · 980px     | 21:1 monochrome tabular grid, Atkinson Hyperlegible, patterned depth rails + `D0..D7`, zero motion |
+| **Focus**                  | `focus`              | Auto (Light/Dark)   | List · Spacious · 780px      | Calm sage-mineral reading sanctuary, scores/ranks/counters hidden, auto-hide read, serif measure   |
 
 ## Do's and Don'ts
 
