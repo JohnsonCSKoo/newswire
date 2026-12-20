@@ -11,12 +11,11 @@
     <header class="site-header">
       <div class="wrap site-header__inner">
         <a class="brand" href="./" aria-label="Newswire home">
-          <img class="brand__mark" src="assets/icon/32.png" alt="" width="32" height="32" />
-          <span>Newswire</span>
+          <span class="brand__name">Newswire</span>
         </a>
-        <a class="btn btn--primary btn--compact" href="https://github.com/JohnsonCSKoo/newswire"
-          >Get on GitHub</a
-        >
+        <nav class="site-nav" aria-label="Primary">
+          <a class="site-nav__link" href="https://github.com/JohnsonCSKoo/newswire">GitHub</a>
+        </nav>
       </div>
     </header>
 
@@ -24,26 +23,21 @@
       <div class="wrap">
         <div class="not-found__box">
           <h1>Page not found</h1>
-          <p class="lead">
-            That URL does not exist on this site. Return to the Newswire overview or open the
-            repository on GitHub.
-          </p>
+          <p>That page does not exist on this site.</p>
           <div class="hero__actions">
             <a class="btn btn--primary" href="./">Back to Newswire</a>
-            <a class="btn btn--secondary" href="https://github.com/JohnsonCSKoo/newswire"
-              >Open GitHub</a
-            >
+            <a class="btn btn--secondary" href="https://github.com/JohnsonCSKoo/newswire">
+              View on GitHub
+            </a>
           </div>
         </div>
       </div>
     </main>
 
     <footer class="site-footer">
-      <div class="wrap">
-        <div class="site-footer__legal">
-          <span>Newswire · BSD 3-Clause Licence · Copyright Johnson Khoo</span>
-          <span>Independent project. Not affiliated with Y Combinator or Hacker News.</span>
-        </div>
+      <div class="wrap site-footer__inner">
+        <span>BSD 3-Clause · Copyright Johnson Khoo</span>
+        <span>Independent project. Not affiliated with Y Combinator or Hacker News.</span>
       </div>
     </footer>
   </body>

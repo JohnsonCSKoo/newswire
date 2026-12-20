@@ -1,117 +1,152 @@
 (() => {
   const PRESETS = {
+    'dense-grid': {
+      name: 'Dense Grid',
+      desc: 'Full-width ruled rows with rank tiles and compact spacing.',
+      feed: 'assets/shots/feed-dense-grid.png',
+      split: 'assets/shots/split-dense-grid.png',
+    },
     'classic-plus': {
-      desc: 'Compact numbered rows with Inter type, muted domains, light and dark themes, and a 50/50 split view.',
-      spec: '1 / 8 · Table · Compact',
+      name: 'Classic+',
+      desc: 'Soft slate frame, balanced spacing, and Hacker News orange.',
+      feed: 'assets/shots/feed-classic-plus.png',
+      split: 'assets/shots/split-classic-plus.png',
     },
-    compact: {
-      desc: 'Full-width compact rows with smaller type, inline site badges, and tabular vote and comment counts.',
-      spec: '2 / 8 · Table · Full width',
+    'field-atlas': {
+      name: 'Field Atlas',
+      desc: 'Dark slate-green top bar with contour lines for comment depth.',
+      feed: 'assets/shots/feed-field-atlas.png',
+      split: 'assets/shots/split-field-atlas.png',
     },
-    reader: {
-      desc: 'Narrow single column with Newsreader serif titles, generous spacing, and no ranks or vote scores.',
-      spec: '3 / 8 · List · Spacious',
+    'star-atlas': {
+      name: 'Star Atlas',
+      desc: 'Midnight blue with serif articles and dots sized by story score.',
+      feed: 'assets/shots/feed-star-atlas.png',
+      split: 'assets/shots/split-star-atlas.png',
     },
-    'comments-first': {
-      desc: 'Comfortable list with inline site badges, coloured comment depth rails, and a wider comments pane in split view.',
-      spec: '4 / 8 · List · 38/62 split',
+    'ruled-inlay': {
+      name: 'Ruled Inlay',
+      desc: 'Paper tones ruled in cobalt and vermilion, with serif articles.',
+      feed: 'assets/shots/feed-ruled-inlay.png',
+      split: 'assets/shots/split-ruled-inlay.png',
     },
-    'content-first': {
-      desc: 'Three-column card grid with Newsreader serif titles, site badges, and no rank numbers.',
-      spec: '5 / 8 · Cards · 3 columns',
-    },
-    'night-amoled': {
-      desc: 'Pure black background with dark list surfaces, warm off-white text, inline site badges, and coloured depth rails.',
-      spec: '6 / 8 · List · True black',
+    'factory-catalog': {
+      name: 'Factory Catalog',
+      desc: 'Near-black index with large story numbers and serif articles.',
+      feed: 'assets/shots/feed-factory-catalog.png',
+      split: 'assets/shots/split-factory-catalog.png',
     },
     'high-contrast-eink': {
-      desc: 'Pure black ink on white with sharp borders, larger Atkinson Hyperlegible type, no site badges, and zero motion.',
-      spec: '7 / 8 · List · Zero motion',
+      name: 'High-contrast / E-ink',
+      desc: 'Pure black and white, Atkinson Hyperlegible, patterned depth lines, and no motion.',
+      feed: 'assets/shots/feed-high-contrast-eink.png',
+      split: 'assets/shots/split-high-contrast-eink.png',
     },
     focus: {
-      desc: 'Narrow muted-slate column that hides ranks, vote scores, comment counts, and site badges.',
-      spec: '8 / 8 · List · Scores hidden',
+      name: 'Focus',
+      desc: 'Hides scores, ranks, counters, and stories you have read.',
+      feed: 'assets/shots/feed-focus.png',
+      split: 'assets/shots/split-focus.png',
     },
   };
 
-  const tablist = document.querySelector('.preset-tabs');
-  const tabs = tablist ? Array.from(tablist.querySelectorAll('[role="tab"]')) : [];
-  const panels = Array.from(document.querySelectorAll('.preset-panel'));
-  const descEl = document.getElementById('preset-desc');
-  const specEl = document.getElementById('preset-spec');
+  let activePreset = 'dense-grid';
+  let activeView = 'feed';
+  let swapSeq = 0;
 
-  function warmImage(id) {
-    const panel = document.getElementById(`panel-${id}`);
-    if (!panel) return;
-    const img = panel.querySelector('img');
-    if (img && img.loading === 'lazy') {
-      img.loading = 'eager';
+  const presetTabs = Array.from(document.querySelectorAll('.preset-btn[data-preset]'));
+  const viewBtns = Array.from(document.querySelectorAll('.seg__btn[data-view]'));
+  const descEl = document.getElementById('preset-desc');
+  const imgEl = document.getElementById('preset-img');
+
+  function swapImage(src, alt) {
+    if (!imgEl || !src) return;
+    const token = ++swapSeq;
+    if (imgEl.getAttribute('src') === src) {
+      imgEl.alt = alt;
+      imgEl.classList.remove('is-swapping');
+      return;
     }
+    imgEl.classList.add('is-swapping');
+    const loader = document.createElement('img');
+    loader.onload = () => {
+      if (token !== swapSeq) return;
+      imgEl.src = src;
+      imgEl.alt = alt;
+      imgEl.classList.remove('is-swapping');
+    };
+    loader.onerror = () => {
+      if (token !== swapSeq) return;
+      imgEl.src = src;
+      imgEl.alt = alt;
+      imgEl.classList.remove('is-swapping');
+    };
+    loader.src = src;
   }
 
-  function activate(id, focusTab) {
-    const meta = PRESETS[id];
-    if (!meta) return;
+  function render(id, focusTab) {
+    const preset = PRESETS[id];
+    if (!preset) return;
+    activePreset = id;
 
-    tabs.forEach((tab) => {
+    presetTabs.forEach((tab) => {
       const selected = tab.dataset.preset === id;
       tab.setAttribute('aria-selected', selected ? 'true' : 'false');
       tab.tabIndex = selected ? 0 : -1;
-      if (selected && focusTab) {
-        tab.focus();
-      }
+      if (selected && focusTab) tab.focus();
     });
 
-    panels.forEach((panel) => {
-      const active = panel.id === `panel-${id}`;
-      panel.dataset.active = active ? 'true' : 'false';
-      if (active) {
-        const img = panel.querySelector('img');
-        if (img && img.loading === 'lazy') {
-          img.loading = 'eager';
-        }
-      }
+    viewBtns.forEach((btn) => {
+      btn.setAttribute('aria-pressed', btn.dataset.view === activeView ? 'true' : 'false');
     });
 
-    if (descEl) descEl.textContent = meta.desc;
-    if (specEl) specEl.textContent = meta.spec;
+    if (descEl) descEl.textContent = preset.desc;
+
+    const isSplit = activeView === 'split';
+    const src = isSplit ? preset.split : preset.feed;
+    const alt = isSplit
+      ? `Newswire ${preset.name} split view`
+      : `Newswire ${preset.name} front page`;
+    swapImage(src, alt);
   }
 
-  tabs.forEach((tab, index) => {
-    const id = tab.dataset.preset;
-    tab.addEventListener('click', () => activate(id, false));
-    tab.addEventListener('pointerenter', () => warmImage(id));
-    tab.addEventListener('focus', () => warmImage(id));
-
+  presetTabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => render(tab.dataset.preset, false));
     tab.addEventListener('keydown', (event) => {
-      let nextIndex = null;
+      let next = null;
       if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-        nextIndex = (index + 1) % tabs.length;
+        next = (index + 1) % presetTabs.length;
       } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-        nextIndex = (index - 1 + tabs.length) % tabs.length;
+        next = (index - 1 + presetTabs.length) % presetTabs.length;
       } else if (event.key === 'Home') {
-        nextIndex = 0;
+        next = 0;
       } else if (event.key === 'End') {
-        nextIndex = tabs.length - 1;
+        next = presetTabs.length - 1;
       }
-
-      if (nextIndex !== null) {
+      if (next !== null) {
         event.preventDefault();
-        activate(tabs[nextIndex].dataset.preset, true);
+        render(presetTabs[next].dataset.preset, true);
       }
+    });
+  });
+
+  viewBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeView = btn.dataset.view;
+      render(activePreset, false);
     });
   });
 
   const copyBtn = document.getElementById('copy-install');
   const codeEl = document.getElementById('install-commands');
   if (copyBtn && codeEl && navigator.clipboard) {
-    let resetTimer = null;
+    let timer = null;
     copyBtn.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(codeEl.textContent.trim());
         copyBtn.textContent = 'Copied';
-        clearTimeout(resetTimer);
-        resetTimer = setTimeout(() => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
           copyBtn.textContent = 'Copy';
         }, 1800);
       } catch {
