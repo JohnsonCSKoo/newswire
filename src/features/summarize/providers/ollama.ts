@@ -70,6 +70,7 @@ export function createOllamaProvider(opts?: OllamaProviderOptions): SummaryProvi
               ],
             };
 
+      const displayBaseUrl = baseUrl.replace(/\/+$/, '');
       let res;
       try {
         res = await ctx.services.net.fetch({
@@ -83,20 +84,34 @@ export function createOllamaProvider(opts?: OllamaProviderOptions): SummaryProvi
         });
       } catch (cause) {
         if (cause instanceof NetError) {
-          throw new SummarizeError('network', `Ollama request failed: ${cause.info.kind}`, {
+          const message =
+            cause.info.kind === 'timeout'
+              ? 'Ollama took too long to respond. Try a smaller model.'
+              : `Newswire could not reach Ollama at ${displayBaseUrl}. Check that Ollama is running.`;
+          throw new SummarizeError('network', message, {
             provider: 'ollama',
             status: cause.info.status,
             cause,
           });
         }
-        throw new SummarizeError('network', 'Could not reach local Ollama server.', {
-          provider: 'ollama',
-          cause,
-        });
+        throw new SummarizeError(
+          'network',
+          `Newswire could not reach Ollama at ${displayBaseUrl}. Check that Ollama is running.`,
+          {
+            provider: 'ollama',
+            cause,
+          },
+        );
       }
 
       if (!res.ok) {
-        throw new SummarizeError('provider-error', `Ollama returned HTTP ${res.status}.`, {
+        const message =
+          res.status === 403
+            ? 'Ollama is blocking Newswire. Open AI settings and click Setup help.'
+            : res.status === 404
+              ? `Ollama does not have the model "${model}". Check the model name in AI settings.`
+              : `Ollama returned HTTP ${res.status}.`;
+        throw new SummarizeError('provider-error', message, {
           provider: 'ollama',
           status: res.status,
         });

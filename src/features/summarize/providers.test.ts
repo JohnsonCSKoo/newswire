@@ -221,6 +221,92 @@ describe('Ollama provider', () => {
     );
     expect(res.text).toContain('Generate point');
   });
+
+  it('maps 403, 404, network, timeout, and other HTTP errors without leaking response bodies', async () => {
+    const provider = createOllamaProvider();
+
+    const s403 = createTestServices();
+    s403.net.on('http://localhost:11434/api/chat', {
+      status: 403,
+      body: 'secret server body 403',
+    });
+    await expect(
+      provider.generate(
+        { systemPrompt: 'sys', userPrompt: 'usr', model: 'gemma4:e2b' },
+        makeCtx(s403),
+      ),
+    ).rejects.toMatchObject({
+      code: 'provider-error',
+      provider: 'ollama',
+      status: 403,
+      message: 'Ollama is blocking Newswire. Open AI settings and click Setup help.',
+    });
+
+    const s404 = createTestServices();
+    s404.net.on('http://localhost:11434/api/chat', {
+      status: 404,
+      body: { error: 'secret server body 404' },
+    });
+    await expect(
+      provider.generate(
+        { systemPrompt: 'sys', userPrompt: 'usr', model: 'gemma4:e2b' },
+        makeCtx(s404),
+      ),
+    ).rejects.toMatchObject({
+      code: 'provider-error',
+      provider: 'ollama',
+      status: 404,
+      message: 'Ollama does not have the model "gemma4:e2b". Check the model name in AI settings.',
+    });
+
+    const s500 = createTestServices();
+    s500.net.on('http://localhost:11434/api/chat', {
+      status: 500,
+      body: 'internal stack trace',
+    });
+    await expect(
+      provider.generate(
+        { systemPrompt: 'sys', userPrompt: 'usr', model: 'llama3.2' },
+        makeCtx(s500),
+      ),
+    ).rejects.toMatchObject({
+      code: 'provider-error',
+      provider: 'ollama',
+      status: 500,
+      message: 'Ollama returned HTTP 500.',
+    });
+
+    const sNet = createTestServices();
+    sNet.net.on('http://localhost:12345/api/chat', {
+      error: 'network',
+    });
+    await expect(
+      provider.generate(
+        { systemPrompt: 'sys', userPrompt: 'usr', model: 'llama3.2' },
+        makeCtx(sNet, 'http://localhost:12345/'),
+      ),
+    ).rejects.toMatchObject({
+      code: 'network',
+      provider: 'ollama',
+      message:
+        'Newswire could not reach Ollama at http://localhost:12345. Check that Ollama is running.',
+    });
+
+    const sTimeout = createTestServices();
+    sTimeout.net.on('http://localhost:11434/api/chat', {
+      error: 'timeout',
+    });
+    await expect(
+      provider.generate(
+        { systemPrompt: 'sys', userPrompt: 'usr', model: 'llama3.2' },
+        makeCtx(sTimeout),
+      ),
+    ).rejects.toMatchObject({
+      code: 'network',
+      provider: 'ollama',
+      message: 'Ollama took too long to respond. Try a smaller model.',
+    });
+  });
 });
 
 describe('Chrome built-in Summarizer provider', () => {

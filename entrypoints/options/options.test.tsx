@@ -5,6 +5,13 @@ import { ToastHost, clearToasts } from '@ui/design-system';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  OllamaHelp,
+  detectOllamaPlatform,
+  getExtensionOrigin,
+  getOllamaCommands,
+  readExtensionOrigin,
+} from './OllamaHelp';
 import { OptionsApp } from './OptionsApp';
 import { createMemoryOptionsBridge, type OptionsBridge } from './storage-bridge';
 
@@ -376,5 +383,251 @@ describe('OptionsApp', () => {
     clickButtonByText(container, 'Prune cache');
     await flushMicrotasks();
     expect(pruneSpy).toHaveBeenCalled();
+  });
+
+  it('shows Ollama Setup help button only when Ollama is selected and toggles inline panel', async () => {
+    const bridge = createMemoryOptionsBridge();
+    await mount(<OptionsApp bridge={bridge} initialTab="ai" />);
+
+    const findSetupButton = () =>
+      [...container.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Setup help');
+
+    expect(findSetupButton()).toBeUndefined();
+
+    const providerSelect = container.querySelector<HTMLSelectElement>(
+      'select[aria-label="Summary provider"]',
+    );
+    expect(providerSelect).not.toBeNull();
+
+    // Non-Ollama provider does not show the button
+    act(() => {
+      providerSelect!.value = 'openai';
+      providerSelect!.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await flushMicrotasks();
+    expect(findSetupButton()).toBeUndefined();
+
+    // Ollama shows the button and always-visible hint, closed by default
+    act(() => {
+      providerSelect!.value = 'ollama';
+      providerSelect!.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await flushMicrotasks();
+
+    const setupBtn = findSetupButton();
+    expect(setupBtn).toBeDefined();
+    expect(container.textContent).toContain('Ollama blocks extensions until you allow them.');
+    expect(setupBtn!.getAttribute('aria-expanded')).toBe('false');
+    const panelId = setupBtn!.getAttribute('aria-controls');
+    expect(panelId).toBeTruthy();
+    expect(container.querySelector(`#${panelId}`)).toBeNull();
+
+    // Open inline panel above the Model row
+    act(() => {
+      setupBtn!.click();
+    });
+    await flushMicrotasks();
+    expect(setupBtn!.getAttribute('aria-expanded')).toBe('true');
+    const panel = container.querySelector(`#${panelId}`);
+    expect(panel).not.toBeNull();
+    expect(panel!.textContent).toContain('Allow Newswire in Ollama');
+    expect(panel!.textContent).toContain('Quit and reopen Ollama');
+    expect(panel!.textContent).toContain('Finish here');
+
+    const modelInput = container.querySelector('input[aria-label="Model override"]');
+    expect(modelInput).not.toBeNull();
+    expect(
+      panel!.compareDocumentPosition(modelInput!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    // Close panel again
+    act(() => {
+      setupBtn!.click();
+    });
+    await flushMicrotasks();
+    expect(setupBtn!.getAttribute('aria-expanded')).toBe('false');
+    expect(container.querySelector(`#${panelId}`)).toBeNull();
+  });
+
+  it('detects platform and builds exact per-platform commands with extension origin', () => {
+    expect(detectOllamaPlatform('Windows')).toBe('windows');
+    expect(detectOllamaPlatform('Win32')).toBe('windows');
+    expect(detectOllamaPlatform('macOS')).toBe('mac');
+    expect(detectOllamaPlatform('MacIntel')).toBe('mac');
+    expect(detectOllamaPlatform('Linux x86_64')).toBe('linux');
+    expect(detectOllamaPlatform('UnknownOS')).toBe('windows');
+    expect(detectOllamaPlatform('')).toBe('windows');
+
+    expect(getExtensionOrigin('abcdef123456')).toBe('chrome-extension://abcdef123456');
+    expect(getExtensionOrigin('')).toBe('chrome-extension://*');
+    expect(getExtensionOrigin(undefined)).toBe('chrome-extension://*');
+
+    const originalChrome = (globalThis as { chrome?: unknown }).chrome;
+    try {
+      vi.stubGlobal('chrome', { runtime: { id: 'realextid000' } });
+      expect(readExtensionOrigin()).toBe('chrome-extension://realextid000');
+      vi.stubGlobal('chrome', undefined);
+      expect(readExtensionOrigin()).toBe('chrome-extension://*');
+    } finally {
+      vi.stubGlobal('chrome', originalChrome);
+    }
+
+    const originalUad = Object.getOwnPropertyDescriptor(navigator, 'userAgentData');
+    const originalPlatform = Object.getOwnPropertyDescriptor(navigator, 'platform');
+    try {
+      Object.defineProperty(navigator, 'userAgentData', {
+        configurable: true,
+        value: { platform: 'macOS' },
+      });
+      Object.defineProperty(navigator, 'platform', {
+        configurable: true,
+        value: 'Win32',
+      });
+      expect(detectOllamaPlatform()).toBe('mac');
+
+      Object.defineProperty(navigator, 'userAgentData', {
+        configurable: true,
+        value: undefined,
+      });
+      Object.defineProperty(navigator, 'platform', {
+        configurable: true,
+        value: 'Linux x86_64',
+      });
+      expect(detectOllamaPlatform()).toBe('linux');
+    } finally {
+      if (originalUad) Object.defineProperty(navigator, 'userAgentData', originalUad);
+      else delete (navigator as unknown as { userAgentData?: unknown }).userAgentData;
+      if (originalPlatform) Object.defineProperty(navigator, 'platform', originalPlatform);
+    }
+
+    const origin = getExtensionOrigin('testid999');
+    expect(getOllamaCommands('windows', origin)).toEqual([
+      {
+        id: 'win-setx',
+        label: 'Run this in PowerShell:',
+        code: 'setx OLLAMA_ORIGINS "chrome-extension://testid999"',
+        copyLabel: 'Copy Windows PowerShell command',
+      },
+    ]);
+    expect(getOllamaCommands('mac', origin)).toEqual([
+      {
+        id: 'mac-launchctl',
+        label: 'Run this in Terminal:',
+        code: 'launchctl setenv OLLAMA_ORIGINS "chrome-extension://testid999"',
+        copyLabel: 'Copy Mac Terminal command',
+      },
+    ]);
+    const linux = getOllamaCommands('linux', origin);
+    expect(linux.map((s) => s.code)).toEqual([
+      'sudo systemctl edit ollama.service',
+      '[Service]\nEnvironment="OLLAMA_ORIGINS=chrome-extension://testid999"',
+      'sudo systemctl daemon-reload',
+      'sudo systemctl restart ollama',
+    ]);
+    const copyLabels = linux.map((s) => s.copyLabel);
+    expect(new Set(copyLabels).size).toBe(copyLabels.length);
+  });
+
+  it('uses distinct accessible names, handles copy success/failure, and reflects host access state', async () => {
+    const originalClipboard = navigator.clipboard;
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+
+    try {
+      // Not granted state
+      await mount(
+        <OllamaHelp
+          id="ollama-help-test"
+          hostAccessGranted={false}
+          extensionId="ext123"
+          initialPlatform="windows"
+        />,
+      );
+      expect(container.textContent).toContain('click Grant access next to Ollama below.');
+      expect(container.textContent).toContain('setx OLLAMA_ORIGINS "chrome-extension://ext123"');
+      expect(container.textContent).toContain('system tray icon');
+
+      const copyBtn = container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Copy Windows PowerShell command"]',
+      );
+      expect(copyBtn).not.toBeNull();
+
+      await act(async () => {
+        copyBtn!.click();
+      });
+      await flushMicrotasks();
+      expect(writeText).toHaveBeenCalledWith('setx OLLAMA_ORIGINS "chrome-extension://ext123"');
+      expect(copyBtn!.textContent?.trim()).toBe('Copied');
+
+      // Switch to Linux and check distinct accessible names on all 4 copy buttons
+      clickButtonByText(container, 'Linux');
+      await flushMicrotasks();
+      const linuxCopyButtons = [
+        ...container.querySelectorAll<HTMLButtonElement>('.nw-ollama-help__copy-btn'),
+      ];
+      expect(linuxCopyButtons).toHaveLength(4);
+      const labels = linuxCopyButtons.map((b) => b.getAttribute('aria-label'));
+      expect(new Set(labels).size).toBe(4);
+      expect(container.textContent).toContain('The restart command in step 1 restarts Ollama');
+
+      // Switch to Mac and verify clipboard failure fallback selects text without showing "Copied"
+      clickButtonByText(container, 'Mac');
+      await flushMicrotasks();
+      expect(container.textContent).toContain('lost when the Mac restarts');
+      writeText.mockRejectedValueOnce(new Error('Permission denied'));
+
+      const macCopyBtn = container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Copy Mac Terminal command"]',
+      );
+      expect(macCopyBtn).not.toBeNull();
+      await act(async () => {
+        macCopyBtn!.click();
+      });
+      await flushMicrotasks();
+      expect(macCopyBtn!.textContent?.trim()).toBe('Copy');
+      expect(container.textContent).toContain('Press Cmd+C to copy.');
+      expect(window.getSelection()?.toString()).toBe(
+        'launchctl setenv OLLAMA_ORIGINS "chrome-extension://ext123"',
+      );
+
+      // Re-mount with host access granted and check Windows fallback hint
+      act(() => {
+        render(null, container);
+      });
+      await mount(
+        <OllamaHelp
+          id="ollama-help-test"
+          hostAccessGranted={true}
+          extensionId="ext123"
+          initialPlatform="windows"
+        />,
+      );
+      expect(container.textContent).toContain('Access to Ollama is already granted below.');
+      expect(container.textContent).not.toContain('click Grant access next to Ollama below.');
+
+      writeText.mockRejectedValueOnce(new Error('Denied'));
+      const winCopyBtn = container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Copy Windows PowerShell command"]',
+      );
+      await act(async () => {
+        winCopyBtn!.click();
+      });
+      await flushMicrotasks();
+      expect(container.textContent).toContain('Press Ctrl+C to copy.');
+      const link = container.querySelector<HTMLAnchorElement>('a.nw-ollama-help__link');
+      expect(link?.getAttribute('href')).toBe(
+        'https://github.com/JohnsonCSKoo/newswire/blob/main/docs/OLLAMA.md',
+      );
+      expect(link?.getAttribute('target')).toBe('_blank');
+      expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
+    } finally {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: originalClipboard,
+      });
+    }
   });
 });

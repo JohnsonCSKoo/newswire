@@ -11,7 +11,8 @@ import {
 } from '@features/summarize/permissions';
 import { PROVIDER_META, PROVIDER_ORDER } from '@features/summarize/providers';
 import { Button, Card, Select, Tag, Toggle, pushToast } from '@ui/design-system';
-import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
+import { useCallback, useEffect, useId, useMemo, useState } from 'preact/hooks';
+import { OllamaHelp } from './OllamaHelp';
 import type { OptionsBridge } from './storage-bridge';
 
 export interface AiPanelProps {
@@ -37,6 +38,8 @@ export function AiPanel({ bridge, settings, secrets, onUpdateField, onSaveSecret
   const [customBaseUrl, setCustomBaseUrl] = useState<string>(
     ai.ollamaBaseUrl || DEFAULT_OLLAMA_BASE_URL,
   );
+  const [showOllamaHelp, setShowOllamaHelp] = useState(false);
+  const ollamaHelpId = `nw-ollama-help-${useId()}`;
 
   useEffect(() => {
     setApiKeyDrafts({ ...secrets.apiKeys });
@@ -151,6 +154,28 @@ export function AiPanel({ bridge, settings, secrets, onUpdateField, onSaveSecret
           />
         </div>
 
+        {activeProvider === 'ollama' ? (
+          <>
+            <div class="nw-setting-row nw-opt-ollama-help-bar">
+              <div class="nw-setting-info">
+                <span class="nw-setting-hint">Ollama blocks extensions until you allow them.</span>
+              </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-expanded={showOllamaHelp}
+                aria-controls={ollamaHelpId}
+                onClick={() => setShowOllamaHelp((open) => !open)}
+              >
+                Setup help
+              </Button>
+            </div>
+            {showOllamaHelp ? (
+              <OllamaHelp id={ollamaHelpId} hostAccessGranted={Boolean(permStatus.ollama)} />
+            ) : null}
+          </>
+        ) : null}
+
         {activeProvider && activeMeta ? (
           <>
             <div class="nw-setting-row">
@@ -180,9 +205,7 @@ export function AiPanel({ bridge, settings, secrets, onUpdateField, onSaveSecret
               <div class="nw-setting-row">
                 <div class="nw-setting-info">
                   <span class="nw-setting-label">Base URL</span>
-                  <span class="nw-setting-hint">
-                    Local Ollama or OpenAI-compatible endpoint URL.
-                  </span>
+                  <span class="nw-setting-hint">Address of your Ollama server.</span>
                 </div>
                 <input
                   type="url"

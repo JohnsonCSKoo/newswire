@@ -172,11 +172,39 @@ Voice: plain, specific, dry. Nouns in headings. Verb + object on buttons. Settin
 | Offline    | `Cache article bodies`                                                                                 | `Requests host access to extract linked pages.`                                        |
 | Offline    | `Respect metered connections`                                                                          | `Skips background downloads when Save-Data is active.`                                 |
 | AI         | `Summary provider` (`Off`, `Chrome built-in`, `OpenAI`, `Anthropic`, `Google`, `OpenRouter`, `Ollama`) | `Runs on this device using Chrome's built-in model. Nothing is sent over the network.` |
+| AI         | `Setup help` (button, Ollama only)                                                                     | `Ollama blocks extensions until you allow them.`                                       |
 | AI         | `API key`                                                                                              | `Stored in local storage only; never synced or exported.`                              |
 | AI         | `Auto-summarize` (`Off`, `On demand`, `On open`)                                                       |                                                                                        |
 | Filters    | `Mute and highlight rules`                                                                             | `Collapsed items stay expandable in place.`                                            |
 | Shortcuts  | `Keyboard bindings`                                                                                    | `Click a chord to rebind; Escape cancels.`                                             |
 | Backup     | `Export settings` / `Import settings` / `Reset all settings`                                           | `API keys are excluded from exports.`                                                  |
+
+### Ollama Setup Help (inline, shown when Ollama is selected)
+
+- **Toggle button:** `Setup help`
+- **Hint:** `Ollama blocks extensions until you allow them.`
+- **Platform tabs:** `Windows`, `Mac`, `Linux`
+- **Step 1:** `Allow Newswire in Ollama`
+  - Windows label: `Run this in PowerShell:` · Copy label: `Copy Windows PowerShell command`
+  - Mac label: `Run this in Terminal:` · Copy label: `Copy Mac Terminal command`
+  - Linux labels: `Open the service override file:`, `Add these lines and save:`, `Reload systemd:`, `Restart Ollama:`
+  - Linux copy labels: `Copy systemctl edit command`, `Copy systemd Environment lines`, `Copy daemon-reload command`, `Copy Ollama restart command`
+  - Copy button states: `Copy`, `Copied` · Fallback hints: `Press Ctrl+C to copy.`, `Press Cmd+C to copy.`
+  - Comma note: `If OLLAMA_ORIGINS is already set, add this after a comma instead of replacing it.`
+- **Step 2:** `Quit and reopen Ollama`
+  - Windows: `Quit Ollama from its system tray icon, then open it again from the Start menu. Closing the window is not enough.`
+  - Mac: `Quit and reopen Ollama. This setting is lost when the Mac restarts, so run it again after restarting.`
+  - Linux: `The restart command in step 1 restarts Ollama with the new setting.`
+- **Step 3:** `Finish here`
+  - Not granted: `Enter the model name as ollama list shows it (for example gemma4:e2b; blank uses llama3.2), then click Grant access next to Ollama below.`
+  - Granted: `Enter the model name as ollama list shows it (for example gemma4:e2b; blank uses llama3.2). Access to Ollama is already granted below.`
+- **Link:** `Full guide and troubleshooting`
+- **Error messages:**
+  - HTTP 403: `Ollama is blocking Newswire. Open AI settings and click Setup help.`
+  - HTTP 404: `Ollama does not have the model "<name>". Check the model name in AI settings.`
+  - Network error: `Newswire could not reach Ollama at <address>. Check that Ollama is running.`
+  - Timeout: `Ollama took too long to respond. Try a smaller model.`
+  - Other HTTP status: `Ollama returned HTTP <status>.`
 
 ### Live Preview Pane
 
