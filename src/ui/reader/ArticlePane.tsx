@@ -29,6 +29,7 @@ import {
   SplitIcon,
 } from '@ui/design-system';
 import { formatThreadRelativeTime } from '@ui/thread';
+import { formatPublishedDate } from './format-date';
 import { AccessPrompt } from './AccessPrompt';
 import { NonArticleView } from './NonArticleView';
 import { getTextPostStats, type TextPost } from './post-pane';
@@ -685,7 +686,9 @@ export function ArticlePane({
                     <div class="nw-reader-byline">
                       {doc.siteName ? <span>{doc.siteName}</span> : null}
                       {doc.byline ? <span>{doc.byline}</span> : null}
-                      {doc.publishedTime ? <span>{doc.publishedTime}</span> : null}
+                      {doc.publishedTime ? (
+                        <span>{formatPublishedDate(doc.publishedTime)}</span>
+                      ) : null}
                     </div>
                   </header>
                 ) : null}
