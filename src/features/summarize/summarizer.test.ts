@@ -7,6 +7,7 @@ import {
   SummarizeError,
   createSummarizeJobHandler,
   createSummarizer,
+  resolveThreadDetailMode,
 } from './index';
 
 function makeArticle(overrides?: Partial<ArticleDoc>): ArticleDoc {
@@ -305,14 +306,189 @@ describe('createSummarizer', () => {
     expect(summary.tokensOut).toBe(95);
     expect(summary.points).toEqual([
       {
-        text: 'Lock-free design improves throughput [10].',
+        text: 'Lock-free design improves throughput.',
         citations: [{ commentId: 10 }],
       },
       {
-        text: 'Memory overhead remains a concern [20].',
+        text: 'Memory overhead remains a concern.',
         citations: [{ commentId: 20 }],
       },
     ]);
+  });
+
+  it('selects auto/quick/full thread detail and treats small single-call threads as full', async () => {
+    expect(resolveThreadDetailMode('ollama', 'auto')).toBe('quick');
+    expect(resolveThreadDetailMode('llamacpp', 'auto')).toBe('quick');
+    expect(resolveThreadDetailMode('custom', 'auto')).toBe('quick');
+    expect(resolveThreadDetailMode('chrome-builtin', 'auto')).toBe('quick');
+    expect(resolveThreadDetailMode('openai', 'auto')).toBe('full');
+    expect(resolveThreadDetailMode('anthropic', 'auto')).toBe('full');
+    expect(resolveThreadDetailMode('ollama', 'full')).toBe('full');
+    expect(resolveThreadDetailMode('openai', 'quick')).toBe('quick');
+    expect(resolveThreadDetailMode('ollama', 'quick', 'full')).toBe('full');
+
+    const s = createTestServices();
+    await s.platform.permissions.request({ origins: ['http://localhost:11434/*'] });
+    s.net.on('http://localhost:11434/api/chat', {
+      body: {
+        model: 'gemma4:e2b',
+        message: { role: 'assistant', content: '{"points":[{"text":"Quick point"}]}' },
+      },
+    });
+
+    // Small thread fits in one call -> counts as 'full' even on local auto.
+    const smallThread = makeThread([
+      makeComment(1, 0, 500, '<p>Short comment A</p>'),
+      makeComment(2, 0, 500, '<p>Short comment B</p>'),
+    ]);
+    const summarizer = createSummarizer(s, { aiSettings: { provider: 'ollama' } });
+    const smallSummary = await summarizer.summarize({
+      targetKind: 'thread',
+      targetId: '500',
+      kind: 'tldr',
+      thread: smallThread,
+    });
+    expect(smallSummary.mode).toBe('full');
+    expect(smallSummary.coverage).toEqual({ included: 2, total: 2 });
+
+    // Huge thread on local auto -> one call, 'quick' mode with partial coverage.
+    const bigComments = Array.from({ length: 120 }, (_, i) =>
+      makeComment(i + 1, 0, 500, `<p>${'long discussion text '.repeat(20)}</p>`),
+    );
+    const bigSummary = await summarizer.summarize({
+      targetKind: 'thread',
+      targetId: '501',
+      kind: 'tldr',
+      thread: makeThread(bigComments),
+    });
+    expect(bigSummary.mode).toBe('quick');
+    expect(bigSummary.coverage!.included).toBeLessThan(120);
+    expect(bigSummary.coverage!.total).toBe(120);
+  });
+
+  it('retries a bad map part once, skips it if still bad, fails if all fail, and never swallows network errors', async () => {
+    const filler = 'allocator benchmark details '.repeat(25);
+    const thread = makeThread([
+      makeComment(10, 0, 500, `<p>Root A: ${filler}</p>`),
+      makeComment(11, 1, 10, `<p>Reply A1: ${filler}</p>`),
+      makeComment(20, 0, 500, `<p>Root B: ${filler}</p>`),
+      makeComment(21, 1, 20, `<p>Reply B1: ${filler}</p>`),
+    ]);
+
+    // Case 1: Part 1 fails twice (skipped), Part 2 succeeds, reduce succeeds.
+    const s1 = createTestServices();
+    await s1.storage.settings.setSecrets({ apiKeys: { openai: 'sk-test' } });
+    await s1.platform.permissions.request({ origins: ['https://api.openai.com/*'] });
+    let call = 0;
+    s1.net.on(`${OPENAI_BASE_URL}/chat/completions`, () => {
+      call += 1;
+      if (call <= 2) return { status: 500, body: 'boom' };
+      return {
+        body: {
+          model: 'gpt-4o-mini',
+          choices: [{ message: { content: '{"points":[{"text":"Part 2 ok [20]"}]}' } }],
+        },
+      };
+    });
+    const sum1 = await createSummarizer(s1, {
+      aiSettings: { provider: 'openai' },
+      maxTokensPerChunk: 380,
+    }).summarize({ targetKind: 'thread', targetId: '500', kind: 'tldr', thread });
+    expect(sum1.coverage).toEqual({ included: 2, total: 4 });
+    expect(s1.net.calls).toHaveLength(4); // 2 bad + 1 good + 1 reduce
+
+    // Case 2: Every part fails -> rejects.
+    const s2 = createTestServices();
+    await s2.storage.settings.setSecrets({ apiKeys: { openai: 'sk-test' } });
+    await s2.platform.permissions.request({ origins: ['https://api.openai.com/*'] });
+    s2.net.on(`${OPENAI_BASE_URL}/chat/completions`, { status: 500, body: 'boom' });
+    await expect(
+      createSummarizer(s2, {
+        aiSettings: { provider: 'openai' },
+        maxTokensPerChunk: 380,
+      }).summarize({ targetKind: 'thread', targetId: '500', kind: 'tldr', thread }),
+    ).rejects.toMatchObject({ code: 'provider-error' });
+
+    // Case 3: Network error is never retried or swallowed.
+    const s3 = createTestServices();
+    await s3.storage.settings.setSecrets({ apiKeys: { openai: 'sk-test' } });
+    await s3.platform.permissions.request({ origins: ['https://api.openai.com/*'] });
+    s3.net.on(`${OPENAI_BASE_URL}/chat/completions`, { error: 'network' });
+    await expect(
+      createSummarizer(s3, {
+        aiSettings: { provider: 'openai' },
+        maxTokensPerChunk: 380,
+      }).summarize({ targetKind: 'thread', targetId: '500', kind: 'tldr', thread }),
+    ).rejects.toMatchObject({ code: 'network' });
+    expect(s3.net.calls).toHaveLength(1);
+  });
+
+  it('splits long articles for local providers and keeps cloud articles in one call', async () => {
+    const para = 'detailed systems engineering paragraph '.repeat(340); // ~3,315 tokens each
+    const longText = Array.from({ length: 14 }, (_, i) => `Section ${i + 1}: ${para}`).join('\n\n');
+
+    const sLocal = createTestServices();
+    await sLocal.platform.permissions.request({ origins: ['http://localhost:11434/*'] });
+    sLocal.net.on('http://localhost:11434/api/chat', {
+      body: {
+        model: 'gemma4:e2b',
+        message: { role: 'assistant', content: '{"summary":"Part sum","points":[{"text":"Key"}]}' },
+      },
+    });
+    const localSum = await createSummarizer(sLocal, {
+      aiSettings: { provider: 'ollama' },
+    }).summarize({
+      targetKind: 'article',
+      targetId: 'long-1',
+      kind: 'tldr',
+      article: makeArticle({ text: longText, blocks: [] }),
+    });
+    expect(sLocal.net.calls.length).toBeGreaterThan(2);
+    expect(sLocal.net.calls.length).toBeLessThanOrEqual(13); // up to 12 map + 1 reduce
+    expect(localSum.text).toContain('12 parts');
+
+    const sCloud = createTestServices();
+    await sCloud.storage.settings.setSecrets({ apiKeys: { openai: 'sk-test' } });
+    await sCloud.platform.permissions.request({ origins: ['https://api.openai.com/*'] });
+    sCloud.net.on(`${OPENAI_BASE_URL}/chat/completions`, {
+      body: {
+        model: 'gpt-4o-mini',
+        choices: [{ message: { content: '{"summary":"One call","points":[{"text":"All"}]}' } }],
+      },
+    });
+    await createSummarizer(sCloud, {
+      aiSettings: { provider: 'openai' },
+    }).summarize({
+      targetKind: 'article',
+      targetId: 'long-1',
+      kind: 'tldr',
+      article: makeArticle({ text: longText, blocks: [] }),
+    });
+    expect(sCloud.net.calls).toHaveLength(1);
+  });
+
+  it('reads old v1 cached summaries via cached() without calling provider or network', async () => {
+    const s = createTestServices();
+    await s.storage.summaries.put({
+      key: 'thread:500:tldr:ollama:llama3.2:v1:oldhash',
+      targetKind: 'thread',
+      targetId: '500',
+      kind: 'tldr',
+      provider: 'ollama',
+      model: 'llama3.2',
+      promptVersion: 'v1',
+      contentHash: 'oldhash',
+      text: 'Old cached summary',
+      createdAt: 1_700_000_000_000,
+    });
+    const summarizer = createSummarizer(s, { aiSettings: { provider: 'off' } });
+    const found = await summarizer.cached({
+      targetKind: 'thread',
+      targetId: '500',
+      kind: 'tldr',
+    });
+    expect(found?.text).toBe('Old cached summary');
+    expect(s.net.calls).toHaveLength(0);
   });
 
   it('executes summarize jobs via createSummarizeJobHandler', async () => {

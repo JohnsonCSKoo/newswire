@@ -37,9 +37,11 @@ npm run build
 3. Click **Load unpacked**.
 4. Select `.output/chrome-mv3`.
 
-## Summaries with Ollama
+## Summaries with local models
 
-Ollama blocks requests from browser extensions by default, so you need to set one environment variable and restart Ollama before Newswire can use it. See [docs/OLLAMA.md](docs/OLLAMA.md) for setup steps and troubleshooting.
+Ollama blocks requests from browser extensions by default, so you need to set one environment variable and restart Ollama before Newswire can use it. See [docs/OLLAMA.md](docs/OLLAMA.md) for Ollama setup, and [docs/LOCAL-MODELS.md](docs/LOCAL-MODELS.md) for `llama.cpp` and other OpenAI-compatible servers.
+
+Large threads use a quick single-call summary by default on local models, with a **Summarize more** button to run a full split-and-merge summary.
 
 ## Development
 

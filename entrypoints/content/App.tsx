@@ -205,6 +205,12 @@ export function App({
   const [threadSummaryOpen, setThreadSummaryOpen] = useState(false);
   const [articleSummaryOpen, setArticleSummaryOpen] = useState(false);
   const [highlightedCommentId, setHighlightedCommentId] = useState<ItemId | null>(null);
+  const [summaryAutoOpenMap, setSummaryAutoOpenMap] = useState<Record<string, boolean>>({});
+  const summaryMapRef = useRef(summaryMap);
+  summaryMapRef.current = summaryMap;
+  /** Summaries belonging to the story on screen; late lookups for other stories stay closed. */
+  const visibleSummaryKeysRef = useRef<Set<string>>(new Set());
+  const dismissedSummaryRef = useRef<Set<string>>(new Set());
 
   const pageStoryIds = useMemo(
     () => parsed.feed?.stories.map((s) => s.id) ?? (parsed.thread ? [parsed.thread.story.id] : []),
@@ -389,11 +395,18 @@ export function App({
   const inFlightSummariesRef = useRef<Set<string>>(new Set());
 
   const fetchSummary = useCallback(
-    async (targetKind: 'article' | 'thread', targetId: string, refresh = false) => {
+    async (
+      targetKind: 'article' | 'thread',
+      targetId: string,
+      opts?: boolean | { refresh?: boolean; detail?: 'full' },
+    ) => {
       if (!aiConfigured) return;
+      const refresh = typeof opts === 'boolean' ? opts : Boolean(opts?.refresh);
+      const detail = typeof opts === 'boolean' ? undefined : opts?.detail;
       const key = `${targetKind}:${targetId}`;
       if (inFlightSummariesRef.current.has(key)) return;
       inFlightSummariesRef.current.add(key);
+      setSummaryAutoOpenMap((prev) => (prev[key] ? { ...prev, [key]: false } : prev));
       setSummaryMap((prev) => ({
         ...prev,
         [key]: { loading: true, summary: prev[key]?.summary ?? null, error: null },
@@ -404,6 +417,7 @@ export function App({
           targetId,
           kind: 'tldr',
           ...(refresh ? { refresh: true } : {}),
+          ...(detail ? { detail } : {}),
         });
         if (!summary) {
           setSummaryMap((prev) => ({
@@ -436,6 +450,82 @@ export function App({
     [aiConfigured, client],
   );
 
+  const checkCachedSummary = useCallback(
+    async (targetKind: 'article' | 'thread', targetId: string, inlineStoryId?: ItemId) => {
+      if (!settingsReady || !effective.settings.ai.showSavedSummaries) return;
+      const { useArticleSummary, useThreadSummary } = effective.settings.ai;
+      if (!(targetKind === 'thread' ? useThreadSummary : useArticleSummary)) return;
+      const key = `${targetKind}:${targetId}`;
+      try {
+        if (!summaryMapRef.current[key]?.summary) {
+          const cached = await client.sendMessage('summary.cached', {
+            targetKind,
+            targetId,
+            kind: 'tldr',
+          });
+          if (
+            !cached ||
+            typeof cached !== 'object' ||
+            typeof cached.text !== 'string' ||
+            typeof cached.provider !== 'string'
+          ) {
+            return;
+          }
+          setSummaryMap((prev) =>
+            prev[key]?.summary || prev[key]?.loading
+              ? prev
+              : { ...prev, [key]: { loading: false, summary: cached, error: null } },
+          );
+        }
+        if (dismissedSummaryRef.current.has(key)) return;
+        if (inlineStoryId === undefined && !visibleSummaryKeysRef.current.has(key)) return;
+        setSummaryAutoOpenMap((prev) => ({ ...prev, [key]: true }));
+        if (inlineStoryId !== undefined) {
+          setInlineSummaryOpen((prev) => ({ ...prev, [inlineStoryId]: true }));
+        } else if (targetKind === 'thread') {
+          setThreadSummaryOpen(true);
+        } else {
+          setArticleSummaryOpen(true);
+        }
+      } catch {
+        // Cached lookup is best-effort and never surfaces errors.
+      }
+    },
+    [client, effective.settings.ai, settingsReady],
+  );
+
+  const shownStory = splitStory ?? parsed.thread?.story;
+  visibleSummaryKeysRef.current = new Set(
+    shownStory
+      ? [`thread:${shownStory.id}`, `article:${shownStory.url || String(shownStory.id)}`]
+      : [],
+  );
+
+  // Auto-open saved summaries when a thread or split view is opened (never for feed rows).
+  useEffect(() => {
+    if (!settingsReady || !effective.settings.ai.showSavedSummaries) return;
+    if (parsed.kind === 'item' && parsed.thread) {
+      void checkCachedSummary('thread', String(parsed.thread.story.id));
+      if (threadSplitOpen && parsed.thread.story.url) {
+        void checkCachedSummary('article', parsed.thread.story.url);
+      }
+    }
+    if (splitStory) {
+      void checkCachedSummary('thread', String(splitStory.id));
+      if (splitStory.url) {
+        void checkCachedSummary('article', splitStory.url);
+      }
+    }
+  }, [
+    checkCachedSummary,
+    effective.settings.ai.showSavedSummaries,
+    parsed.kind,
+    parsed.thread,
+    settingsReady,
+    splitStory,
+    threadSplitOpen,
+  ]);
+
   // Feed actions
   const handleMarkStoryRead = useCallback(
     (story: Story) => {
@@ -464,8 +554,10 @@ export function App({
       if (open) return;
       handleMarkStoryRead(story);
       if (story.url && canReadInline(story)) void loadArticle(story.url, story.id);
+      void checkCachedSummary('article', story.url || String(story.id), story.id);
     },
     [
+      checkCachedSummary,
       effective.settings.layout.inlineReaderAccordion,
       expandedInlineIds,
       handleMarkStoryRead,
@@ -967,13 +1059,20 @@ export function App({
         summaryError={sumState?.error ?? null}
         summaryRequested={Boolean(sumState)}
         summaryConfigured={aiConfigured}
+        summaryAutoOpened={Boolean(summaryAutoOpenMap[sumKey])}
         onConfigureSummary={() => client.openOptionsPage()}
         showSummary={showSum}
         onToggleSummary={() => {
           const nextOpen = !showSum;
           setInlineSummaryOpen((prev) => ({ ...prev, [story.id]: nextOpen }));
-          if (nextOpen && aiConfigured && !sumState?.summary && !sumState?.loading) {
-            void fetchSummary('article', url || String(story.id));
+          setSummaryAutoOpenMap((prev) => (prev[sumKey] ? { ...prev, [sumKey]: false } : prev));
+          if (!nextOpen) {
+            dismissedSummaryRef.current.add(sumKey);
+          } else {
+            dismissedSummaryRef.current.delete(sumKey);
+            if (aiConfigured && !sumState?.summary && !sumState?.loading) {
+              void fetchSummary('article', url || String(story.id));
+            }
           }
         }}
         onRefreshSummary={() => {
@@ -1037,10 +1136,20 @@ export function App({
         : () => {
             const next = !articleSummaryOpen;
             setArticleSummaryOpen(next);
-            if (next && aiConfigured && !artSumState?.summary && !artSumState?.loading) {
-              void fetchSummary('article', url || String(story.id));
+            setSummaryAutoOpenMap((prev) =>
+              prev[artSumKey] ? { ...prev, [artSumKey]: false } : prev,
+            );
+            if (!next) {
+              dismissedSummaryRef.current.add(artSumKey);
+            } else {
+              dismissedSummaryRef.current.delete(artSumKey);
+              if (aiConfigured && !artSumState?.summary && !artSumState?.loading) {
+                void fetchSummary('article', url || String(story.id));
+              }
             }
           },
+      hasSummary: Boolean(artSumState?.summary),
+      summaryOpen: articleSummaryOpen,
       // Only while the panel is open, so a hidden one can be reopened mid-request.
       summaryLoading: articleSummaryOpen && Boolean(artSumState?.loading),
       summarySlot: articleSummaryOpen ? (
@@ -1051,13 +1160,17 @@ export function App({
           error={artSumState?.error ?? null}
           requested={Boolean(artSumState)}
           configured={aiConfigured}
+          autoOpened={Boolean(summaryAutoOpenMap[artSumKey])}
           onConfigure={() => client.openOptionsPage()}
           onRefresh={() => {
             if (aiConfigured && !artSumState?.loading) {
               void fetchSummary('article', url || String(story.id), true);
             }
           }}
-          onClose={() => setArticleSummaryOpen(false)}
+          onClose={() => {
+            dismissedSummaryRef.current.add(artSumKey);
+            setArticleSummaryOpen(false);
+          }}
           title="Article summary"
         />
       ) : null,
@@ -1068,6 +1181,7 @@ export function App({
     const storyId = thread.story.id;
     const threadSumKey = `thread:${storyId}`;
     const threadSumState = summaryMap[threadSumKey];
+    const currentCommentCount = thread.comments.filter((c) => !c.deleted && !c.dead).length;
 
     return (
       <>
@@ -1080,13 +1194,23 @@ export function App({
               error={threadSumState?.error ?? null}
               requested={Boolean(threadSumState)}
               configured={aiConfigured}
+              autoOpened={Boolean(summaryAutoOpenMap[threadSumKey])}
+              currentCommentCount={currentCommentCount}
               onConfigure={() => client.openOptionsPage()}
               onRefresh={() => {
                 if (aiConfigured && !threadSumState?.loading) {
                   void fetchSummary('thread', String(storyId), true);
                 }
               }}
-              onClose={() => setThreadSummaryOpen(false)}
+              onSummarizeMore={() => {
+                if (aiConfigured && !threadSumState?.loading) {
+                  void fetchSummary('thread', String(storyId), { detail: 'full' });
+                }
+              }}
+              onClose={() => {
+                dismissedSummaryRef.current.add(threadSumKey);
+                setThreadSummaryOpen(false);
+              }}
               onJumpToComment={(cid) => setHighlightedCommentId(cid)}
               title="Thread summary"
             />
@@ -1117,12 +1241,23 @@ export function App({
             !effective.settings.ai.useThreadSummary
               ? undefined
               : () => {
-                  setThreadSummaryOpen(true);
-                  if (aiConfigured && !threadSumState?.summary && !threadSumState?.loading) {
-                    void fetchSummary('thread', String(storyId));
+                  const next = !threadSummaryOpen;
+                  setThreadSummaryOpen(next);
+                  setSummaryAutoOpenMap((prev) =>
+                    prev[threadSumKey] ? { ...prev, [threadSumKey]: false } : prev,
+                  );
+                  if (!next) {
+                    dismissedSummaryRef.current.add(threadSumKey);
+                  } else {
+                    dismissedSummaryRef.current.delete(threadSumKey);
+                    if (aiConfigured && !threadSumState?.summary && !threadSumState?.loading) {
+                      void fetchSummary('thread', String(storyId));
+                    }
                   }
                 }
           }
+          hasSummary={Boolean(threadSumState?.summary)}
+          summaryOpen={threadSummaryOpen}
           summaryLoading={threadSummaryOpen && Boolean(threadSumState?.loading)}
           onTogglePin={handleTogglePin}
           onToggleSave={handleToggleSave}

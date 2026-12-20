@@ -912,6 +912,30 @@ body {
   outline-offset: var(--nw-focus-offset, 2px);
 }
 
+.nw-ollama-help__examples {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: var(--nw-text-xs);
+  color: var(--nw-text-muted);
+}
+
+.nw-opt-inline-error {
+  color: var(--nw-danger);
+}
+
+.nw-opt-inline-warning {
+  color: var(--nw-accent);
+}
+
+.nw-opt-model-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .nw-opt-filter-form {
   display: flex;
   align-items: flex-end;

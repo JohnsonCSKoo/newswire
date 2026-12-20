@@ -4,6 +4,7 @@
  */
 
 import type {
+  AiProviderId,
   EpochMs,
   Preset,
   PresetExport,
@@ -266,12 +267,12 @@ export function importSettings(input: string | unknown, now: EpochMs = 0): Resul
 
   // A shared file must not decide where the user's reading gets sent.
   const { ai } = validated.value.overrides;
-  const ollamaWarnings: SettingsIssue[] = [];
+  const addressWarnings: SettingsIssue[] = [];
   if (
     ai?.ollamaBaseUrl &&
     !/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/?$/i.test(ai.ollamaBaseUrl)
   ) {
-    ollamaWarnings.push(
+    addressWarnings.push(
       issue(
         'invalid-value',
         'ai.ollamaBaseUrl',
@@ -281,6 +282,18 @@ export function importSettings(input: string | unknown, now: EpochMs = 0): Resul
     delete ai.ollamaBaseUrl;
   }
 
+  for (const [id, url] of Object.entries(ai?.baseUrls ?? {})) {
+    if (!url || /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/|$)/i.test(url)) continue;
+    addressWarnings.push(
+      issue(
+        'invalid-value',
+        `ai.baseUrls.${id}`,
+        `Server address "${url}" was not imported. Enter it yourself if you trust it.`,
+      ),
+    );
+    delete ai!.baseUrls![id as AiProviderId];
+  }
+
   const migrationWarnings = migrated.warnings.map((msg) => issue('corrupt', 'settings', msg));
-  return ok(validated.value, [...ollamaWarnings, ...migrationWarnings, ...validated.warnings]);
+  return ok(validated.value, [...addressWarnings, ...migrationWarnings, ...validated.warnings]);
 }

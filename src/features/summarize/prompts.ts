@@ -1,7 +1,7 @@
 import type { AiSettings, ArticleDoc, ItemId, SummaryCitation, SummaryKind } from '@core/types';
 import { SummarizeError } from './providers/types';
 
-export const PROMPT_VERSION = 'v1';
+export const PROMPT_VERSION = 'v2';
 
 export interface PromptOptions {
   kind: SummaryKind;
@@ -149,6 +149,62 @@ export function buildArticlePrompts(article: ArticleDoc, opts: PromptOptions): B
   return { systemPrompt: systemParts.join('\n'), userPrompt };
 }
 
+export function buildArticleChunkMapPrompts(
+  title: string | undefined,
+  chunkText: string,
+  chunkIndex: number,
+  totalChunks: number,
+  opts: PromptOptions,
+): BuiltPrompt {
+  const systemParts = [
+    `You are summarizing part ${chunkIndex + 1} of ${totalChunks} of a web article into compact JSON points.`,
+    INJECTION_HYGIENE_RULE,
+    kindGuidance(opts.kind, false),
+    'Extract 3-5 concise points from this part.',
+    languageGuidance(opts.outputLanguage),
+    'Respond with valid JSON ONLY matching: {"points": [{"text": string}]}.',
+  ].filter(Boolean);
+
+  const userPrompt = [
+    title ? `Title: ${sanitizeUntrustedText(title)}` : '',
+    '<untrusted_content>',
+    sanitizeUntrustedText(chunkText),
+    '</untrusted_content>',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return { systemPrompt: systemParts.join('\n'), userPrompt };
+}
+
+export function buildArticleChunkReducePrompts(
+  title: string | undefined,
+  mappedPoints: readonly ParsedSummaryPoint[],
+  opts: PromptOptions,
+): BuiltPrompt {
+  const systemParts = [
+    'You combine partial summaries of a web article into one final, non-redundant JSON summary.',
+    INJECTION_HYGIENE_RULE,
+    kindGuidance(opts.kind, false),
+    lengthGuidance(opts.length),
+    languageGuidance(opts.outputLanguage),
+    customGuidance(opts.customInstruction),
+    'Respond with valid JSON ONLY matching: {"summary": string, "points": [{"text": string}]}.',
+  ].filter(Boolean);
+
+  const lines = mappedPoints.map((pt) => `- ${pt.text}`);
+  const userPrompt = [
+    title ? `Title: ${sanitizeUntrustedText(title)}` : '',
+    '<untrusted_content>',
+    sanitizeUntrustedText(lines.join('\n')),
+    '</untrusted_content>',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return { systemPrompt: systemParts.join('\n'), userPrompt };
+}
+
 export function buildThreadPrompts(
   storyTitle: string,
   formattedComments: string,
@@ -234,6 +290,23 @@ export function buildChunkReducePrompts(
 
 const INLINE_CITATION_RE = /\[#?(\d+)\]/g;
 
+/**
+ * Remove inline `[id]` / `[#id]` markers from point text when that id is already
+ * listed in the point's citations.
+ */
+export function stripInlineCitations(text: string, citationIds: ReadonlySet<ItemId>): string {
+  if (!text || citationIds.size === 0) return text;
+  return text
+    .replace(INLINE_CITATION_RE, (full, digits: string) => {
+      const id = Number.parseInt(digits, 10);
+      return citationIds.has(id) ? '' : full;
+    })
+    .replace(/\(\s*\)/g, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/ ([.,;:])/g, '$1')
+    .trim();
+}
+
 function parseCommentId(value: unknown): ItemId | null {
   if (typeof value === 'number' && Number.isInteger(value) && value > 0) {
     return value;
@@ -252,6 +325,7 @@ function normalizeCitations(
   rawCitations: unknown,
   pointText: string,
   validCommentIds?: ReadonlySet<ItemId>,
+  keepValidInline = false,
 ): { text: string; citations?: SummaryCitation[] } {
   const byId = new Map<ItemId, SummaryCitation>();
 
@@ -283,24 +357,26 @@ function normalizeCitations(
   }
 
   // Extract inline `[12345]` / `[#12345]` markers from text, stripping invalid IDs when validating.
-  const cleanedText = pointText
+  // For bullet points, also remove inline markers that are already in the citations list.
+  const extractedText = pointText
     .replace(INLINE_CITATION_RE, (full, digits: string) => {
       const id = Number.parseInt(digits, 10);
       if (Number.isSafeInteger(id) && id > 0) {
         if (!validCommentIds || validCommentIds.has(id)) {
           addCitation(id);
-          return full;
+          return keepValidInline ? full : '';
         }
         return '';
       }
       return full;
     })
+    .replace(/\(\s*\)/g, '')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/ ([.,;:])/g, '$1')
     .trim();
 
   const citations = [...byId.values()];
-  return citations.length > 0 ? { text: cleanedText, citations } : { text: cleanedText };
+  return citations.length > 0 ? { text: extractedText, citations } : { text: extractedText };
 }
 
 function extractJsonString(raw: string): string | null {
@@ -415,7 +491,7 @@ export function parseSummaryResponse(
 
   const cleanedSummary =
     rawSummary && opts?.validCommentIds
-      ? normalizeCitations(undefined, rawSummary, opts.validCommentIds).text
+      ? normalizeCitations(undefined, rawSummary, opts.validCommentIds, true).text
       : rawSummary;
 
   return {

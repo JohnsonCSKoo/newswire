@@ -103,6 +103,7 @@ export interface SummarizeRequest {
   thread?: Thread;
   subtreeRootId?: ItemId;
   refresh?: boolean;
+  detail?: 'full';
   signal?: AbortSignal;
   onProgress?: (text: string) => void;
 }

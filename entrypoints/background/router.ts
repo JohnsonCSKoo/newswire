@@ -51,6 +51,7 @@ const OFFSCREEN_FORWARDED_TYPES: ReadonlySet<RequestType> = new Set<RequestType>
   'job.pump',
   'article.preflight',
   'summary.get',
+  'summary.cached',
   'feed.prefetch',
   'cache.plan.start',
   'cache.plan.status',

@@ -6,14 +6,21 @@ import {
   OPENAI_BASE_URL,
   OPENROUTER_BASE_URL,
   SummarizeError,
+  computeOllamaNumCtx,
   createAnthropicProvider,
   createChromeAiProvider,
+  createCustomServerProvider,
+  createLlamaCppProvider,
   createOllamaProvider,
   createOpenAiCompatProvider,
   createOpenAiProvider,
   createOpenRouterProvider,
+  fetchOpenAiModels,
   getProviderOriginPermission,
   hasProviderPermission,
+  isUnencryptedRemoteUrl,
+  normalizeOpenAiBaseUrl,
+  validateServerBaseUrl,
   type ChromeAiGlobalLike,
   type ProviderContext,
 } from './index';
@@ -39,6 +46,37 @@ describe('permissions helpers', () => {
     expect(
       getProviderOriginPermission('ollama', { ollamaBaseUrl: 'http://127.0.0.1:8080/api' }),
     ).toBe('http://127.0.0.1:8080/*');
+    expect(getProviderOriginPermission('llamacpp')).toBe('http://localhost:9931/*');
+    expect(
+      getProviderOriginPermission('llamacpp', {
+        baseUrls: { llamacpp: 'http://127.0.0.1:8080/v1' },
+      }),
+    ).toBe('http://127.0.0.1:8080/*');
+    expect(getProviderOriginPermission('custom')).toBeNull();
+    expect(
+      getProviderOriginPermission('custom', { baseUrls: { custom: 'http://localhost:1234/v1' } }),
+    ).toBe('http://localhost:1234/*');
+  });
+
+  it('normalizes and validates local server base URLs', () => {
+    expect(normalizeOpenAiBaseUrl('http://localhost:9931')).toBe('http://localhost:9931/v1');
+    expect(normalizeOpenAiBaseUrl('http://localhost:9931/')).toBe('http://localhost:9931/v1');
+    expect(normalizeOpenAiBaseUrl('http://localhost:9931/v1')).toBe('http://localhost:9931/v1');
+    expect(normalizeOpenAiBaseUrl('http://localhost:9931/v1/chat/completions')).toBe(
+      'http://localhost:9931/v1',
+    );
+    expect(normalizeOpenAiBaseUrl('http://localhost:9931/chat/completions')).toBe(
+      'http://localhost:9931',
+    );
+    expect(validateServerBaseUrl('ftp://localhost:9931').ok).toBe(false);
+    expect(validateServerBaseUrl('not-a-url').ok).toBe(false);
+    expect(validateServerBaseUrl('http://localhost:9931/v1').ok).toBe(true);
+    expect(isUnencryptedRemoteUrl('http://localhost:1234/v1')).toBe(false);
+    expect(isUnencryptedRemoteUrl('http://127.0.0.1:1234/v1')).toBe(false);
+    expect(isUnencryptedRemoteUrl('http://192.168.1.5:1234/v1')).toBe(false);
+    expect(isUnencryptedRemoteUrl('http://10.0.0.5:1234/v1')).toBe(false);
+    expect(isUnencryptedRemoteUrl('https://llm.example.com/v1')).toBe(false);
+    expect(isUnencryptedRemoteUrl('http://llm.example.com/v1')).toBe(true);
   });
 
   it('checks permissions via PlatformAdapter', async () => {
@@ -201,8 +239,40 @@ describe('Ollama provider', () => {
     });
     expect(JSON.parse(s.net.calls[0]?.body as string)).toMatchObject({
       stream: false,
+      think: false,
+      options: { num_ctx: 8192 },
       format: 'json',
     });
+    expect(computeOllamaNumCtx('s', 'a'.repeat(1000))).toBe(8192);
+    expect(computeOllamaNumCtx('s', 'a'.repeat(30_000))).toBe(16384);
+    expect(computeOllamaNumCtx('s', 'a'.repeat(80_000))).toBe(16384);
+  });
+
+  it('retries Ollama once without think:false when HTTP 400 is returned', async () => {
+    const s = createTestServices();
+    let attempt = 0;
+    s.net.on('http://localhost:11434/api/chat', () => {
+      attempt += 1;
+      if (attempt === 1) {
+        return { status: 400, body: { error: 'unknown field think' } };
+      }
+      return {
+        body: {
+          model: 'old-model',
+          message: { role: 'assistant', content: '{"points":[{"text":"Retried OK"}]}' },
+        },
+      };
+    });
+
+    const provider = createOllamaProvider();
+    const res = await provider.generate(
+      { systemPrompt: 'sys', userPrompt: 'usr', model: 'old-model', expectJson: true },
+      makeCtx(s),
+    );
+    expect(res.text).toContain('Retried OK');
+    expect(s.net.calls).toHaveLength(2);
+    expect(JSON.parse(s.net.calls[0]?.body as string).think).toBe(false);
+    expect('think' in JSON.parse(s.net.calls[1]?.body as string)).toBe(false);
   });
 
   it('supports /api/generate endpoint', async () => {
@@ -220,6 +290,107 @@ describe('Ollama provider', () => {
       makeCtx(s),
     );
     expect(res.text).toContain('Generate point');
+  });
+
+  it('supports llama.cpp with enable_thinking:false, blank model lookup, and optional key', async () => {
+    const s = createTestServices();
+    s.net.on('http://localhost:9931/v1/models', {
+      body: { data: [{ id: 'gemma-4-e2b' }] },
+    });
+    s.net.on('http://localhost:9931/v1/chat/completions', {
+      body: {
+        model: 'gemma-4-e2b',
+        choices: [{ message: { content: '{"points":[{"text":"llama point"}]}' } }],
+      },
+    });
+
+    const provider = createLlamaCppProvider();
+    const res = await provider.generate(
+      { systemPrompt: 'sys', userPrompt: 'usr', model: '', expectJson: true },
+      makeCtx(s),
+    );
+    expect(res.model).toBe('gemma-4-e2b');
+    expect(s.net.calls[1]?.headers?.authorization).toBeUndefined();
+    const body = JSON.parse(s.net.calls[1]?.body as string);
+    expect(body.chat_template_kwargs).toEqual({ enable_thinking: false });
+    expect(body.model).toBe('gemma-4-e2b');
+  });
+
+  it('falls back to model "default", retries without response_format on HTTP 400, omits enable_thinking for custom, and sends Bearer only if set', async () => {
+    const s = createTestServices();
+    await s.storage.settings.setSecrets({ apiKeys: { custom: 'sk-local' } });
+    s.net.on('http://localhost:1234/v1/models', { status: 404, body: 'nope' });
+    let attempt = 0;
+    s.net.on('http://localhost:1234/v1/chat/completions', () => {
+      attempt += 1;
+      if (attempt === 1) {
+        return { status: 400, body: 'response_format invalid' };
+      }
+      return {
+        body: {
+          model: 'lmstudio-model',
+          choices: [{ message: { content: '{"points":[{"text":"Custom ok"}]}' } }],
+        },
+      };
+    });
+
+    const provider = createCustomServerProvider();
+    const ctx = makeCtx(s, 'http://localhost:1234');
+    const res = await provider.generate(
+      { systemPrompt: 'sys', userPrompt: 'usr', model: '', expectJson: true },
+      ctx,
+    );
+    expect(res.text).toContain('Custom ok');
+    expect(s.net.calls).toHaveLength(3);
+    expect(s.net.calls[1]?.headers?.authorization).toBe('Bearer sk-local');
+    const firstBody = JSON.parse(s.net.calls[1]?.body as string);
+    const secondBody = JSON.parse(s.net.calls[2]?.body as string);
+    expect(firstBody.model).toBe('default');
+    expect(firstBody.response_format).toEqual({ type: 'json_object' });
+    expect('chat_template_kwargs' in firstBody).toBe(false);
+    expect('response_format' in secondBody).toBe(false);
+  });
+
+  it('reports empty content with finish_reason length and safe HTTP errors for local servers', async () => {
+    const provider = createLlamaCppProvider();
+
+    const sLen = createTestServices();
+    sLen.net.on('http://localhost:9931/v1/chat/completions', {
+      body: { choices: [{ finish_reason: 'length', message: { content: '' } }] },
+    });
+    await expect(
+      provider.generate({ systemPrompt: 's', userPrompt: 'u', model: 'm' }, makeCtx(sLen)),
+    ).rejects.toMatchObject({
+      code: 'provider-error',
+      message:
+        'The model ran out of room before writing a summary. Try a model without thinking or a shorter summary.',
+    });
+
+    const s401 = createTestServices();
+    s401.net.on('http://localhost:9931/v1/chat/completions', {
+      status: 401,
+      body: 'secret-token-leak',
+    });
+    await expect(
+      provider.generate({ systemPrompt: 's', userPrompt: 'u', model: 'm' }, makeCtx(s401)),
+    ).rejects.toMatchObject({
+      code: 'provider-error',
+      status: 401,
+      message: expect.stringContaining('chrome-extension://'),
+    });
+
+    const sNet = createTestServices();
+    sNet.net.on('http://localhost:9931/v1/models', { error: 'network' });
+    await expect(
+      fetchOpenAiModels(sNet.net, {
+        baseUrl: 'http://localhost:9931',
+        serverName: 'llama.cpp',
+        providerId: 'llamacpp',
+      }),
+    ).rejects.toMatchObject({
+      code: 'network',
+      message: expect.stringContaining('llama.cpp at http://localhost:9931/v1'),
+    });
   });
 
   it('maps 403, 404, network, timeout, and other HTTP errors without leaking response bodies', async () => {

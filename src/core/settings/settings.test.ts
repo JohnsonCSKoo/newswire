@@ -643,4 +643,22 @@ describe('hostile input', () => {
     const local = importSettings(backup('http://localhost:11434'));
     expect(local.ok && local.value.overrides.ai?.ollamaBaseUrl).toBe('http://localhost:11434');
   });
+
+  it('does not import remote addresses for llama.cpp or a custom server', () => {
+    const res = importSettings({
+      ...defaultSettings(1),
+      overrides: {
+        ai: {
+          provider: 'custom',
+          baseUrls: {
+            custom: 'http://localhost@evil.test/v1',
+            llamacpp: 'http://localhost:9931/v1',
+          },
+        },
+      },
+    });
+    expect(res.ok && res.value.overrides.ai?.baseUrls).toEqual({
+      llamacpp: 'http://localhost:9931/v1',
+    });
+  });
 });

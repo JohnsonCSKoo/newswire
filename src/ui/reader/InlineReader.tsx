@@ -5,6 +5,7 @@ import { bareHost, resolveLink } from '@features/reader';
 import {
   Button,
   COPY,
+  CheckIcon,
   CloseIcon,
   EmptyState,
   ErrorState,
@@ -32,6 +33,7 @@ export interface InlineReaderProps {
   summaryError?: string | null;
   summaryRequested?: boolean;
   summaryConfigured?: boolean;
+  summaryAutoOpened?: boolean;
   onConfigureSummary?: () => void;
   showSummary?: boolean;
   onToggleSummary?: () => void;
@@ -74,6 +76,7 @@ export function InlineReader({
   summaryError = null,
   summaryRequested = false,
   summaryConfigured = true,
+  summaryAutoOpened = false,
   onConfigureSummary,
   showSummary = false,
   onToggleSummary,
@@ -135,11 +138,16 @@ export function InlineReader({
               size="sm"
               class="nw-summarize-btn"
               loading={showSummary && summaryLoading}
-              icon={<SparklesIcon size={14} />}
+              icon={summary ? <CheckIcon size={14} /> : <SparklesIcon size={14} />}
               aria-pressed={showSummary ? 'true' : 'false'}
+              aria-label={summary ? 'Summary (saved summary available)' : undefined}
               onClick={onToggleSummary}
             >
-              {showSummary && summaryLoading ? COPY.summary.summarizing : 'Summarize'}
+              {showSummary && summaryLoading
+                ? COPY.summary.summarizing
+                : summary
+                  ? 'Summary'
+                  : 'Summarize'}
             </Button>
           ) : null}
 
@@ -183,6 +191,7 @@ export function InlineReader({
             error={summaryError}
             requested={summaryRequested}
             configured={summaryConfigured}
+            autoOpened={summaryAutoOpened}
             onConfigure={onConfigureSummary}
             onRefresh={onRefreshSummary}
             onClose={onToggleSummary}

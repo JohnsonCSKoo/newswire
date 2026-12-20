@@ -1,4 +1,5 @@
 import { NetError } from '@core/adapters';
+import { estimateTokens } from '../chunk';
 import { DEFAULT_OLLAMA_BASE_URL, hasProviderPermission } from '../permissions';
 import {
   SummarizeError,
@@ -9,9 +10,13 @@ import {
 } from './types';
 
 export const OLLAMA_DEFAULT_MODEL = 'llama3.2';
+const OLLAMA_MIN_CTX = 8192;
+const OLLAMA_MAX_CTX = 16384;
+const OLLAMA_OUTPUT_RESERVE = 2048;
 
 interface OllamaResponse {
   model?: string;
+  done_reason?: string;
   message?: { role?: string; content?: string };
   response?: string;
   prompt_eval_count?: number;
@@ -28,6 +33,12 @@ function buildOllamaUrl(baseUrl: string, endpoint: 'chat' | 'generate'): string 
     return trimmed;
   }
   return `${trimmed}/api/${endpoint}`;
+}
+
+export function computeOllamaNumCtx(systemPrompt: string, userPrompt: string): number {
+  const needed = estimateTokens(systemPrompt) + estimateTokens(userPrompt) + OLLAMA_OUTPUT_RESERVE;
+  const rounded = Math.ceil(needed / OLLAMA_MIN_CTX) * OLLAMA_MIN_CTX;
+  return Math.min(OLLAMA_MAX_CTX, Math.max(OLLAMA_MIN_CTX, rounded));
 }
 
 export function createOllamaProvider(opts?: OllamaProviderOptions): SummaryProvider {
@@ -50,19 +61,24 @@ export function createOllamaProvider(opts?: OllamaProviderOptions): SummaryProvi
       const baseUrl = ctx.baseUrl || ctx.aiSettings.ollamaBaseUrl || DEFAULT_OLLAMA_BASE_URL;
       const model = req.model || OLLAMA_DEFAULT_MODEL;
       const url = buildOllamaUrl(baseUrl, endpoint);
+      const numCtx = computeOllamaNumCtx(req.systemPrompt, req.userPrompt);
 
-      const body =
+      const buildBody = (includeThink: boolean): Record<string, unknown> =>
         endpoint === 'generate'
           ? {
               model,
               system: req.systemPrompt,
               prompt: req.userPrompt,
               stream: false,
+              options: { num_ctx: numCtx },
+              ...(includeThink ? { think: false } : {}),
               ...(req.expectJson ? { format: 'json' } : {}),
             }
           : {
               model,
               stream: false,
+              options: { num_ctx: numCtx },
+              ...(includeThink ? { think: false } : {}),
               ...(req.expectJson ? { format: 'json' } : {}),
               messages: [
                 { role: 'system', content: req.systemPrompt },
@@ -71,37 +87,43 @@ export function createOllamaProvider(opts?: OllamaProviderOptions): SummaryProvi
             };
 
       const displayBaseUrl = baseUrl.replace(/\/+$/, '');
-      let res;
-      try {
-        res = await ctx.services.net.fetch({
-          url,
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(body),
-          signal: req.signal,
-          timeoutMs: 120_000,
-          allowPrivate: true,
-        });
-      } catch (cause) {
-        if (cause instanceof NetError) {
-          const message =
-            cause.info.kind === 'timeout'
-              ? 'Ollama took too long to respond. Try a smaller model.'
-              : `Newswire could not reach Ollama at ${displayBaseUrl}. Check that Ollama is running.`;
-          throw new SummarizeError('network', message, {
-            provider: 'ollama',
-            status: cause.info.status,
-            cause,
+      const doFetch = async (includeThink: boolean) => {
+        try {
+          return await ctx.services.net.fetch({
+            url,
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(buildBody(includeThink)),
+            signal: req.signal,
+            timeoutMs: 120_000,
+            allowPrivate: true,
           });
+        } catch (cause) {
+          if (cause instanceof NetError) {
+            const message =
+              cause.info.kind === 'timeout'
+                ? 'Ollama took too long to respond. Try a smaller model.'
+                : `Newswire could not reach Ollama at ${displayBaseUrl}. Check that Ollama is running.`;
+            throw new SummarizeError('network', message, {
+              provider: 'ollama',
+              status: cause.info.status,
+              cause,
+            });
+          }
+          throw new SummarizeError(
+            'network',
+            `Newswire could not reach Ollama at ${displayBaseUrl}. Check that Ollama is running.`,
+            {
+              provider: 'ollama',
+              cause,
+            },
+          );
         }
-        throw new SummarizeError(
-          'network',
-          `Newswire could not reach Ollama at ${displayBaseUrl}. Check that Ollama is running.`,
-          {
-            provider: 'ollama',
-            cause,
-          },
-        );
+      };
+
+      let res = await doFetch(true);
+      if (res.status === 400) {
+        res = await doFetch(false);
       }
 
       if (!res.ok) {
@@ -129,6 +151,13 @@ export function createOllamaProvider(opts?: OllamaProviderOptions): SummaryProvi
 
       const text = (data.message?.content ?? data.response ?? '').trim();
       if (!text) {
+        if (data.done_reason === 'length') {
+          throw new SummarizeError(
+            'provider-error',
+            'The model ran out of room before writing a summary. Try a model without thinking or a shorter summary.',
+            { provider: 'ollama' },
+          );
+        }
         throw new SummarizeError('parse-error', 'Ollama response contained no text content.', {
           provider: 'ollama',
         });

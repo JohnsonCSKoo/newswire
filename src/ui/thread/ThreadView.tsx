@@ -23,6 +23,7 @@ import {
 import {
   ArrowLeftIcon,
   BookmarkIcon,
+  CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
   IconButton,
@@ -76,6 +77,8 @@ export interface ThreadViewProps {
   onOpenSplit?: (story: Story) => void;
   onSummarize?: (thread: Thread) => void;
   summaryLoading?: boolean;
+  hasSummary?: boolean;
+  summaryOpen?: boolean;
   onTogglePin?: (story: Story) => void;
   onToggleSave?: (story: Story) => void;
   onUpvoteStory?: (story: Story, action: OpaqueAction) => void;
@@ -118,6 +121,8 @@ export function ThreadView({
   onOpenSplit,
   onSummarize,
   summaryLoading = false,
+  hasSummary = false,
+  summaryOpen = false,
   onTogglePin,
   onToggleSave,
   onUpvoteStory,
@@ -545,10 +550,16 @@ export function ThreadView({
                 size="sm"
                 class="nw-thread-summarize-btn"
                 loading={summaryLoading}
-                icon={<SparklesIcon size={14} />}
+                aria-pressed={summaryOpen ? 'true' : 'false'}
+                aria-label={hasSummary ? 'Summary (saved summary available)' : undefined}
+                icon={hasSummary ? <CheckIcon size={14} /> : <SparklesIcon size={14} />}
                 onClick={() => onSummarize(thread)}
               >
-                {summaryLoading ? COPY.summary.summarizing : COPY.thread.summarizeThread}
+                {summaryLoading
+                  ? COPY.summary.summarizing
+                  : hasSummary
+                    ? 'Summary'
+                    : COPY.thread.summarizeThread}
               </Button>
             ) : null}
 

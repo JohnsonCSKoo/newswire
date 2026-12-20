@@ -1301,6 +1301,8 @@ export const SETTINGS_REGISTRY: readonly SettingMeta[] = [
       { value: 'google', label: 'Google Gemini' },
       { value: 'openrouter', label: 'OpenRouter' },
       { value: 'ollama', label: 'Ollama (Local)' },
+      { value: 'llamacpp', label: 'llama.cpp' },
+      { value: 'custom', label: 'Custom server' },
     ],
   }),
   def('ai', 'models', {
@@ -1318,6 +1320,32 @@ export const SETTINGS_REGISTRY: readonly SettingMeta[] = [
     preset: false,
     placeholder: 'http://localhost:11434',
     maxLength: 256,
+  }),
+  def('ai', 'baseUrls', {
+    section: 'Provider',
+    label: 'Provider base URLs',
+    description: 'Server address per local or custom AI provider.',
+    type: 'record',
+    preset: false,
+  }),
+  def('ai', 'threadDetail', {
+    section: 'Behavior',
+    label: 'Thread detail',
+    description: 'Quick uses one breadth-first call; full splits and merges more comments.',
+    type: 'select',
+    preset: false,
+    options: [
+      { value: 'auto', label: 'Auto' },
+      { value: 'quick', label: 'Quick' },
+      { value: 'full', label: 'Full' },
+    ],
+  }),
+  def('ai', 'showSavedSummaries', {
+    section: 'Behavior',
+    label: 'Show saved summaries',
+    description: 'Open saved summaries automatically when you visit a story or thread.',
+    type: 'toggle',
+    preset: false,
   }),
   def('ai', 'autoSummarize', {
     section: 'Behavior',

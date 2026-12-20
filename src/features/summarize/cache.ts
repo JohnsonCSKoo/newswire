@@ -9,6 +9,8 @@ export interface SummaryCacheKeyParts {
   model: string;
   promptVersion: string;
   contentHash: string;
+  mode?: 'quick' | 'full';
+  optionsHash?: string;
 }
 
 function sanitizeKeySegment(value: string): string {
@@ -18,9 +20,10 @@ function sanitizeKeySegment(value: string): string {
 /**
  * Deterministic cache key matching `Summary.key` contract:
  * `${targetKind}:${targetId}:${kind}:${provider}:${model}:${promptVersion}:${contentHash}`
+ * with optional `:${mode}` and `:${optionsHash}` suffixes when output settings vary.
  */
 export function buildSummaryCacheKey(parts: SummaryCacheKeyParts): string {
-  return [
+  const segments = [
     parts.targetKind,
     sanitizeKeySegment(parts.targetId),
     parts.kind,
@@ -28,7 +31,14 @@ export function buildSummaryCacheKey(parts: SummaryCacheKeyParts): string {
     sanitizeKeySegment(parts.model),
     sanitizeKeySegment(parts.promptVersion),
     sanitizeKeySegment(parts.contentHash),
-  ].join(':');
+  ];
+  if (parts.mode) {
+    segments.push(parts.mode);
+  }
+  if (parts.optionsHash) {
+    segments.push(sanitizeKeySegment(parts.optionsHash));
+  }
+  return segments.join(':');
 }
 
 /**

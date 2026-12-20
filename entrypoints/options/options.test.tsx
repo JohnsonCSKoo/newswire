@@ -5,6 +5,7 @@ import { ToastHost, clearToasts } from '@ui/design-system';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AiPanel } from './AiPanel';
 import {
   OllamaHelp,
   detectOllamaPlatform,
@@ -629,5 +630,77 @@ describe('OptionsApp', () => {
         value: originalClipboard,
       });
     }
+  });
+
+  it('supports llama.cpp and Custom server settings, validation, warning, and Find models', async () => {
+    const bridge = createMemoryOptionsBridge();
+    const fetchModels = vi.fn(async () => ['model-a', 'model-b']);
+    let currentSettings = defaultSettings();
+    currentSettings.overrides.ai = { provider: 'llamacpp' };
+
+    const onUpdateField = vi.fn((group: string, field: string, value: unknown) => {
+      currentSettings = {
+        ...currentSettings,
+        overrides: {
+          ...currentSettings.overrides,
+          [group]: {
+            ...(currentSettings.overrides as Record<string, Record<string, unknown>>)[group],
+            [field]: value,
+          },
+        },
+      };
+    });
+
+    await bridge.requestPermission({ origins: ['http://localhost:9931/*'] });
+    await mount(
+      <AiPanel
+        bridge={bridge}
+        settings={currentSettings}
+        secrets={{ apiKeys: {} }}
+        onUpdateField={onUpdateField}
+        onSaveSecrets={vi.fn(async () => {})}
+        fetchModels={fetchModels}
+      />,
+    );
+
+    expect(container.textContent).toContain('Older versions of llama.cpp used 8080');
+    expect(container.textContent).toContain('Thread detail');
+    expect(container.textContent).toContain('Show saved summaries');
+
+    clickButtonByText(container, 'Setup help');
+    await flushMicrotasks();
+    expect(container.textContent).toContain('llama-server -m your-model.gguf --port 9931 -c 8192');
+
+    clickButtonByText(container, 'Find models');
+    await flushMicrotasks();
+    expect(fetchModels).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain('model-a');
+    clickButtonByText(container, 'model-b');
+    expect(onUpdateField).toHaveBeenCalledWith('ai', 'models', { llamacpp: 'model-b' });
+
+    // Switch to Custom server with remote unencrypted http:// address
+    const customSettings = defaultSettings();
+    customSettings.overrides.ai = {
+      provider: 'custom',
+      baseUrls: { custom: 'http://remote.example.com:8080/v1' },
+    };
+    act(() => {
+      render(null, container);
+    });
+    await mount(
+      <AiPanel
+        bridge={bridge}
+        settings={customSettings}
+        secrets={{ apiKeys: {} }}
+        onUpdateField={onUpdateField}
+        onSaveSecrets={vi.fn(async () => {})}
+        fetchModels={fetchModels}
+      />,
+    );
+    expect(container.textContent).toContain('travel unencrypted');
+    clickButtonByText(container, 'Setup help');
+    await flushMicrotasks();
+    expect(container.textContent).toContain('LM Studio');
+    expect(container.textContent).toContain('untested by us');
   });
 });

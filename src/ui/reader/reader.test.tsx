@@ -1078,4 +1078,85 @@ describe('InlineReader', () => {
     });
     expect(onConfigureSummary).toHaveBeenCalledTimes(1);
   });
+
+  it('shows coverage, growth line, relative age, Summarize more button, and skips scroll when autoOpened', () => {
+    const scrollSpy = vi.fn();
+    const originalScroll = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollSpy;
+    const onSummarizeMore = vi.fn();
+
+    try {
+      const now = 1_700_010_800_000; // 3 hours after 1_700_000_000_000
+      const quickSummary = makeSummary({
+        targetKind: 'thread',
+        mode: 'quick',
+        coverage: { included: 73, total: 417 },
+        createdAt: now - 3 * 60 * 60 * 1000,
+        points: [
+          {
+            text: 'Speed improved [101].',
+            citations: [{ commentId: 101 }],
+          },
+        ],
+      });
+
+      act(() => {
+        render(
+          <SummaryPanel
+            summary={quickSummary}
+            targetKind="thread"
+            autoOpened
+            currentCommentCount={442}
+            nowMs={now}
+            onSummarizeMore={onSummarizeMore}
+          />,
+          container,
+        );
+      });
+
+      expect(scrollSpy).not.toHaveBeenCalled();
+      expect(container.textContent).toContain('Summarized 3h ago');
+      expect(container.textContent).toContain('From 73 of 417 comments');
+      expect(container.textContent).toContain('25 new comments since');
+      // Inline [101] marker stripped from displayed point text (still shown as citation chip button).
+      const pointSpan = container.querySelector('.nw-summary-points li > span');
+      expect(pointSpan?.textContent).toBe('Speed improved.');
+
+      const moreBtn = Array.from(container.querySelectorAll('button')).find(
+        (b) => b.textContent?.trim() === 'Summarize more',
+      );
+      expect(moreBtn).toBeDefined();
+      act(() => {
+        moreBtn?.click();
+      });
+      expect(onSummarizeMore).toHaveBeenCalledTimes(1);
+
+      // Saved summary still shows when provider is now off, without Regenerate or Summarize more.
+      const onRefresh = vi.fn();
+      act(() => {
+        render(
+          <SummaryPanel
+            summary={quickSummary}
+            targetKind="thread"
+            configured={false}
+            autoOpened
+            currentCommentCount={442}
+            nowMs={now}
+            onRefresh={onRefresh}
+            onSummarizeMore={onSummarizeMore}
+          />,
+          container,
+        );
+      });
+      expect(container.textContent).toContain('Speed improved.');
+      expect(container.querySelector('button[aria-label="Regenerate summary"]')).toBeNull();
+      expect(
+        Array.from(container.querySelectorAll('button')).find(
+          (b) => b.textContent?.trim() === 'Summarize more',
+        ),
+      ).toBeUndefined();
+    } finally {
+      Element.prototype.scrollIntoView = originalScroll;
+    }
+  });
 });

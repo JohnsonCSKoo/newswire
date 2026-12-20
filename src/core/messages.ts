@@ -81,8 +81,18 @@ export interface RequestMap {
   'article.preflight': { req: { url: string }; res: PreflightResult };
 
   'summary.get': {
-    req: { targetKind: SummaryTargetKind; targetId: string; kind: SummaryKind; refresh?: boolean };
+    req: {
+      targetKind: SummaryTargetKind;
+      targetId: string;
+      kind: SummaryKind;
+      refresh?: boolean;
+      detail?: 'full';
+    };
     res: Summary;
+  };
+  'summary.cached': {
+    req: { targetKind: SummaryTargetKind; targetId: string; kind: SummaryKind };
+    res: Summary | null;
   };
 
   /** Reading ladder helpers that need chrome.* APIs. */

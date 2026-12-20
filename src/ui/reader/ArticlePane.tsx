@@ -16,6 +16,7 @@ import {
 import {
   Button,
   COPY,
+  CheckIcon,
   CloseIcon,
   EmptyState,
   ErrorState,
@@ -56,6 +57,8 @@ export interface ArticlePaneProps {
   onOpenNewTab?: (url: string) => void;
   onSummarize?: () => void;
   summaryLoading?: boolean;
+  hasSummary?: boolean;
+  summaryOpen?: boolean;
   /** Optional summary panel rendered above the article body. */
   summarySlot?: ComponentChildren;
   onClose?: () => void;
@@ -216,6 +219,8 @@ export function ArticlePane({
   onOpenNewTab,
   onSummarize,
   summaryLoading = false,
+  hasSummary = false,
+  summaryOpen = false,
   summarySlot,
   onClose,
   onCollapse,
@@ -398,10 +403,12 @@ export function ArticlePane({
               size="sm"
               class="nw-summarize-btn"
               loading={summaryLoading}
-              icon={<SparklesIcon size={14} />}
+              aria-pressed={summaryOpen ? 'true' : 'false'}
+              aria-label={hasSummary ? 'Summary (saved summary available)' : undefined}
+              icon={hasSummary ? <CheckIcon size={14} /> : <SparklesIcon size={14} />}
               onClick={onSummarize}
             >
-              {summaryLoading ? COPY.summary.summarizing : 'Summarize'}
+              {summaryLoading ? COPY.summary.summarizing : hasSummary ? 'Summary' : 'Summarize'}
             </Button>
           ) : null}
 

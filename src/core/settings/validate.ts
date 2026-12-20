@@ -377,6 +377,23 @@ function validateSettingField(
             errors.push(issue('invalid-value', `${path}.${k}`, `Model for "${k}" must be string.`));
             continue;
           }
+        } else if (meta.key === 'ai.baseUrls') {
+          if (typeof v !== 'string') {
+            errors.push(
+              issue('invalid-value', `${path}.${k}`, `Base URL for "${k}" must be a string.`),
+            );
+            continue;
+          }
+          if (v !== '' && !/^https?:\/\/[^\s/]/i.test(v)) {
+            errors.push(
+              issue(
+                'invalid-value',
+                `${path}.${k}`,
+                `Base URL for "${k}" must be an http(s) address.`,
+              ),
+            );
+            continue;
+          }
         }
         out[k] = v;
       }

@@ -52,7 +52,7 @@ entrypoints/*   -> everything; the only place that touches chrome.* and builds r
 
 **Articles.** `ArticleDoc` (versioned canonical extraction result: sanitised `html`, plain `text`, `blocks`, `contentHash`, `quality.flags`, `extractor`), `ArticleRecord` (persisted wrapper with `status`, `kind`, `confidence`, `evicted`), `ArticleKind`, `PreflightResult`. One pipeline feeds reader view, offline cache, summaries, TTS and search.
 
-**Summaries.** `Summary` keyed by `targetKind:targetId:kind:provider:model:promptVersion:contentHash`; `points[]` carry `SummaryCitation` (`commentId`, `quote`).
+**Summaries.** `Summary` keyed by `targetKind:targetId:kind:provider:model:promptVersion:contentHash` (plus optional `:mode` and `:optionsHash` when settings vary); `points[]` carry `SummaryCitation` (`commentId`, `quote`). Optional `mode` (`'quick' | 'full'`) and `coverage` (`{ included, total }`). `AiProviderId` includes `chrome-builtin`, `openai`, `anthropic`, `google`, `openrouter`, `ollama`, `llamacpp`, `custom`. `AiSettings` includes `baseUrls`, `threadDetail` (`'auto' | 'quick' | 'full'`), and `showSavedSummaries`.
 
 **Jobs.** `Job` + `JobPayload` union (`fetch-thread`, `fetch-feed`, `fetch-article`, `summarize`, `index`, `refresh`, `poll-replies`). Add a new type by extending the union and registering a handler.
 
@@ -86,7 +86,7 @@ entrypoints/*   -> everything; the only place that touches chrome.* and builds r
 
 `RequestMap` is `{ 'name': { req, res } }`; use `RequestOf<T>` / `ResponseOf<T>` helpers. Events (`EventMap`): `settings.changed`, `job.progress`, `job.finished`, `storage.changed`, `hn.layout-warning`. Messages must be structured-clone safe. The page-world HN document can never send these; only our content script and extension pages can.
 
-Currently defined requests: `job.enqueue`, `job.status`, `job.pump`, `article.get`, `article.preflight`, `summary.get`, `reading.open-split`, `reading.open-sidepanel`, `headers.csp-mode` (implemented in the background in Phase 0), `feed.prefetch`. Only `headers.csp-mode` and a `ping` are implemented; the rest are contract only.
+Currently defined requests: `job.enqueue`, `job.status`, `job.pump`, `article.get`, `article.preflight`, `summary.get` (optional `detail: 'full'`), `summary.cached` (local cache only, returns `Summary | null`), `reading.open-split`, `reading.open-sidepanel`, `headers.csp-mode` (implemented in the background in Phase 0), `feed.prefetch`. Only `headers.csp-mode` and a `ping` are implemented; the rest are contract only.
 
 ## Execution contexts
 

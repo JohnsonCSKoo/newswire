@@ -5,6 +5,7 @@ export interface TabItem<T extends string = string> {
   id: T;
   label: string;
   count?: number;
+  icon?: ComponentChildren;
   disabled?: boolean;
   panel?: ComponentChildren;
 }
@@ -86,6 +87,7 @@ export function Tabs<T extends string = string>({
               onClick={() => onChange(item.id)}
               onKeyDown={(event) => handleKeyDown(event, index)}
             >
+              {item.icon}
               <span>{item.label}</span>
               {typeof item.count === 'number' ? <span class="nw-num">({item.count})</span> : null}
             </button>

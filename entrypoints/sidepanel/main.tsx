@@ -1,5 +1,5 @@
 import { render } from 'preact';
-import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { createHnApi } from '@core/hn/api';
 import type { EventOf, RequestMap, RequestType } from '@core/messages';
 import {
@@ -12,6 +12,7 @@ import {
 import { createIdbStorage, type IdbStorage } from '@core/storage';
 import type { ArticleRecord, ItemId, Settings, Summary, Thread } from '@core/types';
 import {
+  CheckIcon,
   DESIGN_SYSTEM_CSS,
   EmptyState,
   ExternalLinkIcon,
@@ -98,6 +99,12 @@ function SidePanelApp() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [summaryAutoOpened, setSummaryAutoOpened] = useState(false);
+
+  /** Target shown right now, so a late summary never lands on another story. */
+  const summaryTargetRef = useRef('');
+  /** Tab to go back to when a saved summary switched tabs by itself. */
+  const tabBeforeAutoOpenRef = useRef<typeof activeTab | null>(null);
 
   const api = useMemo(() => createHnApi(createChromeNetAdapter(), createChromeClock()), []);
   const effectiveSettings = useMemo(() => resolveSettings(settings), [settings]);
@@ -212,6 +219,11 @@ function SidePanelApp() {
     setArticleNeedsAccess(false);
     setSummary(null);
     setSummaryError(null);
+    setSummaryAutoOpened(false);
+    // Staying on an auto-opened Summary tab would start a summary nobody asked for.
+    const previousTab = tabBeforeAutoOpenRef.current;
+    tabBeforeAutoOpenRef.current = null;
+    if (previousTab) setActiveTab((tab) => (tab === 'summary' ? previousTab : tab));
 
     if (!target?.storyId) {
       setThread(undefined);
@@ -223,6 +235,9 @@ function SidePanelApp() {
   }, [target?.storyId, target?.updatedAt, loadThread]);
 
   const activeUrl = target?.url ?? thread?.story.url;
+  const summaryTargetKind = target?.storyId ? 'thread' : 'article';
+  const summaryTargetId = target?.storyId ? String(target.storyId) : activeUrl;
+  summaryTargetRef.current = `${summaryTargetKind}:${summaryTargetId ?? ''}`;
   const activeTitle = thread?.story.title ?? target?.title ?? 'Newswire';
 
   const loadArticle = useCallback(async (url: string, storyId?: ItemId, refresh = false) => {
@@ -264,28 +279,64 @@ function SidePanelApp() {
   ]);
 
   const loadSummary = useCallback(
-    async (refresh = false) => {
-      if (!target?.storyId && !activeUrl) return;
+    async (opts?: boolean | { refresh?: boolean; detail?: 'full' }) => {
+      if (!summaryTargetId) return;
+      const requestedFor = `${summaryTargetKind}:${summaryTargetId}`;
+      const refresh = typeof opts === 'boolean' ? opts : Boolean(opts?.refresh);
+      const detail = typeof opts === 'boolean' ? undefined : opts?.detail;
       setSummaryLoading(true);
       setSummaryError(null);
+      setSummaryAutoOpened(false);
       try {
-        const targetKind = target?.storyId ? 'thread' : 'article';
-        const targetId = target?.storyId ? String(target.storyId) : activeUrl!;
         const res = await sendRequest('summary.get', {
-          targetKind,
-          targetId,
+          targetKind: summaryTargetKind,
+          targetId: summaryTargetId,
           kind: 'tldr',
-          refresh,
+          ...(refresh ? { refresh: true } : {}),
+          ...(detail ? { detail } : {}),
         });
-        setSummary(res);
+        if (summaryTargetRef.current === requestedFor) setSummary(res);
       } catch (err) {
+        if (summaryTargetRef.current !== requestedFor) return;
         setSummaryError(err instanceof Error ? err.message : 'Failed to generate summary.');
       } finally {
         setSummaryLoading(false);
       }
     },
-    [target?.storyId, activeUrl],
+    [summaryTargetKind, summaryTargetId],
   );
+
+  // Check for saved summary without calling any model or network, and open Summary tab if found.
+  useEffect(() => {
+    if (!effectiveSettings.ai.showSavedSummaries) return;
+    if (!summaryTargetId) return;
+    let cancelled = false;
+    void sendRequest('summary.cached', {
+      targetKind: summaryTargetKind,
+      targetId: summaryTargetId,
+      kind: 'tldr',
+    })
+      .then((cached) => {
+        if (cancelled || !cached) return;
+        setSummary(cached);
+        setSummaryAutoOpened(true);
+        setActiveTab((tab) => {
+          if (tab !== 'summary') tabBeforeAutoOpenRef.current = tab;
+          return 'summary';
+        });
+      })
+      .catch(() => {
+        // Best-effort lookup.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    effectiveSettings.ai.showSavedSummaries,
+    summaryTargetKind,
+    summaryTargetId,
+    target?.updatedAt,
+  ]);
 
   // Fetch summary when user switches to Summary tab (if not loaded yet and AI configured).
   const aiConfigured = effectiveSettings.ai.provider !== 'off';
@@ -348,6 +399,7 @@ function SidePanelApp() {
     {
       id: 'summary',
       label: 'Summary',
+      icon: summary ? <CheckIcon size={12} /> : undefined,
     },
   ];
 
@@ -440,8 +492,13 @@ function SidePanelApp() {
                 loading={summaryLoading}
                 error={summaryError}
                 configured={aiConfigured}
+                autoOpened={summaryAutoOpened}
+                currentCommentCount={
+                  thread ? thread.comments.filter((c) => !c.deleted && !c.dead).length : undefined
+                }
                 onConfigure={handleOpenOptions}
                 onRefresh={() => void loadSummary(true)}
+                onSummarizeMore={() => void loadSummary({ detail: 'full' })}
                 onJumpToComment={(commentId) => {
                   setHighlightedCommentId(commentId);
                   setActiveTab('comments');

@@ -387,7 +387,14 @@ export type CommandId = string;
 export type KeyChord = string; // e.g. "j", "shift+g", "g g"
 
 export type AiProviderId =
-  'chrome-builtin' | 'openai' | 'anthropic' | 'google' | 'openrouter' | 'ollama';
+  | 'chrome-builtin'
+  | 'openai'
+  | 'anthropic'
+  | 'google'
+  | 'openrouter'
+  | 'ollama'
+  | 'llamacpp'
+  | 'custom';
 
 /** Font family id from the settings font catalogue, or `local:<Family Name>` for an installed font. */
 export type FontId = string;
@@ -578,6 +585,9 @@ export interface AiSettings {
   provider: AiProviderId | 'off';
   models: Partial<Record<AiProviderId, string>>;
   ollamaBaseUrl: string;
+  baseUrls: Partial<Record<AiProviderId, string>>;
+  threadDetail: 'auto' | 'quick' | 'full';
+  showSavedSummaries: boolean;
   autoSummarize: 'off' | 'on-demand' | 'on-open';
   useArticleSummary: boolean;
   useThreadSummary: boolean;
@@ -868,6 +878,8 @@ export interface Summary {
   tokensIn?: number;
   tokensOut?: number;
   costUsd?: number;
+  mode?: 'quick' | 'full';
+  coverage?: { included: number; total: number };
   createdAt: EpochMs;
 }
 

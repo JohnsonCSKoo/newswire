@@ -812,6 +812,175 @@ describe('feed split workspace & first-run setup', () => {
       expect($('.nw-summary-drawer')?.textContent).toContain('No summary was returned.');
       expect(buttonIn('.nw-summary-drawer', 'Retry summary')).toBeTruthy();
     });
+
+    it('shows a saved summary again when its story is reopened, and never on another story', async () => {
+      const release: Record<string, () => void> = {};
+      const saved = (targetKind: string, targetId: string) => ({
+        key: `${targetKind}:${targetId}`,
+        targetKind,
+        targetId,
+        kind: 'tldr',
+        provider: 'ollama',
+        model: 'm',
+        promptVersion: 'v2',
+        contentHash: 'h',
+        text: `Saved for ${targetId}`,
+        createdAt: Date.now(),
+      });
+      let slowId = '';
+      const onMessage = vi.fn(
+        async (type: string, payload?: { targetKind: string; targetId: string }) => {
+          if (type !== 'summary.cached' || payload?.targetKind !== 'article') return null;
+          if (payload.targetId === slowId) {
+            await new Promise<void>((resolve) => (release[slowId] = resolve));
+          }
+          return payload.targetId === firstUrl || payload.targetId === slowId
+            ? saved('article', payload.targetId)
+            : null;
+        },
+      );
+      const links = front().feed!.stories.filter((s) => s.url);
+      const firstUrl = links[0]!.url!;
+      const settings = defaultSettings();
+      settings.overrides.ai = { provider: 'off' };
+      settings.overrides.reading = { openMode: 'inpage-split' };
+      await mountFront({ settings, onMessage: onMessage as unknown as OnMessage });
+      const panel = () => $('.nw-split-overlay .nw-article-scroll .nw-summary-panel');
+
+      await openTitle(links[0]!.id);
+      expect(panel()?.textContent).toContain(`Saved for ${firstUrl}`);
+      await click(buttonIn('.nw-split-overlay', 'All stories'));
+      await openTitle(links[0]!.id);
+      expect(panel()?.textContent).toContain(`Saved for ${firstUrl}`);
+      await click(buttonIn('.nw-split-overlay', 'All stories'));
+
+      // A lookup that answers after the reader moved on must not open the next story's panel.
+      slowId = links[1]!.url!;
+      await openTitle(links[1]!.id);
+      await click(buttonIn('.nw-split-overlay', 'All stories'));
+      await openTitle(links[2]!.id);
+      release[slowId]!();
+      await settle();
+      expect(panel()).toBeNull();
+    });
+
+    it('auto-opens saved summaries without scrolling, stays hidden after close, shows tick and toggles all buttons', async () => {
+      const savedThreadSummary = {
+        key: 'thread:8863:tldr:ollama:gemma4_e2b:v2:h',
+        targetKind: 'thread',
+        targetId: '8863',
+        kind: 'tldr',
+        provider: 'ollama',
+        model: 'gemma4:e2b',
+        promptVersion: 'v2',
+        contentHash: 'h',
+        text: 'Saved thread summary text.',
+        mode: 'quick',
+        coverage: { included: 5, total: 10 },
+        createdAt: Date.now() - 2 * 60 * 60 * 1000,
+      };
+      const savedArticleSummary = {
+        ...savedThreadSummary,
+        key: 'article:https://example.com:tldr',
+        targetKind: 'article',
+        text: 'Saved article summary text.',
+        mode: undefined,
+        coverage: undefined,
+      };
+
+      const scrollSpy = vi.fn();
+      const origScroll = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = scrollSpy;
+
+      try {
+        const onMessage = vi.fn(async (type: string, payload?: { targetKind?: string }) => {
+          if (type === 'summary.cached') {
+            return payload?.targetKind === 'article' ? savedArticleSummary : savedThreadSummary;
+          }
+          return {};
+        });
+        const settings = defaultSettings();
+        // Even with provider Off, saved summary displays.
+        settings.overrides.ai = { provider: 'off', showSavedSummaries: true };
+        settings.overrides.reading = { openMode: 'inpage-split' };
+        mounted = mountShell({
+          parsed: threadHtml(),
+          client: createMemoryRuntimeClient({
+            settings,
+            onMessage: onMessage as unknown as OnMessage,
+          }),
+        });
+        await settle();
+
+        // Thread + split article auto-open without scrolling.
+        expect($('.nw-summary-drawer')?.textContent).toContain('Saved thread summary text.');
+        expect($('.nw-article-scroll .nw-summary-panel')?.textContent).toContain(
+          'Saved article summary text.',
+        );
+        expect(scrollSpy).not.toHaveBeenCalled();
+
+        // Never calls summary.get automatically.
+        expect(onMessage.mock.calls.filter(([type]) => type === 'summary.get')).toHaveLength(0);
+
+        // Thread button shows tick, "Summary", aria-label, aria-pressed="true", and toggles closed.
+        const threadBtn = $('.nw-thread-summarize-btn') as HTMLButtonElement;
+        expect(threadBtn.textContent?.trim()).toBe('Summary');
+        expect(threadBtn.getAttribute('aria-label')).toContain('saved summary');
+        expect(threadBtn.getAttribute('aria-pressed')).toBe('true');
+        await click(threadBtn);
+        expect($('.nw-summary-drawer')).toBeNull();
+        expect(threadBtn.getAttribute('aria-pressed')).toBe('false');
+
+        // Re-opening thread summary works via toggle click.
+        await click(threadBtn);
+        expect($('.nw-summary-drawer')?.textContent).toContain('Saved thread summary text.');
+
+        // Closing via X keeps it hidden.
+        await click(buttonIn('.nw-summary-drawer', 'Hide summary'));
+        expect($('.nw-summary-drawer')).toBeNull();
+
+        // Article button shows tick, "Summary", aria-label, aria-pressed="true", and toggles closed.
+        const artBtn = $('.nw-article-toolbar .nw-summarize-btn') as HTMLButtonElement;
+        expect(artBtn.textContent?.trim()).toBe('Summary');
+        expect(artBtn.getAttribute('aria-label')).toContain('saved summary');
+        expect(artBtn.getAttribute('aria-pressed')).toBe('true');
+        await click(artBtn);
+        expect($('.nw-article-scroll .nw-summary-panel')).toBeNull();
+        expect(artBtn.getAttribute('aria-pressed')).toBe('false');
+
+        // Inline reader: no summary.cached lookup until expanded, then shows tick and toggles.
+        mounted.unmount();
+        const inlineSettings = defaultSettings();
+        inlineSettings.overrides.ai = { provider: 'off', showSavedSummaries: true };
+        inlineSettings.overrides.layout = { inlineReader: 'button' };
+        inlineSettings.overrides.reading = { openMode: 'inline' };
+        const onInlineMsg = vi.fn(async (type: string) => {
+          if (type === 'summary.cached') return savedArticleSummary;
+          return {};
+        });
+        const { stories } = await mountFront({
+          settings: inlineSettings,
+          onMessage: onInlineMsg as unknown as OnMessage,
+        });
+        expect(onInlineMsg.mock.calls.filter(([t]) => t === 'summary.cached')).toHaveLength(0);
+
+        const story = stories.find((s) => s.url)!;
+        await click($(`[data-story-id="${story.id}"] button[aria-label="Read inline"]`));
+        await settle();
+        expect($('.nw-inline-reader .nw-summary-panel')?.textContent).toContain(
+          'Saved article summary text.',
+        );
+        const inlineSumBtn = $('.nw-inline-reader .nw-summarize-btn') as HTMLButtonElement;
+        expect(inlineSumBtn.textContent?.trim()).toBe('Summary');
+        expect(inlineSumBtn.getAttribute('aria-label')).toContain('saved summary');
+        expect(inlineSumBtn.getAttribute('aria-pressed')).toBe('true');
+        await click(inlineSumBtn);
+        expect($('.nw-inline-reader .nw-summary-panel')).toBeNull();
+        expect(inlineSumBtn.getAttribute('aria-pressed')).toBe('false');
+      } finally {
+        Element.prototype.scrollIntoView = origScroll;
+      }
+    });
   });
 });
 

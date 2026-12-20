@@ -585,6 +585,11 @@
 
   .nw-summary-panel__footer {
     margin-top: var(--nw-s-2);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--nw-s-2);
+    flex-wrap: wrap;
     font-size: var(--nw-text-xs);
     color: var(--nw-text-muted);
     font-variant-numeric: tabular-nums;

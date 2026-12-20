@@ -8,6 +8,15 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 export type OllamaPlatform = 'windows' | 'mac' | 'linux';
 
 export const OLLAMA_GUIDE_URL = 'https://github.com/JohnsonCSKoo/newswire/blob/main/docs/OLLAMA.md';
+export const LOCAL_MODELS_GUIDE_URL =
+  'https://github.com/JohnsonCSKoo/newswire/blob/main/docs/LOCAL-MODELS.md';
+
+export const CUSTOM_SERVER_EXAMPLES: ReadonlyArray<{ name: string; url: string }> = [
+  { name: 'LM Studio', url: 'http://localhost:1234/v1' },
+  { name: 'Jan', url: 'http://127.0.0.1:1337/v1' },
+  { name: 'KoboldCpp', url: 'http://localhost:5001/v1' },
+  { name: 'LocalAI', url: 'http://localhost:8080/v1' },
+];
 
 export interface OllamaCommandSnippet {
   id: string;
@@ -111,6 +120,102 @@ const PLATFORM_TABS: ReadonlyArray<{ id: OllamaPlatform; label: string }> = [
 
 type CopyStatus = 'idle' | 'copied' | 'fallback';
 
+function useSnippetCopy() {
+  const [copyStatus, setCopyStatus] = useState<Record<string, CopyStatus>>({});
+  const codeRefs = useRef<Record<string, HTMLElement | null>>({});
+  const timersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      for (const timer of Object.values(timers)) {
+        clearTimeout(timer);
+      }
+    };
+  }, []);
+
+  const resetCopyStatus = () => setCopyStatus({});
+
+  const handleCopy = async (snippet: OllamaCommandSnippet) => {
+    const existing = timersRef.current[snippet.id];
+    if (existing) {
+      clearTimeout(existing);
+      delete timersRef.current[snippet.id];
+    }
+
+    try {
+      if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+        throw new Error('Clipboard unavailable');
+      }
+      await navigator.clipboard.writeText(snippet.code);
+      setCopyStatus((prev) => ({ ...prev, [snippet.id]: 'copied' }));
+      timersRef.current[snippet.id] = setTimeout(() => {
+        setCopyStatus((prev) => ({ ...prev, [snippet.id]: 'idle' }));
+        delete timersRef.current[snippet.id];
+      }, 2000);
+    } catch {
+      selectElementText(codeRefs.current[snippet.id] ?? null);
+      setCopyStatus((prev) => ({ ...prev, [snippet.id]: 'fallback' }));
+    }
+  };
+
+  return { copyStatus, codeRefs, handleCopy, resetCopyStatus };
+}
+
+function CodeSnippetList({
+  snippets,
+  copyStatus,
+  codeRefs,
+  fallbackHint,
+  onCopy,
+}: {
+  snippets: readonly OllamaCommandSnippet[];
+  copyStatus: Record<string, CopyStatus>;
+  codeRefs: { current: Record<string, HTMLElement | null> };
+  fallbackHint: string;
+  onCopy: (snippet: OllamaCommandSnippet) => void;
+}) {
+  return (
+    <div class="nw-ollama-help__code-list">
+      {snippets.map((snippet) => {
+        const status = copyStatus[snippet.id] ?? 'idle';
+        return (
+          <div key={snippet.id} class="nw-ollama-help__code-item">
+            {snippet.label ? <span class="nw-ollama-help__code-label">{snippet.label}</span> : null}
+            <div class="nw-ollama-help__code-box">
+              <pre class="nw-ollama-help__pre" tabIndex={0}>
+                <code
+                  ref={(el) => {
+                    codeRefs.current[snippet.id] = el;
+                  }}
+                >
+                  {snippet.code}
+                </code>
+              </pre>
+              <Button
+                size="sm"
+                variant="secondary"
+                class="nw-ollama-help__copy-btn"
+                aria-label={
+                  status === 'copied' ? `Copied: ${snippet.copyLabel}` : snippet.copyLabel
+                }
+                onClick={() => onCopy(snippet)}
+              >
+                {status === 'copied' ? 'Copied' : 'Copy'}
+              </Button>
+            </div>
+            {status === 'fallback' ? (
+              <span class="nw-ollama-help__status" role="status" aria-live="polite">
+                {fallbackHint}
+              </span>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export interface OllamaHelpProps {
   id: string;
   hostAccessGranted: boolean;
@@ -141,9 +246,7 @@ export function OllamaHelp({
   const [platform, setPlatform] = useState<OllamaPlatform>(
     () => initialPlatform ?? detectOllamaPlatform(),
   );
-  const [copyStatus, setCopyStatus] = useState<Record<string, CopyStatus>>({});
-  const codeRefs = useRef<Record<string, HTMLElement | null>>({});
-  const timersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const { copyStatus, codeRefs, handleCopy, resetCopyStatus } = useSnippetCopy();
 
   const origin = useMemo(
     () => (extensionId !== undefined ? getExtensionOrigin(extensionId) : readExtensionOrigin()),
@@ -151,41 +254,9 @@ export function OllamaHelp({
   );
   const commands = useMemo(() => getOllamaCommands(platform, origin), [platform, origin]);
 
-  useEffect(() => {
-    const timers = timersRef.current;
-    return () => {
-      for (const timer of Object.values(timers)) {
-        clearTimeout(timer);
-      }
-    };
-  }, []);
-
   const handlePlatformChange = (next: OllamaPlatform) => {
     setPlatform(next);
-    setCopyStatus({});
-  };
-
-  const handleCopy = async (snippet: OllamaCommandSnippet) => {
-    const existing = timersRef.current[snippet.id];
-    if (existing) {
-      clearTimeout(existing);
-      delete timersRef.current[snippet.id];
-    }
-
-    try {
-      if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
-        throw new Error('Clipboard unavailable');
-      }
-      await navigator.clipboard.writeText(snippet.code);
-      setCopyStatus((prev) => ({ ...prev, [snippet.id]: 'copied' }));
-      timersRef.current[snippet.id] = setTimeout(() => {
-        setCopyStatus((prev) => ({ ...prev, [snippet.id]: 'idle' }));
-        delete timersRef.current[snippet.id];
-      }, 2000);
-    } catch {
-      selectElementText(codeRefs.current[snippet.id] ?? null);
-      setCopyStatus((prev) => ({ ...prev, [snippet.id]: 'fallback' }));
-    }
+    resetCopyStatus();
   };
 
   const fallbackHint = platform === 'mac' ? 'Press Cmd+C to copy.' : 'Press Ctrl+C to copy.';
@@ -204,45 +275,13 @@ export function OllamaHelp({
       <ol class="nw-ollama-help__steps">
         <li class="nw-ollama-help__step">
           <div class="nw-ollama-help__step-title">Allow Newswire in Ollama</div>
-          <div class="nw-ollama-help__code-list">
-            {commands.map((snippet) => {
-              const status = copyStatus[snippet.id] ?? 'idle';
-              return (
-                <div key={snippet.id} class="nw-ollama-help__code-item">
-                  {snippet.label ? (
-                    <span class="nw-ollama-help__code-label">{snippet.label}</span>
-                  ) : null}
-                  <div class="nw-ollama-help__code-box">
-                    <pre class="nw-ollama-help__pre" tabIndex={0}>
-                      <code
-                        ref={(el) => {
-                          codeRefs.current[snippet.id] = el;
-                        }}
-                      >
-                        {snippet.code}
-                      </code>
-                    </pre>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      class="nw-ollama-help__copy-btn"
-                      aria-label={
-                        status === 'copied' ? `Copied: ${snippet.copyLabel}` : snippet.copyLabel
-                      }
-                      onClick={() => void handleCopy(snippet)}
-                    >
-                      {status === 'copied' ? 'Copied' : 'Copy'}
-                    </Button>
-                  </div>
-                  {status === 'fallback' ? (
-                    <span class="nw-ollama-help__status" role="status" aria-live="polite">
-                      {fallbackHint}
-                    </span>
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
+          <CodeSnippetList
+            snippets={commands}
+            copyStatus={copyStatus}
+            codeRefs={codeRefs}
+            fallbackHint={fallbackHint}
+            onCopy={(snippet) => void handleCopy(snippet)}
+          />
           <p class="nw-ollama-help__note">
             If <code class="nw-ollama-help__inline-code">OLLAMA_ORIGINS</code> is already set, add
             this after a comma instead of replacing it.
@@ -280,6 +319,114 @@ export function OllamaHelp({
         rel="noopener noreferrer"
       >
         Full guide and troubleshooting
+      </a>
+    </div>
+  );
+}
+
+export interface LocalServerHelpProps {
+  id: string;
+  provider: 'llamacpp' | 'custom';
+  hostAccessGranted: boolean;
+}
+
+const LLAMACPP_SNIPPETS: readonly OllamaCommandSnippet[] = [
+  {
+    id: 'llamacpp-start',
+    label: 'Start llama-server with a model:',
+    code: 'llama-server -m your-model.gguf --port 9931 -c 8192',
+    copyLabel: 'Copy llama-server start command',
+  },
+];
+
+export function LocalServerHelp({ id, provider, hostAccessGranted }: LocalServerHelpProps) {
+  const { copyStatus, codeRefs, handleCopy } = useSnippetCopy();
+  const platform = useMemo(() => detectOllamaPlatform(), []);
+  const fallbackHint = platform === 'mac' ? 'Press Cmd+C to copy.' : 'Press Ctrl+C to copy.';
+
+  if (provider === 'llamacpp') {
+    return (
+      <div id={id} class="nw-ollama-help" role="region" aria-label="llama.cpp setup help">
+        <ol class="nw-ollama-help__steps">
+          <li class="nw-ollama-help__step">
+            <div class="nw-ollama-help__step-title">Start llama.cpp</div>
+            <CodeSnippetList
+              snippets={LLAMACPP_SNIPPETS}
+              copyStatus={copyStatus}
+              codeRefs={codeRefs}
+              fallbackHint={fallbackHint}
+              onCopy={(snippet) => void handleCopy(snippet)}
+            />
+            <p class="nw-ollama-help__note">
+              Older versions of llama.cpp used port{' '}
+              <code class="nw-ollama-help__inline-code">8080</code> instead of{' '}
+              <code class="nw-ollama-help__inline-code">9931</code>.
+            </p>
+          </li>
+
+          <li class="nw-ollama-help__step">
+            <div class="nw-ollama-help__step-title">Set the address</div>
+            <p class="nw-ollama-help__step-body">
+              Use <code class="nw-ollama-help__inline-code">http://localhost:9931/v1</code> (or your
+              server&apos;s address). Leaving the model blank picks the first model returned by the
+              server.
+            </p>
+          </li>
+
+          <li class="nw-ollama-help__step">
+            <div class="nw-ollama-help__step-title">Grant access</div>
+            <p class="nw-ollama-help__step-body">
+              {hostAccessGranted
+                ? 'Access to llama.cpp is already granted below.'
+                : 'Click Grant access next to llama.cpp below.'}
+            </p>
+          </li>
+        </ol>
+
+        <a
+          class="nw-ollama-help__link"
+          href={LOCAL_MODELS_GUIDE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Local server guide
+        </a>
+      </div>
+    );
+  }
+
+  return (
+    <div id={id} class="nw-ollama-help" role="region" aria-label="Custom server setup help">
+      <div class="nw-ollama-help__step">
+        <div class="nw-ollama-help__step-title">What the server must support</div>
+        <p class="nw-ollama-help__step-body">
+          OpenAI-style <code class="nw-ollama-help__inline-code">POST /chat/completions</code>. If
+          it also supports <code class="nw-ollama-help__inline-code">GET /models</code>, Find models
+          can list available models and a blank model uses the first one.
+        </p>
+      </div>
+
+      <div class="nw-ollama-help__step">
+        <div class="nw-ollama-help__step-title">Example addresses</div>
+        <ul class="nw-ollama-help__examples">
+          {CUSTOM_SERVER_EXAMPLES.map((ex) => (
+            <li key={ex.name}>
+              {ex.name}: <code class="nw-ollama-help__inline-code">{ex.url}</code>
+            </li>
+          ))}
+        </ul>
+        <p class="nw-ollama-help__note">
+          These addresses are from each project&apos;s documentation and are untested by us.
+        </p>
+      </div>
+
+      <a
+        class="nw-ollama-help__link"
+        href={LOCAL_MODELS_GUIDE_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Local server guide
       </a>
     </div>
   );

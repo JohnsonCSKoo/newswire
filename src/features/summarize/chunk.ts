@@ -1,5 +1,7 @@
-import type { Comment, ItemId } from '@core/types';
+import type { ArticleDoc, Comment, ItemId } from '@core/types';
 import {
+  buildArticleChunkMapPrompts,
+  buildArticleChunkReducePrompts,
   buildChunkMapPrompts,
   buildChunkReducePrompts,
   buildThreadPrompts,
@@ -9,9 +11,15 @@ import {
   type ParsedSummaryPoint,
   type PromptOptions,
 } from './prompts';
-import type { ProviderContext, SummaryProvider } from './providers/types';
+import { SummarizeError, type ProviderContext, type SummaryProvider } from './providers/types';
 
 export const DEFAULT_MAX_TOKENS_PER_CHUNK = 3_500;
+export const CLOUD_MAX_TOKENS_PER_CHUNK = 30_000;
+export const OPENROUTER_MAX_TOKENS_PER_CHUNK = 12_000;
+export const QUICK_THREAD_MAX_TOKENS = 5_000;
+export const QUICK_MAX_COMMENT_CHARS = 500;
+export const LOCAL_ARTICLE_SINGLE_CALL_MAX_TOKENS = 5_000;
+export const MAX_ARTICLE_PARTS = 12;
 export const DEFAULT_MAX_COMMENTS_IN_PROMPT = 200;
 export const DEFAULT_MAX_COMMENT_CHARS = 1_200;
 
@@ -31,6 +39,7 @@ export interface ThreadChunk {
 
 export interface ThreadChunkOptions {
   maxTokensPerChunk?: number;
+  maxTotalTokens?: number;
   maxComments?: number;
   includeAuthorNames?: boolean;
   maxCommentChars?: number;
@@ -44,10 +53,38 @@ export interface ThreadChunkPlan {
   truncated: boolean;
 }
 
-/** Fast, conservative token estimator (~4 chars/token). */
+function isCjkCode(code: number): boolean {
+  return (
+    (code >= 0x3000 && code <= 0x303f) || // CJK symbols & punctuation
+    (code >= 0x3040 && code <= 0x30ff) || // Hiragana & Katakana
+    (code >= 0x3400 && code <= 0x4dbf) || // CJK Unified Extension A
+    (code >= 0x4e00 && code <= 0x9fff) || // CJK Unified Ideographs
+    (code >= 0xac00 && code <= 0xd7af) || // Hangul Syllables
+    (code >= 0xf900 && code <= 0xfaff) || // CJK Compatibility Ideographs
+    (code >= 0xff00 && code <= 0xffef) // Fullwidth forms
+  );
+}
+
+/**
+ * Conservative token estimator:
+ * - ASCII: ~4 chars/token (0.25)
+ * - CJK / Kana / Hangul / fullwidth: ~1 token/char
+ * - Other non-ASCII (Cyrillic, Greek, Arabic, accented, etc.): ~2 chars/token (0.5)
+ */
 export function estimateTokens(text: string): number {
   if (!text) return 0;
-  return Math.ceil(text.length / 4);
+  let total = 0;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code < 0x80) {
+      total += 0.25;
+    } else if (isCjkCode(code)) {
+      total += 1;
+    } else {
+      total += 0.5;
+    }
+  }
+  return Math.ceil(total);
 }
 
 /**
@@ -140,26 +177,91 @@ function finalizeChunk(index: number, items: readonly FormattedComment[]): Threa
 }
 
 /**
- * Plan top-level subtree chunks that each fit within `maxTokensPerChunk`.
+ * Plan thread chunks using breadth-first selection across top-level discussions,
+ * then restoring page order so replies stay under their parents.
  */
 export function planThreadChunks(
   comments: readonly Comment[],
   opts?: ThreadChunkOptions,
 ): ThreadChunkPlan {
   const maxTokens = Math.max(200, opts?.maxTokensPerChunk ?? DEFAULT_MAX_TOKENS_PER_CHUNK);
+  const maxTotalTokens =
+    opts?.maxTotalTokens !== undefined ? Math.max(200, opts.maxTotalTokens) : undefined;
   const maxComments = Math.max(1, opts?.maxComments ?? DEFAULT_MAX_COMMENTS_IN_PROMPT);
   const includeAuthorNames = opts?.includeAuthorNames ?? false;
   const maxCommentChars = opts?.maxCommentChars ?? DEFAULT_MAX_COMMENT_CHARS;
 
   const subtrees = groupTopLevelSubtrees(comments);
-  const totalNonEmpty = subtrees.reduce((sum, s) => sum + s.length, 0);
+  const formattedSubtrees: Array<
+    Array<{ item: FormattedComment; subtreeIdx: number; pageIdx: number }>
+  > = [];
+  let pageIdx = 0;
+  let totalNonEmpty = 0;
+
+  for (let sIdx = 0; sIdx < subtrees.length; sIdx++) {
+    const list: Array<{ item: FormattedComment; subtreeIdx: number; pageIdx: number }> = [];
+    for (const c of subtrees[sIdx]!) {
+      const line = formatCommentLine(c, { includeAuthorNames, maxCommentChars });
+      if (!line) continue;
+      const tokens = estimateTokens(line) + 1;
+      list.push({ item: { comment: c, line, tokens }, subtreeIdx: sIdx, pageIdx });
+      pageIdx += 1;
+      totalNonEmpty += 1;
+    }
+    if (list.length > 0) {
+      formattedSubtrees.push(list);
+    }
+  }
+
+  // Breadth-first round-robin across top-level discussions in page order.
+  const picked: Array<{ item: FormattedComment; subtreeIdx: number; pageIdx: number }> = [];
+  let totalTokens = 0;
+  let depthIdx = 0;
+  let budgetFull = false;
+
+  while (!budgetFull) {
+    let addedInRound = false;
+    for (const list of formattedSubtrees) {
+      if (depthIdx >= list.length) continue;
+      if (picked.length >= maxComments) {
+        budgetFull = true;
+        break;
+      }
+      const entry = list[depthIdx]!;
+      if (
+        maxTotalTokens !== undefined &&
+        picked.length > 0 &&
+        totalTokens + entry.item.tokens > maxTotalTokens
+      ) {
+        budgetFull = true;
+        break;
+      }
+      picked.push(entry);
+      totalTokens += entry.item.tokens;
+      addedInRound = true;
+    }
+    if (!addedInRound) break;
+    depthIdx += 1;
+  }
+
+  // Restore original page order so replies stay under their parents.
+  picked.sort((a, b) => a.pageIdx - b.pageIdx);
+
+  // Regroup back by subtree in restored page order for chunk packing.
+  const selectedBySubtree: FormattedComment[][] = [];
+  let lastSubtreeIdx = -1;
+  for (const entry of picked) {
+    if (entry.subtreeIdx !== lastSubtreeIdx) {
+      selectedBySubtree.push([]);
+      lastSubtreeIdx = entry.subtreeIdx;
+    }
+    selectedBySubtree[selectedBySubtree.length - 1]!.push(entry.item);
+  }
 
   const validCommentIds = new Set<ItemId>();
   const chunks: ThreadChunk[] = [];
   let currentItems: FormattedComment[] = [];
   let currentTokens = 0;
-  let includedComments = 0;
-  let truncated = false;
 
   const flush = () => {
     if (currentItems.length === 0) return;
@@ -168,40 +270,17 @@ export function planThreadChunks(
     currentTokens = 0;
   };
 
-  for (const subtree of subtrees) {
-    if (includedComments >= maxComments) {
-      truncated = true;
-      break;
-    }
+  for (const formattedSubtree of selectedBySubtree) {
+    const subtreeTokens = formattedSubtree.reduce((sum, item) => sum + item.tokens, 0);
 
-    const formattedSubtree: FormattedComment[] = [];
-    let subtreeTokens = 0;
-
-    for (const c of subtree) {
-      if (includedComments + formattedSubtree.length >= maxComments) {
-        truncated = true;
-        break;
-      }
-      const line = formatCommentLine(c, { includeAuthorNames, maxCommentChars });
-      if (!line) continue;
-      const tokens = estimateTokens(line) + 1;
-      formattedSubtree.push({ comment: c, line, tokens });
-      subtreeTokens += tokens;
-    }
-
-    if (formattedSubtree.length === 0) continue;
-
-    // Fits in the current chunk?
     if (currentItems.length > 0 && currentTokens + subtreeTokens <= maxTokens) {
       currentItems.push(...formattedSubtree);
       currentTokens += subtreeTokens;
     } else if (subtreeTokens <= maxTokens) {
-      // Flush current chunk and start a new one with this whole subtree.
       flush();
       currentItems = [...formattedSubtree];
       currentTokens = subtreeTokens;
     } else {
-      // Single subtree exceeds maxTokens: flush current and split comment-by-comment.
       flush();
       for (const item of formattedSubtree) {
         if (currentItems.length > 0 && currentTokens + item.tokens > maxTokens) {
@@ -215,29 +294,63 @@ export function planThreadChunks(
     for (const item of formattedSubtree) {
       validCommentIds.add(item.comment.id);
     }
-    includedComments += formattedSubtree.length;
   }
 
   flush();
 
+  const includedComments = picked.length;
   return {
     chunks,
     validCommentIds,
     includedComments,
     totalComments: totalNonEmpty,
-    truncated,
+    truncated: includedComments < totalNonEmpty,
   };
+}
+
+function isNonRetryableMapError(err: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted) return true;
+  if (err && typeof err === 'object' && 'name' in err && err.name === 'AbortError') {
+    return true;
+  }
+  if (err instanceof SummarizeError) {
+    if (
+      err.code === 'missing-permission' ||
+      err.code === 'missing-api-key' ||
+      err.code === 'disabled' ||
+      err.code === 'provider-unavailable' ||
+      err.code === 'network'
+    ) {
+      return true;
+    }
+    if (err.status === 401 || err.status === 403) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function runWithSingleRetry<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (isNonRetryableMapError(err, signal)) throw err;
+    return fn();
+  }
 }
 
 export interface MapReduceSummaryResult {
   output: ParsedSummaryOutput;
   model: string;
+  includedComments: number;
   tokensIn?: number;
   tokensOut?: number;
 }
 
 /**
  * Execute single-pass (1 chunk) or top-level subtree map-reduce (>1 chunks) thread summarization.
+ * In map-reduce mode, a bad part is retried once and skipped if it still fails; fatal errors
+ * (abort, permission, key, connection) are never swallowed.
  */
 export async function runMapReduceThreadSummary(params: {
   storyTitle: string;
@@ -272,6 +385,7 @@ export async function runMapReduceThreadSummary(params: {
     return {
       output: { text: 'No comments available to summarize.', points: [] },
       model,
+      includedComments: 0,
     };
   }
 
@@ -298,13 +412,18 @@ export async function runMapReduceThreadSummary(params: {
     return {
       output,
       model: res.model,
+      includedComments: chunk.comments.length,
       tokensIn: hasTokensIn ? totalTokensIn : undefined,
       tokensOut: hasTokensOut ? totalTokensOut : undefined,
     };
   }
 
-  // Map phase: summarize each chunk and validate citations against that chunk's comment IDs.
+  // Map phase: summarize each chunk, retry once on transient failure, skip if still bad.
   const mappedPoints: ParsedSummaryPoint[] = [];
+  const validIdsFromSucceeded = new Set<ItemId>();
+  let includedComments = 0;
+  let succeededParts = 0;
+  let lastError: unknown;
   let resolvedModel = model;
 
   for (const chunk of plan.chunks) {
@@ -316,35 +435,51 @@ export async function runMapReduceThreadSummary(params: {
       plan.chunks.length,
       promptOpts,
     );
-    const res = await provider.generate(
-      {
-        systemPrompt: mapPrompts.systemPrompt,
-        userPrompt: mapPrompts.userPrompt,
-        model,
-        expectJson: !allowPlainTextFallback,
-        length: 'short',
-        signal,
-      },
-      providerCtx,
-    );
-    resolvedModel = res.model;
-    trackUsage(res);
 
-    const parsed = parseSummaryResponse(res.text, {
-      validCommentIds: chunk.commentIds,
-      allowPlainTextFallback,
-    });
-    mappedPoints.push(...parsed.points);
+    try {
+      const { res, parsed } = await runWithSingleRetry(async () => {
+        const gen = await provider.generate(
+          {
+            systemPrompt: mapPrompts.systemPrompt,
+            userPrompt: mapPrompts.userPrompt,
+            model,
+            expectJson: !allowPlainTextFallback,
+            length: 'short',
+            signal,
+          },
+          providerCtx,
+        );
+        const out = parseSummaryResponse(gen.text, {
+          validCommentIds: chunk.commentIds,
+          allowPlainTextFallback,
+        });
+        return { res: gen, parsed: out };
+      }, signal);
+
+      resolvedModel = res.model;
+      trackUsage(res);
+      mappedPoints.push(...parsed.points);
+      for (const id of chunk.commentIds) validIdsFromSucceeded.add(id);
+      includedComments += chunk.comments.length;
+      succeededParts += 1;
+    } catch (err) {
+      if (isNonRetryableMapError(err, signal)) throw err;
+      lastError = err;
+    }
   }
 
-  // Reduce phase: merge mapped points into the final summary and verify citations against the full thread.
+  if (succeededParts === 0) {
+    throw lastError ?? new SummarizeError('provider-error', 'Every comment section failed.');
+  }
+
+  // Reduce phase: merge mapped points into the final summary and verify citations against succeeded chunks.
   onProgress?.('Combining section summaries…');
   const reducePrompts = buildChunkReducePrompts(storyTitle, mappedPoints, promptOpts);
   const reduceRes = await provider.generate(
     {
       systemPrompt: reducePrompts.systemPrompt,
       userPrompt: reducePrompts.userPrompt,
-      model,
+      model: resolvedModel,
       expectJson: !allowPlainTextFallback,
       length: promptOpts.length,
       signal,
@@ -356,13 +491,233 @@ export async function runMapReduceThreadSummary(params: {
   trackUsage(reduceRes);
 
   const finalOutput = parseSummaryResponse(reduceRes.text, {
-    validCommentIds: plan.validCommentIds,
+    validCommentIds: validIdsFromSucceeded,
     allowPlainTextFallback,
   });
 
   return {
     output: finalOutput,
     model: resolvedModel,
+    includedComments,
+    tokensIn: hasTokensIn ? totalTokensIn : undefined,
+    tokensOut: hasTokensOut ? totalTokensOut : undefined,
+  };
+}
+
+export interface ArticleChunk {
+  index: number;
+  text: string;
+  estimatedTokens: number;
+}
+
+export interface ArticleChunkPlan {
+  chunks: ArticleChunk[];
+  totalParts: number;
+  includedParts: number;
+  truncated: boolean;
+}
+
+/**
+ * Split a long article by paragraphs into chunks up to `maxTokensPerChunk`, capped at `maxParts`.
+ */
+export function planArticleChunks(
+  article: Pick<ArticleDoc, 'text' | 'blocks'>,
+  opts?: { maxTokensPerChunk?: number; maxParts?: number },
+): ArticleChunkPlan {
+  const maxTokens = Math.max(200, opts?.maxTokensPerChunk ?? DEFAULT_MAX_TOKENS_PER_CHUNK);
+  const maxParts = Math.max(1, opts?.maxParts ?? MAX_ARTICLE_PARTS);
+
+  const rawBody = (article.text || article.blocks.map((b) => b.text).join('\n\n')).trim();
+  if (!rawBody) {
+    return { chunks: [], totalParts: 0, includedParts: 0, truncated: false };
+  }
+
+  const rawParagraphs = rawBody
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  // Break any single giant paragraph by single newlines or character slices.
+  const units: string[] = [];
+  for (const para of rawParagraphs) {
+    if (estimateTokens(para) <= maxTokens) {
+      units.push(para);
+      continue;
+    }
+    const lines = para
+      .split(/\n+/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    for (const line of lines) {
+      if (estimateTokens(line) <= maxTokens) {
+        units.push(line);
+        continue;
+      }
+      // Hard split very long single lines conservatively.
+      let start = 0;
+      while (start < line.length) {
+        let len = Math.min(line.length - start, Math.max(200, maxTokens * 2));
+        while (len > 100 && estimateTokens(line.slice(start, start + len)) > maxTokens) {
+          len = Math.floor(len * 0.75);
+        }
+        units.push(line.slice(start, start + len));
+        start += len;
+      }
+    }
+  }
+
+  const allChunks: ArticleChunk[] = [];
+  let current: string[] = [];
+  let currentTokens = 0;
+
+  const flush = () => {
+    if (current.length === 0) return;
+    const text = current.join('\n\n');
+    allChunks.push({
+      index: allChunks.length,
+      text,
+      estimatedTokens: estimateTokens(text),
+    });
+    current = [];
+    currentTokens = 0;
+  };
+
+  for (const unit of units) {
+    const unitTokens = estimateTokens(unit) + 1;
+    if (current.length > 0 && currentTokens + unitTokens > maxTokens) {
+      flush();
+    }
+    current.push(unit);
+    currentTokens += unitTokens;
+  }
+  flush();
+
+  const truncated = allChunks.length > maxParts;
+  const chunks = truncated ? allChunks.slice(0, maxParts) : allChunks;
+  return {
+    chunks,
+    totalParts: allChunks.length,
+    includedParts: chunks.length,
+    truncated,
+  };
+}
+
+export interface ArticleMapReduceResult {
+  output: ParsedSummaryOutput;
+  model: string;
+  includedParts: number;
+  tokensIn?: number;
+  tokensOut?: number;
+}
+
+/**
+ * Summarize a multi-part article with the same retry-once / skip-bad-part machinery.
+ */
+export async function runMapReduceArticleSummary(params: {
+  title?: string;
+  plan: ArticleChunkPlan;
+  provider: SummaryProvider;
+  providerCtx: ProviderContext;
+  model: string;
+  promptOpts: PromptOptions;
+  signal?: AbortSignal;
+  onProgress?: (text: string) => void;
+}): Promise<ArticleMapReduceResult> {
+  const { title, plan, provider, providerCtx, model, promptOpts, signal, onProgress } = params;
+  const allowPlainTextFallback = provider.id === 'chrome-builtin';
+
+  let totalTokensIn = 0;
+  let totalTokensOut = 0;
+  let hasTokensIn = false;
+  let hasTokensOut = false;
+
+  const trackUsage = (res: { tokensIn?: number; tokensOut?: number }) => {
+    if (typeof res.tokensIn === 'number') {
+      totalTokensIn += res.tokensIn;
+      hasTokensIn = true;
+    }
+    if (typeof res.tokensOut === 'number') {
+      totalTokensOut += res.tokensOut;
+      hasTokensOut = true;
+    }
+  };
+
+  if (plan.chunks.length === 0) {
+    return {
+      output: { text: 'No article text available to summarize.', points: [] },
+      model,
+      includedParts: 0,
+    };
+  }
+
+  const mappedPoints: ParsedSummaryPoint[] = [];
+  let succeededParts = 0;
+  let lastError: unknown;
+  let resolvedModel = model;
+
+  for (const chunk of plan.chunks) {
+    onProgress?.(`Summarizing section ${chunk.index + 1} of ${plan.chunks.length}…`);
+    const mapPrompts = buildArticleChunkMapPrompts(
+      title,
+      chunk.text,
+      chunk.index,
+      plan.chunks.length,
+      promptOpts,
+    );
+
+    try {
+      const { res, parsed } = await runWithSingleRetry(async () => {
+        const gen = await provider.generate(
+          {
+            systemPrompt: mapPrompts.systemPrompt,
+            userPrompt: mapPrompts.userPrompt,
+            model,
+            expectJson: !allowPlainTextFallback,
+            length: 'short',
+            signal,
+          },
+          providerCtx,
+        );
+        const out = parseSummaryResponse(gen.text, { allowPlainTextFallback });
+        return { res: gen, parsed: out };
+      }, signal);
+
+      resolvedModel = res.model;
+      trackUsage(res);
+      mappedPoints.push(...parsed.points);
+      succeededParts += 1;
+    } catch (err) {
+      if (isNonRetryableMapError(err, signal)) throw err;
+      lastError = err;
+    }
+  }
+
+  if (succeededParts === 0) {
+    throw lastError ?? new SummarizeError('provider-error', 'Every article section failed.');
+  }
+
+  onProgress?.('Combining section summaries…');
+  const reducePrompts = buildArticleChunkReducePrompts(title, mappedPoints, promptOpts);
+  const reduceRes = await provider.generate(
+    {
+      systemPrompt: reducePrompts.systemPrompt,
+      userPrompt: reducePrompts.userPrompt,
+      model: resolvedModel,
+      expectJson: !allowPlainTextFallback,
+      length: promptOpts.length,
+      signal,
+      onProgress,
+    },
+    providerCtx,
+  );
+  resolvedModel = reduceRes.model;
+  trackUsage(reduceRes);
+
+  const finalOutput = parseSummaryResponse(reduceRes.text, { allowPlainTextFallback });
+  return {
+    output: finalOutput,
+    model: resolvedModel,
+    includedParts: succeededParts,
     tokensIn: hasTokensIn ? totalTokensIn : undefined,
     tokensOut: hasTokensOut ? totalTokensOut : undefined,
   };

@@ -113,9 +113,9 @@ async function handleSummaryGet(
   rt: OffscreenRuntime,
   req: RequestMap['summary.get']['req'],
 ): Promise<Summary> {
-  const { targetKind, targetId, kind, refresh } = req;
+  const { targetKind, targetId, kind, refresh, detail } = req;
 
-  if (!refresh) {
+  if (!refresh && detail !== 'full') {
     const cached = await rt.summarizer.cached({ targetKind, targetId, kind });
     if (cached) return cached;
   }
@@ -139,6 +139,7 @@ async function handleSummaryGet(
       kind,
       article: record.doc,
       refresh,
+      detail,
     });
   }
 
@@ -155,6 +156,7 @@ async function handleSummaryGet(
       kind,
       thread,
       refresh,
+      detail,
     });
   }
 
@@ -178,6 +180,7 @@ async function handleSummaryGet(
     thread,
     subtreeRootId: rootId as ItemId,
     refresh,
+    detail,
   });
 }
 
@@ -309,6 +312,16 @@ async function dispatchOffscreenRequest(type: string, payload: unknown): Promise
     case 'summary.get': {
       const req = payload as RequestMap['summary.get']['req'];
       return handleSummaryGet(rt, req);
+    }
+
+    case 'summary.cached': {
+      const req = payload as RequestMap['summary.cached']['req'];
+      const cached = await rt.summarizer.cached({
+        targetKind: req.targetKind,
+        targetId: req.targetId,
+        kind: req.kind,
+      });
+      return (cached ?? null) satisfies RequestMap['summary.cached']['res'];
     }
 
     case 'feed.prefetch': {

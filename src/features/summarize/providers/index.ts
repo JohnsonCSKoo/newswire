@@ -3,7 +3,9 @@ import { ANTHROPIC_DEFAULT_MODEL, createAnthropicProvider } from './anthropic';
 import { createChromeAiProvider, type ChromeAiGlobalLike } from './chrome-ai';
 import { createOllamaProvider, OLLAMA_DEFAULT_MODEL } from './ollama';
 import {
+  createCustomServerProvider,
   createGoogleProvider,
+  createLlamaCppProvider,
   createOpenAiProvider,
   createOpenRouterProvider,
   GOOGLE_DEFAULT_MODEL,
@@ -32,13 +34,22 @@ export {
   GOOGLE_OPENAI_COMPAT_BASE_URL,
   OPENAI_BASE_URL,
   OPENROUTER_BASE_URL,
+  createCustomServerProvider,
   createGoogleProvider,
+  createLlamaCppProvider,
   createOpenAiCompatProvider,
   createOpenAiProvider,
   createOpenRouterProvider,
+  fetchOpenAiModels,
+  normalizeOpenAiBaseUrl,
   type OpenAiCompatConfig,
 } from './openai-compat';
-export { OLLAMA_DEFAULT_MODEL, createOllamaProvider, type OllamaProviderOptions } from './ollama';
+export {
+  OLLAMA_DEFAULT_MODEL,
+  computeOllamaNumCtx,
+  createOllamaProvider,
+  type OllamaProviderOptions,
+} from './ollama';
 
 export interface ProviderMeta {
   id: AiProviderId;
@@ -65,6 +76,20 @@ export const PROVIDER_META: Record<AiProviderId, ProviderMeta> = {
       'Sends the article or comments being summarized to the Ollama address entered below (by default, your own computer).',
     requiresApiKey: false,
     defaultModel: OLLAMA_DEFAULT_MODEL,
+  },
+  llamacpp: {
+    id: 'llamacpp',
+    label: 'llama.cpp',
+    privacyNote: 'Sends the article or comments being summarized to the address entered below.',
+    requiresApiKey: false,
+    defaultModel: '',
+  },
+  custom: {
+    id: 'custom',
+    label: 'Custom server',
+    privacyNote: 'Sends the article or comments being summarized to the address entered below.',
+    requiresApiKey: false,
+    defaultModel: '',
   },
   anthropic: {
     id: 'anthropic',
@@ -103,6 +128,8 @@ export const PROVIDER_META: Record<AiProviderId, ProviderMeta> = {
 export const PROVIDER_ORDER: readonly AiProviderId[] = [
   'chrome-builtin',
   'ollama',
+  'llamacpp',
+  'custom',
   'anthropic',
   'openai',
   'openrouter',
@@ -115,6 +142,8 @@ export function createDefaultProviders(opts?: {
   return {
     'chrome-builtin': createChromeAiProvider(opts?.getChromeAiGlobal),
     ollama: createOllamaProvider(),
+    llamacpp: createLlamaCppProvider(),
+    custom: createCustomServerProvider(),
     anthropic: createAnthropicProvider(),
     openai: createOpenAiProvider(),
     openrouter: createOpenRouterProvider(),

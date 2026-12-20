@@ -1,6 +1,10 @@
-import { NetError } from '@core/adapters';
+import { NetError, type NetAdapter } from '@core/adapters';
 import type { AiProviderId } from '@core/types';
-import { hasProviderPermission } from '../permissions';
+import {
+  DEFAULT_LLAMACPP_BASE_URL,
+  hasProviderPermission,
+  validateServerBaseUrl,
+} from '../permissions';
 import {
   DEFAULT_MAX_OUTPUT_TOKENS,
   SummarizeError,
@@ -18,16 +22,22 @@ export const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 export const GOOGLE_OPENAI_COMPAT_BASE_URL =
   'https://generativelanguage.googleapis.com/v1beta/openai';
 
+const LOCAL_TIMEOUT_MS = 300_000;
+const MODELS_TIMEOUT_MS = 15_000;
+
 export interface OpenAiCompatConfig {
   id: Exclude<AiProviderId, 'chrome-builtin' | 'anthropic' | 'ollama'>;
   baseUrl: string;
   defaultModel: string;
+  serverName?: string;
+  requiresApiKey?: boolean;
   extraHeaders?: Record<string, string>;
 }
 
 interface ChatCompletionResponse {
   model?: string;
   choices?: Array<{
+    finish_reason?: string | null;
     message?: {
       content?: string | Array<{ type?: string; text?: string }>;
     };
@@ -38,10 +48,177 @@ interface ChatCompletionResponse {
   };
 }
 
-function normalizeCompletionsUrl(baseUrl: string): string {
+interface ModelsResponse {
+  data?: Array<{ id?: unknown } | string>;
+}
+
+/**
+ * Normalize an OpenAI-compatible server base URL so addresses with or without
+ * `/v1`, `/chat/completions`, or `/models` resolve consistently.
+ */
+export function normalizeOpenAiBaseUrl(rawUrl: string): string {
+  let trimmed = rawUrl.trim().replace(/\/+$/, '');
+  let hadEndpointSuffix = false;
+  if (trimmed.endsWith('/chat/completions')) {
+    trimmed = trimmed.slice(0, -'/chat/completions'.length).replace(/\/+$/, '');
+    hadEndpointSuffix = true;
+  } else if (trimmed.endsWith('/models')) {
+    trimmed = trimmed.slice(0, -'/models'.length).replace(/\/+$/, '');
+    hadEndpointSuffix = true;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    const cleanPath = parsed.pathname.replace(/\/+$/, '');
+    if (!hadEndpointSuffix && (cleanPath === '' || cleanPath === '/')) {
+      return `${parsed.origin}/v1`;
+    }
+    return `${parsed.origin}${cleanPath}`;
+  } catch {
+    return trimmed;
+  }
+}
+
+function normalizeCompletionsUrl(baseUrl: string, isLocal: boolean): string {
+  if (isLocal) {
+    return `${normalizeOpenAiBaseUrl(baseUrl)}/chat/completions`;
+  }
   const trimmed = baseUrl.replace(/\/+$/, '');
   if (trimmed.endsWith('/chat/completions')) return trimmed;
   return `${trimmed}/chat/completions`;
+}
+
+function isLocalCompatId(id: OpenAiCompatConfig['id']): boolean {
+  return id === 'llamacpp' || id === 'custom';
+}
+
+function getExtensionOriginHint(ctx: ProviderContext): string {
+  try {
+    const raw = ctx.services.platform.getUrl('');
+    return raw.replace(/\/+$/, '') || 'chrome-extension://<id>';
+  } catch {
+    return 'chrome-extension://<id>';
+  }
+}
+
+function localHttpErrorMessage(
+  serverName: string,
+  displayBaseUrl: string,
+  status: number,
+  extOrigin: string,
+): string {
+  if (status === 401 || status === 403) {
+    return `${serverName} at ${displayBaseUrl} refused the request (HTTP ${status}). Check your API key, or allow ${extOrigin} on the server.`;
+  }
+  if (status === 404) {
+    return `${serverName} at ${displayBaseUrl} returned HTTP 404. Check the address.`;
+  }
+  if (status === 400) {
+    return `${serverName} at ${displayBaseUrl} rejected the request (HTTP 400). The text may be longer than the model's context size.`;
+  }
+  return `${serverName} at ${displayBaseUrl} returned HTTP ${status}.`;
+}
+
+function parseModelIds(data: unknown): string[] {
+  const list = Array.isArray(data)
+    ? data
+    : data && typeof data === 'object' && Array.isArray((data as ModelsResponse).data)
+      ? (data as ModelsResponse).data!
+      : [];
+  const seen = new Set<string>();
+  const ids: string[] = [];
+  for (const item of list) {
+    const id =
+      typeof item === 'string'
+        ? item.trim()
+        : item && typeof item === 'object' && typeof item.id === 'string'
+          ? item.id.trim()
+          : '';
+    if (id && !seen.has(id)) {
+      seen.add(id);
+      ids.push(id);
+    }
+  }
+  return ids;
+}
+
+/**
+ * List available model IDs from `GET {base}/models` on an OpenAI-compatible server.
+ * Never includes response bodies in thrown error messages.
+ */
+export async function fetchOpenAiModels(
+  net: NetAdapter,
+  opts: {
+    baseUrl: string;
+    apiKey?: string;
+    serverName?: string;
+    providerId?: AiProviderId;
+    extensionOrigin?: string;
+    signal?: AbortSignal;
+    timeoutMs?: number;
+  },
+): Promise<string[]> {
+  const serverName = opts.serverName ?? 'server';
+  const validation = validateServerBaseUrl(opts.baseUrl);
+  if (!validation.ok) {
+    throw new SummarizeError('invalid-request', validation.error, { provider: opts.providerId });
+  }
+  const normalizedBase = normalizeOpenAiBaseUrl(validation.url);
+  const url = `${normalizedBase}/models`;
+  const headers: Record<string, string> = {};
+  if (opts.apiKey?.trim()) {
+    headers.authorization = `Bearer ${opts.apiKey.trim()}`;
+  }
+
+  let res;
+  try {
+    res = await net.fetch({
+      url,
+      method: 'GET',
+      headers,
+      signal: opts.signal,
+      timeoutMs: opts.timeoutMs ?? MODELS_TIMEOUT_MS,
+      allowPrivate: true,
+    });
+  } catch (cause) {
+    if (cause instanceof NetError && cause.info.kind === 'timeout') {
+      throw new SummarizeError(
+        'network',
+        `${serverName} at ${normalizedBase} took too long to respond.`,
+        { provider: opts.providerId, cause },
+      );
+    }
+    throw new SummarizeError(
+      'network',
+      `Newswire could not reach ${serverName} at ${normalizedBase}. Check that the server is running.`,
+      { provider: opts.providerId, cause },
+    );
+  }
+
+  if (!res.ok) {
+    throw new SummarizeError(
+      'provider-error',
+      localHttpErrorMessage(
+        serverName,
+        normalizedBase,
+        res.status,
+        opts.extensionOrigin || 'chrome-extension://<id>',
+      ),
+      { provider: opts.providerId, status: res.status },
+    );
+  }
+
+  let data: unknown;
+  try {
+    data = await res.json();
+  } catch (cause) {
+    throw new SummarizeError(
+      'parse-error',
+      `${serverName} at ${normalizedBase} returned invalid JSON from /models.`,
+      { provider: opts.providerId, cause },
+    );
+  }
+
+  return parseModelIds(data);
 }
 
 function parseRetryAfter(headerValue: string | undefined): number | undefined {
@@ -65,17 +242,36 @@ function extractMessageText(
 }
 
 export function createOpenAiCompatProvider(config: OpenAiCompatConfig): SummaryProvider {
+  const isLocal = isLocalCompatId(config.id);
+  const requiresApiKey = config.requiresApiKey ?? !isLocal;
+  const serverName = config.serverName ?? config.id;
+
+  function resolveRawBaseUrl(ctx: ProviderContext): string {
+    if (ctx.baseUrl !== undefined) return ctx.baseUrl;
+    if (isLocal) {
+      return ctx.aiSettings.baseUrls?.[config.id] || config.baseUrl;
+    }
+    return config.baseUrl;
+  }
+
   return {
     id: config.id,
     defaultModel: config.defaultModel,
-    requiresApiKey: true,
+    requiresApiKey,
 
     async isAvailable(ctx: ProviderContext): Promise<boolean> {
-      const secrets = await ctx.services.storage.settings.getSecrets();
-      const key = secrets.apiKeys[config.id]?.trim();
-      if (!key) return false;
+      if (requiresApiKey) {
+        const secrets = await ctx.services.storage.settings.getSecrets();
+        const key = secrets.apiKeys[config.id]?.trim();
+        if (!key) return false;
+      }
+      const rawBase = resolveRawBaseUrl(ctx);
+      if (isLocal && !validateServerBaseUrl(rawBase).ok) {
+        return false;
+      }
       return hasProviderPermission(ctx.services.platform, config.id, {
-        customBaseUrl: ctx.baseUrl,
+        customBaseUrl: isLocal ? rawBase : ctx.baseUrl,
+        baseUrls: ctx.aiSettings.baseUrls,
       });
     },
 
@@ -85,7 +281,7 @@ export function createOpenAiCompatProvider(config: OpenAiCompatConfig): SummaryP
     ): Promise<ProviderGenerateResult> {
       const secrets = await ctx.services.storage.settings.getSecrets();
       const apiKey = secrets.apiKeys[config.id]?.trim();
-      if (!apiKey) {
+      if (requiresApiKey && !apiKey) {
         throw new SummarizeError(
           'missing-api-key',
           `API key for ${config.id} is not configured in local storage.`,
@@ -93,52 +289,125 @@ export function createOpenAiCompatProvider(config: OpenAiCompatConfig): SummaryP
         );
       }
 
-      const model = req.model || config.defaultModel;
-      const url = normalizeCompletionsUrl(ctx.baseUrl || config.baseUrl);
-      const payload: Record<string, unknown> = {
-        model,
-        // OpenAI's current models reject `max_tokens`; the compatible APIs expect it.
-        [config.id === 'openai' ? 'max_completion_tokens' : 'max_tokens']:
-          req.maxTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
-        messages: [
-          { role: 'system', content: req.systemPrompt },
-          { role: 'user', content: req.userPrompt },
-        ],
-      };
-      if (req.expectJson) {
-        payload.response_format = { type: 'json_object' };
+      const rawBaseUrl = resolveRawBaseUrl(ctx);
+      if (isLocal) {
+        const valid = validateServerBaseUrl(rawBaseUrl);
+        if (!valid.ok) {
+          throw new SummarizeError('invalid-request', valid.error, { provider: config.id });
+        }
+      }
+      const displayBaseUrl = isLocal ? normalizeOpenAiBaseUrl(rawBaseUrl) : rawBaseUrl;
+      const url = normalizeCompletionsUrl(rawBaseUrl, isLocal);
+
+      let model = req.model.trim() || config.defaultModel;
+      if (isLocal && !model) {
+        try {
+          const models = await fetchOpenAiModels(ctx.services.net, {
+            baseUrl: rawBaseUrl,
+            apiKey,
+            serverName,
+            providerId: config.id,
+            extensionOrigin: getExtensionOriginHint(ctx),
+            signal: req.signal,
+          });
+          model = models[0] || 'default';
+        } catch {
+          model = 'default';
+        }
       }
 
-      let res;
-      try {
-        res = await ctx.services.net.fetch({
-          url,
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            authorization: `Bearer ${apiKey}`,
-            ...config.extraHeaders,
-          },
-          body: JSON.stringify(payload),
-          signal: req.signal,
-          timeoutMs: 60_000,
-        });
-      } catch (cause) {
-        if (cause instanceof NetError) {
-          throw new SummarizeError('network', `${config.id} request failed: ${cause.info.kind}`, {
+      const buildPayload = (includeResponseFormat: boolean): Record<string, unknown> => {
+        const payload: Record<string, unknown> = {
+          model,
+          // OpenAI's current models reject `max_tokens`; the compatible APIs expect it.
+          [config.id === 'openai' ? 'max_completion_tokens' : 'max_tokens']:
+            req.maxTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
+          messages: [
+            { role: 'system', content: req.systemPrompt },
+            { role: 'user', content: req.userPrompt },
+          ],
+        };
+        if (config.id === 'llamacpp') {
+          payload.chat_template_kwargs = { enable_thinking: false };
+        }
+        if (includeResponseFormat) {
+          payload.response_format = { type: 'json_object' };
+        }
+        return payload;
+      };
+
+      const headers: Record<string, string> = {
+        'content-type': 'application/json',
+        ...config.extraHeaders,
+      };
+      if (apiKey) {
+        headers.authorization = `Bearer ${apiKey}`;
+      }
+
+      const doFetch = async (includeResponseFormat: boolean) => {
+        try {
+          return await ctx.services.net.fetch({
+            url,
+            method: 'POST',
+            headers,
+            body: JSON.stringify(buildPayload(includeResponseFormat)),
+            signal: req.signal,
+            timeoutMs: isLocal ? LOCAL_TIMEOUT_MS : 60_000,
+            ...(isLocal ? { allowPrivate: true } : {}),
+          });
+        } catch (cause) {
+          if (isLocal) {
+            if (cause instanceof NetError && cause.info.kind === 'timeout') {
+              throw new SummarizeError(
+                'network',
+                `${serverName} at ${displayBaseUrl} took too long to respond. Try a smaller model.`,
+                { provider: config.id, status: cause.info.status, cause },
+              );
+            }
+            throw new SummarizeError(
+              'network',
+              `Newswire could not reach ${serverName} at ${displayBaseUrl}. Check that the server is running.`,
+              {
+                provider: config.id,
+                status: cause instanceof NetError ? cause.info.status : undefined,
+                cause,
+              },
+            );
+          }
+          if (cause instanceof NetError) {
+            throw new SummarizeError('network', `${config.id} request failed: ${cause.info.kind}`, {
+              provider: config.id,
+              status: cause.info.status,
+              retryAfterSeconds: cause.info.retryAfter,
+              cause,
+            });
+          }
+          throw new SummarizeError('network', `${config.id} network request failed.`, {
             provider: config.id,
-            status: cause.info.status,
-            retryAfterSeconds: cause.info.retryAfter,
             cause,
           });
         }
-        throw new SummarizeError('network', `${config.id} network request failed.`, {
-          provider: config.id,
-          cause,
-        });
+      };
+
+      const sentResponseFormat = Boolean(req.expectJson);
+      let res = await doFetch(sentResponseFormat);
+      if (isLocal && sentResponseFormat && res.status === 400) {
+        res = await doFetch(false);
       }
 
       if (!res.ok) {
+        if (isLocal) {
+          throw new SummarizeError(
+            'provider-error',
+            localHttpErrorMessage(
+              serverName,
+              displayBaseUrl,
+              res.status,
+              getExtensionOriginHint(ctx),
+            ),
+            { provider: config.id, status: res.status },
+          );
+        }
         if (res.status === 429) {
           throw new SummarizeError('rate-limited', `${config.id} rate limit exceeded.`, {
             provider: config.id,
@@ -164,20 +433,29 @@ export function createOpenAiCompatProvider(config: OpenAiCompatConfig): SummaryP
       try {
         data = await res.json<ChatCompletionResponse>();
       } catch (cause) {
-        throw new SummarizeError('parse-error', `${config.id} returned invalid JSON.`, {
-          provider: config.id,
-          cause,
-        });
-      }
-
-      const text = extractMessageText(data.choices?.[0]?.message?.content);
-      if (!text) {
         throw new SummarizeError(
           'parse-error',
-          `${config.id} response contained no text content.`,
-          {
-            provider: config.id,
-          },
+          isLocal ? `${serverName} returned invalid JSON.` : `${config.id} returned invalid JSON.`,
+          { provider: config.id, cause },
+        );
+      }
+
+      const choice = data.choices?.[0];
+      const text = extractMessageText(choice?.message?.content);
+      if (!text) {
+        if (isLocal && choice?.finish_reason === 'length') {
+          throw new SummarizeError(
+            'provider-error',
+            'The model ran out of room before writing a summary. Try a model without thinking or a shorter summary.',
+            { provider: config.id },
+          );
+        }
+        throw new SummarizeError(
+          'parse-error',
+          isLocal
+            ? `${serverName} response contained no text content.`
+            : `${config.id} response contained no text content.`,
+          { provider: config.id },
         );
       }
 
@@ -191,6 +469,26 @@ export function createOpenAiCompatProvider(config: OpenAiCompatConfig): SummaryP
       };
     },
   };
+}
+
+export function createLlamaCppProvider(): SummaryProvider {
+  return createOpenAiCompatProvider({
+    id: 'llamacpp',
+    baseUrl: DEFAULT_LLAMACPP_BASE_URL,
+    defaultModel: '',
+    serverName: 'llama.cpp',
+    requiresApiKey: false,
+  });
+}
+
+export function createCustomServerProvider(): SummaryProvider {
+  return createOpenAiCompatProvider({
+    id: 'custom',
+    baseUrl: '',
+    defaultModel: '',
+    serverName: 'Custom server',
+    requiresApiKey: false,
+  });
 }
 
 export function createOpenAiProvider(): SummaryProvider {

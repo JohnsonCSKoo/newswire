@@ -18,9 +18,19 @@ import {
   saveCachedSummary,
 } from './cache';
 import {
+  CLOUD_MAX_TOKENS_PER_CHUNK,
   DEFAULT_MAX_COMMENTS_IN_PROMPT,
+  DEFAULT_MAX_TOKENS_PER_CHUNK,
+  LOCAL_ARTICLE_SINGLE_CALL_MAX_TOKENS,
+  MAX_ARTICLE_PARTS,
+  OPENROUTER_MAX_TOKENS_PER_CHUNK,
+  QUICK_MAX_COMMENT_CHARS,
+  QUICK_THREAD_MAX_TOKENS,
+  estimateTokens,
   extractSubtree,
+  planArticleChunks,
   planThreadChunks,
+  runMapReduceArticleSummary,
   runMapReduceThreadSummary,
 } from './chunk';
 import { DEFAULT_OLLAMA_BASE_URL, hasProviderPermission } from './permissions';
@@ -44,6 +54,9 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   provider: 'off',
   models: {},
   ollamaBaseUrl: DEFAULT_OLLAMA_BASE_URL,
+  baseUrls: {},
+  threadDetail: 'auto',
+  showSavedSummaries: true,
   autoSummarize: 'on-demand',
   useArticleSummary: true,
   useThreadSummary: true,
@@ -58,6 +71,36 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   maxCommentsInPrompt: DEFAULT_MAX_COMMENTS_IN_PROMPT,
   cacheSummaries: true,
 };
+
+export function isLocalSummaryProvider(providerId: AiProviderId): boolean {
+  return (
+    providerId === 'ollama' ||
+    providerId === 'llamacpp' ||
+    providerId === 'custom' ||
+    providerId === 'chrome-builtin'
+  );
+}
+
+export function getChunkBudgetForProvider(providerId: AiProviderId): number {
+  if (providerId === 'anthropic' || providerId === 'openai' || providerId === 'google') {
+    return CLOUD_MAX_TOKENS_PER_CHUNK;
+  }
+  if (providerId === 'openrouter') {
+    return OPENROUTER_MAX_TOKENS_PER_CHUNK;
+  }
+  return DEFAULT_MAX_TOKENS_PER_CHUNK;
+}
+
+export function resolveThreadDetailMode(
+  providerId: AiProviderId,
+  threadDetail: AiSettings['threadDetail'],
+  requestDetail?: 'full',
+): 'quick' | 'full' {
+  if (requestDetail === 'full') return 'full';
+  if (threadDetail === 'quick') return 'quick';
+  if (threadDetail === 'full') return 'full';
+  return isLocalSummaryProvider(providerId) ? 'quick' : 'full';
+}
 
 export interface SummarizerOptions {
   /** Override AI settings on top of stored settings (useful for tests or per-call config). */
@@ -85,6 +128,11 @@ export function resolveAiSettings(
       ...DEFAULT_AI_SETTINGS.models,
       ...storedAi?.models,
       ...override?.models,
+    },
+    baseUrls: {
+      ...DEFAULT_AI_SETTINGS.baseUrls,
+      ...storedAi?.baseUrls,
+      ...override?.baseUrls,
     },
   };
 }
@@ -225,6 +273,29 @@ export function createSummarizer(services: Services, opts?: SummarizerOptions): 
         }
       }
 
+      const requestedMode: 'quick' | 'full' | undefined =
+        req.targetKind === 'article'
+          ? undefined
+          : resolveThreadDetailMode(providerId, aiSettings.threadDetail, req.detail);
+
+      const optionsHash = (
+        await hashSummaryContent(
+          JSON.stringify({
+            length: aiSettings.summaryLength,
+            lang: aiSettings.outputLanguage.trim(),
+            authors: req.targetKind === 'article' ? false : aiSettings.includeAuthorNames,
+            maxComments:
+              req.targetKind === 'article' || requestedMode === 'quick'
+                ? 0
+                : aiSettings.maxCommentsInPrompt,
+            prompt:
+              req.targetKind === 'article'
+                ? aiSettings.promptArticle.trim()
+                : aiSettings.promptThread.trim(),
+          }),
+        )
+      ).slice(0, 12);
+
       const cacheKey = buildSummaryCacheKey({
         targetKind: req.targetKind,
         targetId: req.targetId,
@@ -233,6 +304,8 @@ export function createSummarizer(services: Services, opts?: SummarizerOptions): 
         model,
         promptVersion: PROMPT_VERSION,
         contentHash,
+        mode: requestedMode,
+        optionsHash,
       });
 
       if (!req.refresh && aiSettings.cacheSummaries) {
@@ -242,10 +315,20 @@ export function createSummarizer(services: Services, opts?: SummarizerOptions): 
         }
       }
 
+      // Custom server requires an explicit URL before checking permission.
+      if (providerId === 'custom' && !(customBaseUrl || aiSettings.baseUrls?.custom?.trim())) {
+        throw new SummarizeError(
+          'invalid-request',
+          'Enter a server address in AI settings before summarizing.',
+          { provider: providerId },
+        );
+      }
+
       // Verify optional host permission before making any network call.
       const permOk = await hasProviderPermission(services.platform, providerId, {
         ollamaBaseUrl: aiSettings.ollamaBaseUrl,
         customBaseUrl,
+        baseUrls: aiSettings.baseUrls,
       });
       if (!permOk) {
         throw new SummarizeError(
@@ -273,6 +356,9 @@ export function createSummarizer(services: Services, opts?: SummarizerOptions): 
 
       let summaryText: string;
       let points: Summary['points'];
+      let resolvedModel = model;
+      let resolvedMode: Summary['mode'];
+      let coverage: Summary['coverage'];
       let tokensIn: number | undefined;
       let tokensOut: number | undefined;
 
@@ -283,24 +369,61 @@ export function createSummarizer(services: Services, opts?: SummarizerOptions): 
           outputLanguage: aiSettings.outputLanguage,
           customInstruction: aiSettings.promptArticle,
         };
-        const prompts = buildArticlePrompts(req.article!, promptOpts);
-        const res = await provider.generate(
-          {
-            systemPrompt: prompts.systemPrompt,
-            userPrompt: prompts.userPrompt,
+        const articleBody =
+          req.article!.text || req.article!.blocks.map((b) => b.text).join('\n\n');
+        const shouldChunkArticle =
+          isLocalSummaryProvider(providerId) &&
+          estimateTokens(articleBody) >
+            (providerId === 'chrome-builtin'
+              ? DEFAULT_MAX_TOKENS_PER_CHUNK
+              : LOCAL_ARTICLE_SINGLE_CALL_MAX_TOKENS);
+
+        if (shouldChunkArticle) {
+          const articlePlan = planArticleChunks(req.article!, {
+            maxTokensPerChunk: opts?.maxTokensPerChunk ?? DEFAULT_MAX_TOKENS_PER_CHUNK,
+            maxParts: MAX_ARTICLE_PARTS,
+          });
+          const res = await runMapReduceArticleSummary({
+            title: req.article!.title,
+            plan: articlePlan,
+            provider,
+            providerCtx,
             model,
-            expectJson: !allowPlainTextFallback,
-            length: aiSettings.summaryLength,
+            promptOpts,
             signal: req.signal,
             onProgress: req.onProgress,
-          },
-          providerCtx,
-        );
-        const parsed = parseSummaryResponse(res.text, { allowPlainTextFallback });
-        summaryText = parsed.text;
-        points = parsed.points;
-        tokensIn = res.tokensIn;
-        tokensOut = res.tokensOut;
+          });
+          summaryText = res.output.text;
+          points = res.output.points;
+          if (articlePlan.truncated) {
+            const note = `The end of the article was left out because it exceeded ${MAX_ARTICLE_PARTS} parts.`;
+            summaryText = summaryText ? `${summaryText}\n\n${note}` : note;
+            coverage = { included: res.includedParts, total: articlePlan.totalParts };
+          }
+          resolvedModel = res.model;
+          tokensIn = res.tokensIn;
+          tokensOut = res.tokensOut;
+        } else {
+          const prompts = buildArticlePrompts(req.article!, promptOpts);
+          const res = await provider.generate(
+            {
+              systemPrompt: prompts.systemPrompt,
+              userPrompt: prompts.userPrompt,
+              model,
+              expectJson: !allowPlainTextFallback,
+              length: aiSettings.summaryLength,
+              signal: req.signal,
+              onProgress: req.onProgress,
+            },
+            providerCtx,
+          );
+          const parsed = parseSummaryResponse(res.text, { allowPlainTextFallback });
+          summaryText = parsed.text;
+          points = parsed.points;
+          resolvedModel = res.model;
+          tokensIn = res.tokensIn;
+          tokensOut = res.tokensOut;
+        }
       } else {
         const promptOpts: PromptOptions = {
           kind: req.kind,
@@ -308,11 +431,26 @@ export function createSummarizer(services: Services, opts?: SummarizerOptions): 
           outputLanguage: aiSettings.outputLanguage,
           customInstruction: aiSettings.promptThread,
         };
-        const plan = planThreadChunks(targetComments ?? [], {
-          maxTokensPerChunk: opts?.maxTokensPerChunk,
-          maxComments: aiSettings.maxCommentsInPrompt,
-          includeAuthorNames: aiSettings.includeAuthorNames,
-        });
+        const isQuick = requestedMode === 'quick';
+        // Chrome's built-in model has the smallest context window.
+        const quickTokens =
+          providerId === 'chrome-builtin' ? DEFAULT_MAX_TOKENS_PER_CHUNK : QUICK_THREAD_MAX_TOKENS;
+        const plan = planThreadChunks(
+          targetComments ?? [],
+          isQuick
+            ? {
+                maxTokensPerChunk: quickTokens,
+                maxTotalTokens: quickTokens,
+                maxComments: Number.MAX_SAFE_INTEGER,
+                maxCommentChars: QUICK_MAX_COMMENT_CHARS,
+                includeAuthorNames: aiSettings.includeAuthorNames,
+              }
+            : {
+                maxTokensPerChunk: opts?.maxTokensPerChunk ?? getChunkBudgetForProvider(providerId),
+                maxComments: aiSettings.maxCommentsInPrompt,
+                includeAuthorNames: aiSettings.includeAuthorNames,
+              },
+        );
         const res = await runMapReduceThreadSummary({
           storyTitle: req.thread!.story.title,
           plan,
@@ -325,6 +463,9 @@ export function createSummarizer(services: Services, opts?: SummarizerOptions): 
         });
         summaryText = res.output.text;
         points = res.output.points;
+        resolvedModel = res.model;
+        resolvedMode = plan.chunks.length === 1 && !plan.truncated ? 'full' : requestedMode;
+        coverage = { included: res.includedComments, total: plan.totalComments };
         tokensIn = res.tokensIn;
         tokensOut = res.tokensOut;
       }
@@ -335,11 +476,13 @@ export function createSummarizer(services: Services, opts?: SummarizerOptions): 
         targetId: req.targetId,
         kind: req.kind,
         provider: providerId,
-        model,
+        model: resolvedModel,
         promptVersion: PROMPT_VERSION,
         contentHash,
         text: summaryText,
         points,
+        ...(resolvedMode ? { mode: resolvedMode } : {}),
+        ...(coverage ? { coverage } : {}),
         tokensIn,
         tokensOut,
         createdAt: services.clock.now(),

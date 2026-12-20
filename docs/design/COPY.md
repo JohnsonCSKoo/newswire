@@ -51,7 +51,9 @@ Voice: plain, specific, dry. Nouns in headings. Verb + object on buttons. Settin
 - **Summary strip:**
   - Heading: `Thread summary`
   - Attribution line: `Generated on-device with Chrome Summarizer · 4 cited comments`
-  - Buttons: `Regenerate summary`, `Hide summary`
+  - Footer metadata: `Summarized 3h ago`, `From 73 of 417 comments`, `25 new comments since`, `4 cited comments`
+  - Buttons: `Regenerate summary`, `Hide summary`, `Summarize more` (after a quick summary)
+  - Saved summary trigger button: `Summary` (accessible name: `Summary (saved summary available)`)
   - Loading state: `Summarizing thread` (button label: `Summarizing`)
   - Slow hint (after 10s): `Still working. Long text can take a minute.`
   - Empty result error: `No summary was returned.`
@@ -138,46 +140,50 @@ Voice: plain, specific, dry. Nouns in headings. Verb + object on buttons. Settin
 
 ### Setting Names & Hints
 
-| Section    | Setting label                                                                                          | Hint (omitted where obvious)                                                           |
-| ---------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| Appearance | `Color scheme` (`Auto`, `Light`, `Dark`)                                                               |                                                                                        |
-| Appearance | `Density` (`Compact`, `Comfortable`, `Spacious`)                                                       |                                                                                        |
-| Appearance | `Font scale` (`80%–160%`)                                                                              | `Multiplies base rem sizes across feed, comments, and reader.`                         |
-| Appearance | `Reading measure` (`56ch–80ch`)                                                                        | `Max line length for extracted articles and Reader comments.`                          |
-| Appearance | `Corner radius` (`None`, `Small`, `Medium`, `Large`)                                                   |                                                                                        |
-| Appearance | `UI font` / `Heading font` / `Body font` / `Mono font`                                                 | `Bundled locally; no network requests.`                                                |
-| Appearance | `Reduce motion`                                                                                        | `Disables hover lifts, underlines, and load transitions.`                              |
-| Appearance | `Color tokens`                                                                                         | `Must pass 4.5:1 WCAG AA before saving.`                                               |
-| Appearance | `Auto-fix contrast` (button)                                                                           | `Adjusts lightness in OKLCH until AA passes.`                                          |
-| Appearance | `Custom CSS`                                                                                           | `Scoped inside the Newswire shadow root.`                                              |
-| Layout     | `Feed layout` (`Table`, `List`, `Cards`)                                                               |                                                                                        |
-| Layout     | `Max content width`                                                                                    | `Leave blank for full window width.`                                                   |
-| Layout     | `Show rank numbers`                                                                                    |                                                                                        |
-| Layout     | `Show site favicons`                                                                                   |                                                                                        |
-| Layout     | `Show thumbnails`                                                                                      | `Fetches preview images lazily on visible cards.`                                      |
-| Layout     | `Hide scores and counters`                                                                             | `Removes points, rank, and comment totals from the feed.`                              |
-| Reading    | `Default reading mode` (`In-page split`, `Inline expand`, `Native split`, `Side panel`, `New tab`)     |                                                                                        |
-| Reading    | `Default article view` (`Reader`, `Live page`, `Original tab`)                                         |                                                                                        |
-| Reading    | `Split orientation` (`Auto`, `Side by side`, `Stacked`)                                                | `Auto stacks panes below 900px container width.`                                       |
-| Reading    | `Default split ratio` (`15%–85%`)                                                                      | `Left or top pane width; remembered per window size.`                                  |
-| Reading    | `Allow framing header override`                                                                        | `Opt-in per-host session rule for sites that block iframes.`                           |
-| Threads    | `Depth rails` (`Off`, `Monochrome`, `Color`, `Patterned`)                                              |                                                                                        |
-| Threads    | `Comment indent` (`12px–32px`)                                                                         |                                                                                        |
-| Threads    | `Highlight new comments`                                                                               | `Marks comments posted since your last visit.`                                         |
-| Threads    | `Collapse unchanged branches`                                                                          | `Folds subtrees with no new comments on return.`                                       |
-| Threads    | `Auto-collapse depth` (`0–6`)                                                                          | `0 keeps all replies expanded on first load.`                                          |
-| Threads    | `Comments first`                                                                                       | `Opens threads instead of external links on row click.`                                |
-| Offline    | `Background caching`                                                                                   | `Fetches selected feeds into IndexedDB on a schedule.`                                 |
-| Offline    | `Cache budget` (`50 MB–2000 MB`)                                                                       | `Oldest unpinned assets and articles evict first at 90%.`                              |
-| Offline    | `Cache article bodies`                                                                                 | `Requests host access to extract linked pages.`                                        |
-| Offline    | `Respect metered connections`                                                                          | `Skips background downloads when Save-Data is active.`                                 |
-| AI         | `Summary provider` (`Off`, `Chrome built-in`, `OpenAI`, `Anthropic`, `Google`, `OpenRouter`, `Ollama`) | `Runs on this device using Chrome's built-in model. Nothing is sent over the network.` |
-| AI         | `Setup help` (button, Ollama only)                                                                     | `Ollama blocks extensions until you allow them.`                                       |
-| AI         | `API key`                                                                                              | `Stored in local storage only; never synced or exported.`                              |
-| AI         | `Auto-summarize` (`Off`, `On demand`, `On open`)                                                       |                                                                                        |
-| Filters    | `Mute and highlight rules`                                                                             | `Collapsed items stay expandable in place.`                                            |
-| Shortcuts  | `Keyboard bindings`                                                                                    | `Click a chord to rebind; Escape cancels.`                                             |
-| Backup     | `Export settings` / `Import settings` / `Reset all settings`                                           | `API keys are excluded from exports.`                                                  |
+| Section    | Setting label                                                                                                                        | Hint (omitted where obvious)                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Appearance | `Color scheme` (`Auto`, `Light`, `Dark`)                                                                                             |                                                                                                             |
+| Appearance | `Density` (`Compact`, `Comfortable`, `Spacious`)                                                                                     |                                                                                                             |
+| Appearance | `Font scale` (`80%–160%`)                                                                                                            | `Multiplies base rem sizes across feed, comments, and reader.`                                              |
+| Appearance | `Reading measure` (`56ch–80ch`)                                                                                                      | `Max line length for extracted articles and Reader comments.`                                               |
+| Appearance | `Corner radius` (`None`, `Small`, `Medium`, `Large`)                                                                                 |                                                                                                             |
+| Appearance | `UI font` / `Heading font` / `Body font` / `Mono font`                                                                               | `Bundled locally; no network requests.`                                                                     |
+| Appearance | `Reduce motion`                                                                                                                      | `Disables hover lifts, underlines, and load transitions.`                                                   |
+| Appearance | `Color tokens`                                                                                                                       | `Must pass 4.5:1 WCAG AA before saving.`                                                                    |
+| Appearance | `Auto-fix contrast` (button)                                                                                                         | `Adjusts lightness in OKLCH until AA passes.`                                                               |
+| Appearance | `Custom CSS`                                                                                                                         | `Scoped inside the Newswire shadow root.`                                                                   |
+| Layout     | `Feed layout` (`Table`, `List`, `Cards`)                                                                                             |                                                                                                             |
+| Layout     | `Max content width`                                                                                                                  | `Leave blank for full window width.`                                                                        |
+| Layout     | `Show rank numbers`                                                                                                                  |                                                                                                             |
+| Layout     | `Show site favicons`                                                                                                                 |                                                                                                             |
+| Layout     | `Show thumbnails`                                                                                                                    | `Fetches preview images lazily on visible cards.`                                                           |
+| Layout     | `Hide scores and counters`                                                                                                           | `Removes points, rank, and comment totals from the feed.`                                                   |
+| Reading    | `Default reading mode` (`In-page split`, `Inline expand`, `Native split`, `Side panel`, `New tab`)                                   |                                                                                                             |
+| Reading    | `Default article view` (`Reader`, `Live page`, `Original tab`)                                                                       |                                                                                                             |
+| Reading    | `Split orientation` (`Auto`, `Side by side`, `Stacked`)                                                                              | `Auto stacks panes below 900px container width.`                                                            |
+| Reading    | `Default split ratio` (`15%–85%`)                                                                                                    | `Left or top pane width; remembered per window size.`                                                       |
+| Reading    | `Allow framing header override`                                                                                                      | `Opt-in per-host session rule for sites that block iframes.`                                                |
+| Threads    | `Depth rails` (`Off`, `Monochrome`, `Color`, `Patterned`)                                                                            |                                                                                                             |
+| Threads    | `Comment indent` (`12px–32px`)                                                                                                       |                                                                                                             |
+| Threads    | `Highlight new comments`                                                                                                             | `Marks comments posted since your last visit.`                                                              |
+| Threads    | `Collapse unchanged branches`                                                                                                        | `Folds subtrees with no new comments on return.`                                                            |
+| Threads    | `Auto-collapse depth` (`0–6`)                                                                                                        | `0 keeps all replies expanded on first load.`                                                               |
+| Threads    | `Comments first`                                                                                                                     | `Opens threads instead of external links on row click.`                                                     |
+| Offline    | `Background caching`                                                                                                                 | `Fetches selected feeds into IndexedDB on a schedule.`                                                      |
+| Offline    | `Cache budget` (`50 MB–2000 MB`)                                                                                                     | `Oldest unpinned assets and articles evict first at 90%.`                                                   |
+| Offline    | `Cache article bodies`                                                                                                               | `Requests host access to extract linked pages.`                                                             |
+| Offline    | `Respect metered connections`                                                                                                        | `Skips background downloads when Save-Data is active.`                                                      |
+| AI         | `Summary provider` (`Off`, `Chrome built-in`, `Ollama`, `llama.cpp`, `Custom server`, `OpenAI`, `Anthropic`, `Google`, `OpenRouter`) | `Runs on this device using Chrome's built-in model. Nothing is sent over the network.`                      |
+| AI         | `Server address` (llama.cpp, Custom server)                                                                                          | `Default port is 9931. Older versions of llama.cpp used 8080.`                                              |
+| AI         | `Find models` (button, llama.cpp and Custom server)                                                                                  | `Optional. Leave blank to use the first model returned by the server.`                                      |
+| AI         | `Thread detail` (`Auto`, `Quick`, `Full`)                                                                                            | `Quick reads part of every discussion. Full reads more and takes longer. Auto uses quick for local models.` |
+| AI         | `Show saved summaries`                                                                                                               | `Open saved summaries by default when you open a story or thread.`                                          |
+| AI         | `Setup help` (button, Ollama only)                                                                                                   | `Ollama blocks extensions until you allow them.`                                                            |
+| AI         | `API key`                                                                                                                            | `Stored in local storage only; never synced or exported.`                                                   |
+| AI         | `Auto-summarize` (`Off`, `On demand`, `On open`)                                                                                     |                                                                                                             |
+| Filters    | `Mute and highlight rules`                                                                                                           | `Collapsed items stay expandable in place.`                                                                 |
+| Shortcuts  | `Keyboard bindings`                                                                                                                  | `Click a chord to rebind; Escape cancels.`                                                                  |
+| Backup     | `Export settings` / `Import settings` / `Reset all settings`                                                                         | `API keys are excluded from exports.`                                                                       |
 
 ### Ollama Setup Help (inline, shown when Ollama is selected)
 
@@ -205,6 +211,23 @@ Voice: plain, specific, dry. Nouns in headings. Verb + object on buttons. Settin
   - Network error: `Newswire could not reach Ollama at <address>. Check that Ollama is running.`
   - Timeout: `Ollama took too long to respond. Try a smaller model.`
   - Other HTTP status: `Ollama returned HTTP <status>.`
+
+### Local Server Setup Help (inline, shown when llama.cpp or Custom server is selected)
+
+- **llama.cpp command:** `llama-server -m your-model.gguf --port 9931 -c 8192`
+- **llama.cpp port hint:** `Older versions of llama.cpp used port 8080 instead of 9931.`
+- **Custom server hint:** `OpenAI-style POST /chat/completions. If it also supports GET /models, Find models can list available models and a blank model uses the first one.`
+- **Custom examples note:** `These addresses are from each project's documentation and are untested by us.`
+- **Unencrypted remote HTTP warning:** `This address uses http:// and is not this computer or a private network address. Text and any API key travel unencrypted.`
+- **Link:** `Local server guide`
+- **Error messages:**
+  - Network error: `Newswire could not reach <server> at <address>. Check that the server is running.`
+  - Timeout: `<server> at <address> took too long to respond. Try a smaller model.`
+  - HTTP 401/403: `<server> at <address> refused the request (HTTP <status>). Check your API key, or allow chrome-extension://<id> on the server.`
+  - HTTP 404: `<server> at <address> returned HTTP 404. Check the address.`
+  - HTTP 400: `<server> at <address> rejected the request (HTTP 400). The text may be longer than the model's context size.`
+  - Other HTTP status: `<server> at <address> returned HTTP <status>.`
+  - Empty reply stopped for length: `The model ran out of room before writing a summary. Try a model without thinking or a shorter summary.`
 
 ### Live Preview Pane
 
