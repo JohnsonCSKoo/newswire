@@ -385,24 +385,6 @@ export interface MessageBus {
 
 export type PermissionRequest = { origins?: string[]; permissions?: string[] };
 
-export interface HeaderRule {
-  /** Stable id so rules can be replaced. */
-  id: number;
-  /** Requests whose initiator is one of these hosts. */
-  initiatorDomains: string[];
-  /** Destination hosts. */
-  requestDomains: string[];
-  resourceTypes: Array<'main_frame' | 'sub_frame' | 'image' | 'font' | 'media' | 'xmlhttprequest'>;
-  /** Response headers to remove. */
-  removeHeaders?: string[];
-  /** Response headers to set (name -> value). */
-  setHeaders?: Record<string, string>;
-  /** Auto-remove after this many ms (session rules); omit = until removed. */
-  ttlMs?: number;
-  /** Session rules only: restrict to these tabs (the user's HN tab). */
-  tabIds?: number[];
-}
-
 export interface PlatformAdapter {
   readonly id: 'extension' | 'memory' | (string & {});
   readonly capabilities: PlatformCapabilities;
@@ -455,12 +437,6 @@ export interface PlatformAdapter {
     /** Must be called from a user gesture. */
     request(req: PermissionRequest): Promise<boolean>;
     remove(req: PermissionRequest): Promise<boolean>;
-  };
-
-  /** Dynamic/session header rewrite rules (DNR). Optional per capabilities.headerRewrite. */
-  headers: {
-    setRules(rules: readonly HeaderRule[]): Promise<void>;
-    removeRules(ids: readonly number[]): Promise<void>;
   };
 }
 

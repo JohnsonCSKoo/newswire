@@ -27,10 +27,6 @@ export default defineBackground({
       void router.handleAlarm(alarm);
     });
 
-    chrome.tabs.onRemoved.addListener((tabId) => {
-      void router.handleTabRemoved(tabId);
-    });
-
     chrome.storage.onChanged.addListener((changes, areaName) => {
       void router.handleStorageChanged(changes, areaName);
     });

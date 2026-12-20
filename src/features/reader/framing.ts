@@ -156,19 +156,6 @@ export function analyzeFraming(
   return out;
 }
 
-/** Removes the `frame-ancestors` directive from every policy; drops policies left empty. */
-export function stripFrameAncestors(csp: string): string {
-  const kept: string[] = [];
-  for (const rawPolicy of csp.split(',')) {
-    const dirs = rawPolicy
-      .split(';')
-      .map((d) => d.trim())
-      .filter((d) => d && d.split(/\s+/)[0]?.toLowerCase() !== 'frame-ancestors');
-    if (dirs.length > 0) kept.push(dirs.join('; '));
-  }
-  return kept.join(', ');
-}
-
 /** A nonce or hash source ties the policy to one specific response body. */
 export function cspHasNonceOrHash(csp: string): boolean {
   return /'(nonce|sha256|sha384|sha512)-/i.test(csp);

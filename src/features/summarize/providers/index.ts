@@ -53,42 +53,48 @@ export const PROVIDER_META: Record<AiProviderId, ProviderMeta> = {
   'chrome-builtin': {
     id: 'chrome-builtin',
     label: 'Chrome built-in',
-    privacyNote: 'Chrome built-in runs on-device with no network calls.',
+    privacyNote:
+      "Runs on this device using Chrome's built-in model. Nothing is sent over the network.",
     requiresApiKey: false,
     defaultModel: 'chrome-summarizer',
   },
   ollama: {
     id: 'ollama',
     label: 'Ollama',
-    privacyNote: 'Runs against your local Ollama instance.',
+    privacyNote:
+      'Sends the article or comments being summarized to the Ollama address entered below (by default, your own computer).',
     requiresApiKey: false,
     defaultModel: OLLAMA_DEFAULT_MODEL,
   },
   anthropic: {
     id: 'anthropic',
     label: 'Anthropic',
-    privacyNote: 'API key stored in local storage only; never synced or exported.',
+    privacyNote:
+      'Sends the article or comments being summarized and your API key directly to Anthropic.',
     requiresApiKey: true,
     defaultModel: ANTHROPIC_DEFAULT_MODEL,
   },
   openai: {
     id: 'openai',
     label: 'OpenAI',
-    privacyNote: 'API key stored in local storage only; never synced or exported.',
+    privacyNote:
+      'Sends the article or comments being summarized and your API key directly to OpenAI.',
     requiresApiKey: true,
     defaultModel: OPENAI_DEFAULT_MODEL,
   },
   openrouter: {
     id: 'openrouter',
     label: 'OpenRouter',
-    privacyNote: 'API key stored in local storage only; never synced or exported.',
+    privacyNote:
+      'Sends the article or comments being summarized and your API key directly to OpenRouter.',
     requiresApiKey: true,
     defaultModel: OPENROUTER_DEFAULT_MODEL,
   },
   google: {
     id: 'google',
     label: 'Google',
-    privacyNote: 'API key stored in local storage only; never synced or exported.',
+    privacyNote:
+      'Sends the article or comments being summarized and your API key directly to Google.',
     requiresApiKey: true,
     defaultModel: GOOGLE_DEFAULT_MODEL,
   },

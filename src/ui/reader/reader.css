@@ -45,7 +45,9 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    max-width: 24ch;
+    /* The reading time gives way first. */
+    flex: none;
+    max-width: min(24ch, calc(100% - 24px));
   }
 
   .nw-article-toolbar__sep {
@@ -53,6 +55,9 @@
   }
 
   .nw-article-toolbar__time {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }

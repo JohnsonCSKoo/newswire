@@ -1,6 +1,5 @@
 /**
- * Background Service Worker message router, DNR frame-unlock manager,
- * offscreen document coordinator, and alarm/settings sync.
+ * Background Service Worker message router, offscreen document coordinator, and alarm/settings sync.
  *
  * Separated from `index.ts` so it can be unit-tested with mocked `chrome` globals.
  */
@@ -26,14 +25,12 @@ import type {
   Story,
 } from '@core/types';
 import { NOTIFY_ALARM_NAME, notifyPeriodMinutes, syncNotifyAlarm } from '@features/notify';
-import { buildFrameUnlockRule } from '@features/reader';
 import { setCspMode, type CspMode } from '@features/reader/csp-mode';
 import {
   OFFLINE_REFRESH_ALARM_NAME,
   OFFSCREEN_DOCUMENT_PATH,
   SIDEPANEL_TARGET_KEY,
   createChromePlatformAdapter,
-  headerRuleToDnrRule,
   isHostCall,
   isOffscreenEnvelope,
   openBesideTab,
@@ -47,8 +44,6 @@ export const SETTINGS_STORAGE_KEY = SETTINGS_SYNC_KEY;
 const SECRETS_STORAGE_KEY = 'newswire.secrets';
 const NOTIFICATION_URL_PREFIX = 'newswire.notification-url:';
 export const ARTICLE_ORIGINS = ['https://*/*', 'http://*/*'];
-export const FRAME_UNLOCK_TTL_MS = 5 * 60 * 1000;
-export const FRAME_UNLOCK_ALARM_PREFIX = 'newswire:frame-unlock:';
 
 const OFFSCREEN_FORWARDED_TYPES: ReadonlySet<RequestType> = new Set<RequestType>([
   'job.enqueue',
@@ -75,8 +70,6 @@ export interface BackgroundRouter {
     sender: chrome.runtime.MessageSender,
     sendResponse: (response?: unknown) => void,
   ): boolean;
-  /** Clean up any DNR frame-unlock rules bound to a closed tab. */
-  handleTabRemoved(tabId: number): Promise<void>;
   /** Handle a fired Chrome alarm. */
   handleAlarm(alarm: chrome.alarms.Alarm): Promise<void>;
   /** Sync periodic alarms from current settings. */
@@ -145,10 +138,6 @@ export function createBackgroundRouter(opts: BackgroundRouterOptions = {}): Back
   /** Serialises read-state patches: each one is a read-modify-write. */
   let patchQueue: Promise<unknown> = Promise.resolve();
 
-  /** Session rules outlive the worker, so a restarted worker must not reuse their ids. */
-  let nextRuleId = 10_000 + (Math.floor(now() / 1000) % 100_000_000);
-  const rulesByTab = new Map<number, Set<number>>();
-  const tabByRule = new Map<number, number>();
   let creatingOffscreen: Promise<void> | undefined;
 
   async function hasOffscreen(): Promise<boolean> {
@@ -338,69 +327,6 @@ export function createBackgroundRouter(opts: BackgroundRouterOptions = {}): Back
     return forwardToOffscreen('article.get', payload);
   }
 
-  async function removeFrameRule(ruleId: number): Promise<void> {
-    const tabId = tabByRule.get(ruleId);
-    tabByRule.delete(ruleId);
-    if (tabId !== undefined) {
-      const set = rulesByTab.get(tabId);
-      set?.delete(ruleId);
-      if (set && set.size === 0) rulesByTab.delete(tabId);
-    }
-    if (typeof chrome.declarativeNetRequest?.updateSessionRules === 'function') {
-      await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [ruleId] });
-    }
-    if (typeof chrome.alarms?.clear === 'function') {
-      await chrome.alarms.clear(`${FRAME_UNLOCK_ALARM_PREFIX}${ruleId}`);
-    }
-  }
-
-  async function handleFrameUnlock(
-    req: RequestMap['headers.frame-unlock']['req'],
-    sender: chrome.runtime.MessageSender,
-  ): Promise<RequestMap['headers.frame-unlock']['res']> {
-    const ruleId = nextRuleId++;
-    const tabId = sender.tab?.id;
-    const rule = buildFrameUnlockRule(req.host, {
-      id: ruleId,
-      ...(tabId !== undefined ? { tabIds: [tabId] } : {}),
-      ttlMs: FRAME_UNLOCK_TTL_MS,
-    });
-    const dnrRule = headerRuleToDnrRule(rule);
-
-    if (typeof chrome.declarativeNetRequest?.updateSessionRules === 'function') {
-      await chrome.declarativeNetRequest.updateSessionRules({
-        removeRuleIds: [ruleId],
-        addRules: [dnrRule],
-      });
-    }
-
-    if (tabId !== undefined) {
-      let set = rulesByTab.get(tabId);
-      if (!set) {
-        set = new Set<number>();
-        rulesByTab.set(tabId, set);
-      }
-      set.add(ruleId);
-      tabByRule.set(ruleId, tabId);
-    }
-
-    const expiresAt = now() + FRAME_UNLOCK_TTL_MS;
-    if (typeof chrome.alarms?.create === 'function') {
-      await chrome.alarms.create(`${FRAME_UNLOCK_ALARM_PREFIX}${ruleId}`, {
-        delayInMinutes: Math.max(1, Math.ceil(FRAME_UNLOCK_TTL_MS / 60_000)),
-      });
-    }
-
-    return { ruleId, expiresAt };
-  }
-
-  async function handleFrameLock(
-    req: RequestMap['headers.frame-lock']['req'],
-  ): Promise<RequestMap['headers.frame-lock']['res']> {
-    await removeFrameRule(req.ruleId);
-    return { ok: true };
-  }
-
   async function handleOpenSidePanel(
     req: RequestMap['reading.open-sidepanel']['req'] & { url?: string; title?: string },
     sender: chrome.runtime.MessageSender,
@@ -516,32 +442,7 @@ export function createBackgroundRouter(opts: BackgroundRouterOptions = {}): Back
     }
   }
 
-  async function handleTabRemoved(tabId: number): Promise<void> {
-    const ruleIds = rulesByTab.get(tabId);
-    if (!ruleIds || ruleIds.size === 0) return;
-    const ids = [...ruleIds];
-    rulesByTab.delete(tabId);
-    for (const id of ids) {
-      tabByRule.delete(id);
-    }
-    if (typeof chrome.declarativeNetRequest?.updateSessionRules === 'function') {
-      await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: ids });
-    }
-    if (typeof chrome.alarms?.clear === 'function') {
-      await Promise.all(ids.map((id) => chrome.alarms.clear(`${FRAME_UNLOCK_ALARM_PREFIX}${id}`)));
-    }
-  }
-
   async function handleAlarm(alarm: chrome.alarms.Alarm): Promise<void> {
-    if (alarm.name.startsWith(FRAME_UNLOCK_ALARM_PREFIX)) {
-      const rawId = alarm.name.slice(FRAME_UNLOCK_ALARM_PREFIX.length);
-      const ruleId = Number.parseInt(rawId, 10);
-      if (Number.isSafeInteger(ruleId)) {
-        await removeFrameRule(ruleId);
-      }
-      return;
-    }
-
     if (alarm.name === OFFLINE_REFRESH_ALARM_NAME) {
       const { offline } = resolveSettings(await readSettingsFromSync());
       const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
@@ -682,35 +583,6 @@ export function createBackgroundRouter(opts: BackgroundRouterOptions = {}): Back
       return reply(forwardArticleGet(payload));
     }
 
-    if (type === 'headers.frame-unlock') {
-      const host = msg.host;
-      if (sender.tab?.id === undefined || typeof host !== 'string' || !host.trim()) {
-        sendResponse(toErrorResponse(new Error('headers.frame-unlock requires a tab and a host')));
-        return false;
-      }
-      void handleFrameUnlock(
-        { host, url: typeof msg.url === 'string' ? msg.url : undefined },
-        sender,
-      ).then(
-        (res) => sendResponse(res),
-        (err) => sendResponse(toErrorResponse(err)),
-      );
-      return true;
-    }
-
-    if (type === 'headers.frame-lock') {
-      const ruleId = msg.ruleId;
-      if (typeof ruleId !== 'number') {
-        sendResponse(toErrorResponse(new Error('headers.frame-lock requires a numeric ruleId')));
-        return false;
-      }
-      void handleFrameLock({ ruleId }).then(
-        (res) => sendResponse(res),
-        (err) => sendResponse(toErrorResponse(err)),
-      );
-      return true;
-    }
-
     if (type === 'reading.open-sidepanel') {
       const storyId = msg.storyId;
       if (typeof storyId !== 'number') {
@@ -760,7 +632,6 @@ export function createBackgroundRouter(opts: BackgroundRouterOptions = {}): Back
 
   return {
     handleMessage,
-    handleTabRemoved,
     handleAlarm,
     syncAlarms,
     handleStorageChanged,

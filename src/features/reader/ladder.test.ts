@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PreflightResult } from '@core/types';
-import { buildFrameUnlockRule, planReadingLadder } from './ladder';
+import { planReadingLadder } from './ladder';
 import { FRAME_FAILURE_TTL_MS, withFrameFailure, type SiteProfile } from './site-profile';
 
 const FULL_CAPS = {
@@ -188,20 +188,5 @@ describe('ladder / planReadingLadder', () => {
     });
     expect(plan.primary.kind).toBe('native-split');
     expect(plan.skipped).toContainEqual({ kind: 'reader', reason: 'article-paywall' });
-  });
-
-  it('builds a DNR frame-unlock HeaderRule stripping XFO and CSP frame-ancestors', () => {
-    const rule = buildFrameUnlockRule('example.com', {
-      id: 42,
-      tabIds: [7],
-      ttlMs: 60_000,
-      csp: "default-src 'self'; frame-ancestors 'none'; img-src https:",
-    });
-    expect(rule.id).toBe(42);
-    expect(rule.requestDomains).toEqual(['example.com']);
-    expect(rule.removeHeaders).toEqual(['x-frame-options']);
-    expect(rule.setHeaders?.['content-security-policy']).toBe("default-src 'self'; img-src https:");
-    expect(rule.tabIds).toEqual([7]);
-    expect(rule.ttlMs).toBe(60_000);
   });
 });

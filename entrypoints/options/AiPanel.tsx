@@ -125,8 +125,8 @@ export function AiPanel({ bridge, settings, secrets, onUpdateField, onSaveSecret
         <div>
           <h1 class="nw-opt-title">AI summaries</h1>
           <p class="nw-opt-subtitle">
-            Off until you pick a provider. Chrome&apos;s built-in model runs on this device. API
-            keys are kept in this browser and left out of sync and exports.
+            Off until you pick a provider. Chrome&apos;s built-in model runs locally; cloud
+            providers receive the text you summarize. API keys stay local, out of sync and exports.
           </p>
         </div>
       </div>

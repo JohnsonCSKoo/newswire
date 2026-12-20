@@ -70,7 +70,7 @@ entrypoints/*   -> everything; the only place that touches chrome.* and builds r
   - `settings` uses `chrome.storage.sync` in the extension (100 KB cap); secrets use `storage.local`.
   - The in-memory implementation in `core/testing` is the behavioural reference; the IndexedDB one must pass the same contract tests.
 - **`NetAdapter`**: `fetch(req)` returning `NetResponse` (`status, ok, url, headers (lowercase), text/json/arrayBuffer`). Non-2xx **resolves**; transport failure **rejects** with `NetError` (`kind: network|timeout|aborted|http|rate-limited|blocked`). Rate limiting, retry, caching and per-host policy belong to wrappers in `core/hn/api`, which take a `NetAdapter` and return one. HN action requests (same-origin, `credentials: 'include'`) are made from the content script only.
-- **`PlatformAdapter`**: everything that is `chrome.*`: `capabilities`, `getUrl`, `bus` (messaging), `alarms`, `notifications`, `tabs` (`open`, `openSplit` for native split), `sidePanel.open` (needs a user gesture), `offscreen` (`ensure`, `close`, `has`), `permissions` (`has/request/remove`, request needs a gesture), `headers` (DNR session rules, `HeaderRule`). Gate features on `capabilities`.
+- **`PlatformAdapter`**: everything that is `chrome.*`: `capabilities`, `getUrl`, `bus` (messaging), `alarms`, `notifications`, `tabs` (`open`, `openSplit` for native split), `sidePanel.open` (needs a user gesture), `offscreen` (`ensure`, `close`, `has`), `permissions` (`has/request/remove`, request needs a gesture). Gate features on `capabilities`.
 - **`SearchBackend`**: `add/remove/search/exportIndex/importIndex/size/clear`. MiniSearch first; swap-able.
 - **`Services`** = `{clock, ids, storage, net, platform}`.
 
@@ -86,7 +86,7 @@ entrypoints/*   -> everything; the only place that touches chrome.* and builds r
 
 `RequestMap` is `{ 'name': { req, res } }`; use `RequestOf<T>` / `ResponseOf<T>` helpers. Events (`EventMap`): `settings.changed`, `job.progress`, `job.finished`, `storage.changed`, `hn.layout-warning`. Messages must be structured-clone safe. The page-world HN document can never send these; only our content script and extension pages can.
 
-Currently defined requests: `job.enqueue`, `job.status`, `job.pump`, `article.get`, `article.preflight`, `summary.get`, `reading.open-split`, `reading.open-sidepanel`, `headers.frame-unlock`, `headers.frame-lock`, `headers.csp-mode` (implemented in the background in Phase 0), `feed.prefetch`. Only `headers.csp-mode` and a `ping` are implemented; the rest are contract only.
+Currently defined requests: `job.enqueue`, `job.status`, `job.pump`, `article.get`, `article.preflight`, `summary.get`, `reading.open-split`, `reading.open-sidepanel`, `headers.csp-mode` (implemented in the background in Phase 0), `feed.prefetch`. Only `headers.csp-mode` and a `ping` are implemented; the rest are contract only.
 
 ## Execution contexts
 
@@ -99,7 +99,7 @@ Currently defined requests: `job.enqueue`, `job.status`, `job.pump`, `article.ge
 
 ## Permissions (manifest, see `wxt.config.ts`)
 
-Required: `storage`, `unlimitedStorage`, `alarms`, `offscreen`, `notifications`, `sidePanel`, `declarativeNetRequestWithHostAccess`; hosts `news.ycombinator.com`, `hn.algolia.com`, `hacker-news.firebaseio.com`. Optional (requested at runtime from a user gesture): `https://*/*` and `http://*/*` (article caching, live frames), AI provider hosts (OpenAI, Anthropic, Google, OpenRouter, local Ollama), and `webNavigation`, `scripting`, `favicon`. CSP for extension pages is `script-src 'self' 'wasm-unsafe-eval'`; no remote code, no CDN scripts.
+Required: `storage`, `unlimitedStorage`, `alarms`, `offscreen`, `notifications`, `sidePanel`, `declarativeNetRequestWithHostAccess`; hosts `news.ycombinator.com`, `hn.algolia.com`, `hacker-news.firebaseio.com`. Optional (requested at runtime from a user gesture): `https://*/*` and `http://*/*` (article caching, live frames), AI provider hosts (OpenAI, Anthropic, Google, OpenRouter, local Ollama). CSP for extension pages is `script-src 'self'`; no remote code, no CDN scripts.
 
 ## Using the fakes
 

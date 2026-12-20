@@ -92,14 +92,6 @@ export interface RequestMap {
   };
   'reading.open-sidepanel': { req: { storyId: ItemId }; res: { ok: boolean } };
 
-  /** Header relaxation (CSP spike); see docs/SPIKE-hn-csp.md. */
-  'headers.frame-unlock': {
-    /** `url` (optional) lets the background probe the exact page; host must be the framed host. */
-    req: { host: string; url?: string };
-    res: { ruleId: number; expiresAt: number };
-  };
-  'headers.frame-lock': { req: { ruleId: number }; res: { ok: true } };
-
   /** Switch which HN CSP ruleset is active (see features/reader/csp-mode.ts). */
   'headers.csp-mode': {
     req: { mode: 'off' | 'media' | 'media+frames' };

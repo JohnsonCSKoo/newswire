@@ -7,13 +7,13 @@
  * preflight headers, and learned site profiles (including stall demotion).
  */
 
-import type { HeaderRule, PlatformCapabilities } from '@core/adapters';
+import type { PlatformCapabilities } from '@core/adapters';
 import type { ResolvedLink } from '@core/services';
 import type { ArticleStatus, PreflightResult, ReadingSettings } from '@core/types';
-import { cspHasNonceOrHash, stripFrameAncestors } from './framing';
+import { cspHasNonceOrHash } from './framing';
 import { resolveLink } from './links';
 import { shouldAvoidFrame, type SiteProfile } from './site-profile';
-import { HN_HOST, hostMatchesDomain, hostOf } from './urls';
+import { hostMatchesDomain, hostOf } from './urls';
 
 /** Reasons a live-frame attempt can fail and trigger demotion in SiteProfileStore. */
 export type FrameFailure =
@@ -265,45 +265,4 @@ export function planReadingLadder(input: LadderInput): LadderPlan {
     skipped,
     primary,
   };
-}
-
-/**
- * Builds a DNR session HeaderRule to unlock framing of `host` inside HN's tab.
- * Strips X-Frame-Options and removes/rewrites CSP frame-ancestors.
- */
-export function buildFrameUnlockRule(
-  host: string,
-  opts?: {
-    id?: number;
-    initiatorDomains?: string[];
-    tabIds?: number[];
-    ttlMs?: number;
-    csp?: string;
-  },
-): HeaderRule {
-  const removeHeaders = ['x-frame-options'];
-  const setHeaders: Record<string, string> = {};
-
-  if (opts?.csp !== undefined) {
-    const stripped = stripFrameAncestors(opts.csp);
-    if (stripped) {
-      setHeaders['content-security-policy'] = stripped;
-    } else {
-      removeHeaders.push('content-security-policy');
-    }
-  } else {
-    removeHeaders.push('content-security-policy');
-  }
-
-  const rule: HeaderRule = {
-    id: opts?.id ?? 1001,
-    initiatorDomains: opts?.initiatorDomains ?? [HN_HOST],
-    requestDomains: [host.toLowerCase().replace(/\.$/, '')],
-    resourceTypes: ['sub_frame'],
-    removeHeaders,
-  };
-  if (Object.keys(setHeaders).length > 0) rule.setHeaders = setHeaders;
-  if (opts?.tabIds) rule.tabIds = opts.tabIds;
-  if (opts?.ttlMs !== undefined) rule.ttlMs = opts.ttlMs;
-  return rule;
 }

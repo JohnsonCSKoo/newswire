@@ -21,7 +21,7 @@ export default defineConfig({
     name: 'Newswire',
     short_name: 'Newswire',
     description:
-      'A configurable, offline-capable reader for Hacker News. Local-first; no tracking; no remote code.',
+      'Split-pane reader for Hacker News with 8 presets, offline caching, remembered collapsed threads, filters, and keyboard shortcuts.',
     minimum_chrome_version: '114',
     permissions: [
       'storage',
@@ -45,7 +45,6 @@ export default defineConfig({
       'http://localhost:11434/*',
       'http://127.0.0.1:11434/*',
     ],
-    optional_permissions: ['webNavigation', 'scripting', 'favicon'],
     declarative_net_request: {
       rule_resources: [
         // Exactly one of these may be enabled at a time (both rewrite the same header).
@@ -68,7 +67,7 @@ export default defineConfig({
       128: 'icon/128.png',
     },
     content_security_policy: {
-      extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
+      extension_pages: "script-src 'self'; object-src 'self'",
     },
   },
 });

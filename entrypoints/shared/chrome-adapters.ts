@@ -10,7 +10,6 @@ import { NetError } from '@core/adapters';
 import type {
   AlarmSpec,
   Clock,
-  HeaderRule,
   IdGenerator,
   MessageBus,
   NetAdapter,
@@ -313,49 +312,6 @@ export function createChromeNetAdapter(): NetAdapter {
         },
       };
     },
-  };
-}
-
-// ---------------------------------------------------------------------------
-// DNR HeaderRule conversion
-// ---------------------------------------------------------------------------
-
-export function headerRuleToDnrRule(rule: HeaderRule): chrome.declarativeNetRequest.Rule {
-  const responseHeaders: chrome.declarativeNetRequest.ModifyHeaderInfo[] = [];
-
-  for (const header of rule.removeHeaders ?? []) {
-    responseHeaders.push({
-      header,
-      operation: 'remove' as chrome.declarativeNetRequest.HeaderOperation,
-    });
-  }
-
-  for (const [header, value] of Object.entries(rule.setHeaders ?? {})) {
-    responseHeaders.push({
-      header,
-      operation: 'set' as chrome.declarativeNetRequest.HeaderOperation,
-      value,
-    });
-  }
-
-  const condition: chrome.declarativeNetRequest.RuleCondition = {
-    initiatorDomains: [...rule.initiatorDomains],
-    requestDomains: [...rule.requestDomains],
-    resourceTypes: rule.resourceTypes as chrome.declarativeNetRequest.ResourceType[],
-  };
-
-  if (rule.tabIds && rule.tabIds.length > 0) {
-    condition.tabIds = [...rule.tabIds];
-  }
-
-  return {
-    id: rule.id,
-    priority: 1,
-    action: {
-      type: 'modifyHeaders' as chrome.declarativeNetRequest.RuleActionType,
-      responseHeaders,
-    },
-    condition,
   };
 }
 
@@ -703,24 +659,6 @@ export function createChromePlatformAdapter(opts: ChromePlatformOptions = {}): P
           return false;
         }
         return Boolean(await chrome.permissions.remove(req as chrome.permissions.Permissions));
-      },
-    },
-
-    headers: {
-      async setRules(rules: readonly HeaderRule[]): Promise<void> {
-        if (!capabilities.headerRewrite || rules.length === 0) return;
-        const removeRuleIds = rules.map((r) => r.id);
-        const addRules = rules.map(headerRuleToDnrRule);
-        await chrome.declarativeNetRequest.updateSessionRules({
-          removeRuleIds,
-          addRules,
-        });
-      },
-      async removeRules(ids: readonly number[]): Promise<void> {
-        if (!capabilities.headerRewrite || ids.length === 0) return;
-        await chrome.declarativeNetRequest.updateSessionRules({
-          removeRuleIds: [...ids],
-        });
       },
     },
   };

@@ -151,11 +151,11 @@ export function PresetPreview({ settings, scheme, draftCustomCss }: PresetPrevie
                   <span class="nw-preview-story__title">
                     SQLite on NVMe: Why fsync Latency Drops 4x with WAL2
                   </span>
-                  {showDomain ? <span class="nw-preview-story__domain">sqlite.org</span> : null}
+                  {showDomain ? <span class="nw-preview-story__domain">example.com</span> : null}
                 </div>
                 <div class="nw-preview-story__meta">
                   {showScores ? <span class="nw-num">418 pts</span> : null}
-                  {eff.layout.showAuthor ? <span>drh_fan</span> : null}
+                  {eff.layout.showAuthor ? <span>sample_user</span> : null}
                   {showComments ? <span class="nw-num">184 comments</span> : null}
                   {eff.threads.highlightNew ? <Tag tone="highlight">+14 new</Tag> : null}
                 </div>
@@ -169,11 +169,11 @@ export function PresetPreview({ settings, scheme, draftCustomCss }: PresetPrevie
                   <span class="nw-preview-story__title">
                     Zero-Allocation JSON Streaming in 600 Lines of Zig
                   </span>
-                  {showDomain ? <span class="nw-preview-story__domain">ziglang.dev</span> : null}
+                  {showDomain ? <span class="nw-preview-story__domain">example.org</span> : null}
                 </div>
                 <div class="nw-preview-story__meta">
                   {showScores ? <span class="nw-num">312 pts</span> : null}
-                  {eff.layout.showAuthor ? <span>m_keller</span> : null}
+                  {eff.layout.showAuthor ? <span>another_user</span> : null}
                   {showComments ? <span class="nw-num">97 comments</span> : null}
                   {eff.layout.showReadTime ? <span>6 min read</span> : null}
                 </div>
@@ -200,7 +200,7 @@ export function PresetPreview({ settings, scheme, draftCustomCss }: PresetPrevie
           >
             <div class="nw-preview-comment__head">
               {eff.appearance.nonColorCues ? <Tag>D1</Tag> : null}
-              <span class="nw-preview-comment__author">drh_fan</span>
+              <span class="nw-preview-comment__author">sample_user</span>
               {eff.threads.highlightOp ? <Tag tone="accent">OP</Tag> : null}
               {eff.threads.highlightNew ? <Tag tone="highlight">New</Tag> : null}
             </div>

@@ -1,6 +1,5 @@
 import type {
   AlarmSpec,
-  HeaderRule,
   MessageBus,
   NotificationSpec,
   PermissionRequest,
@@ -36,7 +35,6 @@ export class FakePlatform implements PlatformAdapter {
   private msgHandlers = new Set<(m: unknown, s: { tabId?: number; frameId?: number }) => unknown>();
   private granted = new Set<string>();
   private offscreenOpen = false;
-  headerRules: HeaderRule[] = [];
 
   constructor(caps: Partial<PlatformCapabilities> = {}) {
     this.capabilities = {
@@ -147,17 +145,6 @@ export class FakePlatform implements PlatformAdapter {
     remove: async (req: PermissionRequest) => {
       for (const p of [...(req.origins ?? []), ...(req.permissions ?? [])]) this.granted.delete(p);
       return true;
-    },
-  };
-
-  headers = {
-    setRules: async (rules: readonly HeaderRule[]) => {
-      this.rec('headers.setRules', rules);
-      const ids = new Set(rules.map((r) => r.id));
-      this.headerRules = [...this.headerRules.filter((r) => !ids.has(r.id)), ...rules];
-    },
-    removeRules: async (ids: readonly number[]) => {
-      this.headerRules = this.headerRules.filter((r) => !ids.includes(r.id));
     },
   };
 }

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultSettings } from '@core/settings';
 import { NOTIFY_ALARM_NAME } from '@features/notify';
 import { OFFLINE_REFRESH_ALARM_NAME, SIDEPANEL_TARGET_KEY } from '../shared/chrome-adapters';
-import { FRAME_UNLOCK_ALARM_PREFIX, SETTINGS_STORAGE_KEY, createBackgroundRouter } from './router';
+import { SETTINGS_STORAGE_KEY, createBackgroundRouter } from './router';
 
 interface MockChrome {
   runtime: {
@@ -184,55 +184,6 @@ describe('background router', () => {
     expect(res.handled).toBe(true);
     expect(res.response).toEqual({ enabled: ['hn_csp_frames'] });
     expect(mockChrome.declarativeNetRequest.updateEnabledRulesets).toHaveBeenCalledTimes(1);
-  });
-
-  it('installs DNR session rules on headers.frame-unlock and cleans up on frame-lock or tab removal', async () => {
-    const router = createBackgroundRouter({ now: () => 1_000_000 });
-    const sender = { tab: { id: 42 } } as chrome.runtime.MessageSender;
-
-    const unlockRes = await sendViaRouter(
-      router,
-      { type: 'headers.frame-unlock', host: 'example.com' },
-      sender,
-    );
-    expect(unlockRes.handled).toBe(true);
-    const { ruleId, expiresAt } = unlockRes.response as { ruleId: number; expiresAt: number };
-    expect(ruleId).toBeGreaterThanOrEqual(10_000);
-    expect(expiresAt).toBeGreaterThan(1_000_000);
-
-    expect(mockChrome.declarativeNetRequest.updateSessionRules).toHaveBeenCalledWith(
-      expect.objectContaining({
-        removeRuleIds: [ruleId],
-        addRules: [
-          expect.objectContaining({
-            id: ruleId,
-            condition: expect.objectContaining({
-              requestDomains: ['example.com'],
-              tabIds: [42],
-            }),
-          }),
-        ],
-      }),
-    );
-
-    const lockRes = await sendViaRouter(router, { type: 'headers.frame-lock', ruleId });
-    expect(lockRes.response).toEqual({ ok: true });
-    expect(mockChrome.declarativeNetRequest.updateSessionRules).toHaveBeenLastCalledWith({
-      removeRuleIds: [ruleId],
-    });
-    expect(mockChrome.alarms.clear).toHaveBeenCalledWith(`${FRAME_UNLOCK_ALARM_PREFIX}${ruleId}`);
-
-    // Unlock a second rule on tab 42 and verify tab removal removes it automatically.
-    const unlock2 = await sendViaRouter(
-      router,
-      { type: 'headers.frame-unlock', host: 'another.org' },
-      sender,
-    );
-    const ruleId2 = (unlock2.response as { ruleId: number }).ruleId;
-    await router.handleTabRemoved(42);
-    expect(mockChrome.declarativeNetRequest.updateSessionRules).toHaveBeenLastCalledWith({
-      removeRuleIds: [ruleId2],
-    });
   });
 
   it('stores target in chrome.storage.session and opens side panel on reading.open-sidepanel', async () => {

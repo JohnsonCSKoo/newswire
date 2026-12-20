@@ -50,10 +50,12 @@ npm run lint       # Run ESLint and Prettier checks
 
 ## Permissions and privacy
 
-- **No account, no server, no analytics**: Newswire runs locally in your browser and sends no telemetry. Settings, collapse state, saved stories, and cached pages stay in Chrome storage.
+- **No account, no server, no analytics**: Newswire runs locally in your browser and sends no telemetry. Settings (including hidden keywords and domains in settings and presets) use Chrome sync storage, so Google copies them to your other Chrome browsers if sync is on. API keys, reading history, notes, and cached pages are not synced, and API keys are left out of settings exports.
 - **Required hosts**: `news.ycombinator.com`, `hn.algolia.com`, and `hacker-news.firebaseio.com` to render Hacker News feeds and threads.
 - **Optional site access**: Reading or caching linked articles inside Hacker News requires an optional site-access permission that Chrome requests on first use.
 - **Optional summaries**: Summaries are off by default. If you choose a cloud summary provider, only the text being summarised is sent to that provider (its host permission is requested when configured).
+
+- **Privacy policy**: https://johnsoncskoo.github.io/newswire/privacy.html
 
 ## Licence
 

@@ -3,7 +3,7 @@
 export { createArticlePipeline } from './pipeline';
 export type { ArticlePipelineOptions } from './pipeline';
 
-export { buildFrameUnlockRule, planReadingLadder } from './ladder';
+export { planReadingLadder } from './ladder';
 export type {
   FrameFailure,
   LadderCapabilities,
@@ -27,7 +27,6 @@ export {
   analyzeFraming as probeFraming,
   cspHasNonceOrHash,
   parseCsp,
-  stripFrameAncestors,
 } from './framing';
 export type { FramingAnalysis, FramingBlocker } from './framing';
 

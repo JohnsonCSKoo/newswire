@@ -133,45 +133,45 @@ Voice: plain, specific, dry. Nouns in headings. Verb + object on buttons. Settin
 
 ### Setting Names & Hints
 
-| Section    | Setting label                                                                                          | Hint (omitted where obvious)                                   |
-| ---------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
-| Appearance | `Color scheme` (`Auto`, `Light`, `Dark`)                                                               |                                                                |
-| Appearance | `Density` (`Compact`, `Comfortable`, `Spacious`)                                                       |                                                                |
-| Appearance | `Font scale` (`80%–160%`)                                                                              | `Multiplies base rem sizes across feed, comments, and reader.` |
-| Appearance | `Reading measure` (`56ch–80ch`)                                                                        | `Max line length for extracted articles and Reader comments.`  |
-| Appearance | `Corner radius` (`None`, `Small`, `Medium`, `Large`)                                                   |                                                                |
-| Appearance | `UI font` / `Heading font` / `Body font` / `Mono font`                                                 | `Bundled locally; no network requests.`                        |
-| Appearance | `Reduce motion`                                                                                        | `Disables hover lifts, underlines, and load transitions.`      |
-| Appearance | `Color tokens`                                                                                         | `Must pass 4.5:1 WCAG AA before saving.`                       |
-| Appearance | `Auto-fix contrast` (button)                                                                           | `Adjusts lightness in OKLCH until AA passes.`                  |
-| Appearance | `Custom CSS`                                                                                           | `Scoped inside the Newswire shadow root.`                      |
-| Layout     | `Feed layout` (`Table`, `List`, `Cards`)                                                               |                                                                |
-| Layout     | `Max content width`                                                                                    | `Leave blank for full window width.`                           |
-| Layout     | `Show rank numbers`                                                                                    |                                                                |
-| Layout     | `Show site favicons`                                                                                   |                                                                |
-| Layout     | `Show thumbnails`                                                                                      | `Fetches preview images lazily on visible cards.`              |
-| Layout     | `Hide scores and counters`                                                                             | `Removes points, rank, and comment totals from the feed.`      |
-| Reading    | `Default reading mode` (`In-page split`, `Inline expand`, `Native split`, `Side panel`, `New tab`)     |                                                                |
-| Reading    | `Default article view` (`Reader`, `Live page`, `Original tab`)                                         |                                                                |
-| Reading    | `Split orientation` (`Auto`, `Side by side`, `Stacked`)                                                | `Auto stacks panes below 900px container width.`               |
-| Reading    | `Default split ratio` (`15%–85%`)                                                                      | `Left or top pane width; remembered per window size.`          |
-| Reading    | `Allow framing header override`                                                                        | `Opt-in per-host session rule for sites that block iframes.`   |
-| Threads    | `Depth rails` (`Off`, `Monochrome`, `Color`, `Patterned`)                                              |                                                                |
-| Threads    | `Comment indent` (`12px–32px`)                                                                         |                                                                |
-| Threads    | `Highlight new comments`                                                                               | `Marks comments posted since your last visit.`                 |
-| Threads    | `Collapse unchanged branches`                                                                          | `Folds subtrees with no new comments on return.`               |
-| Threads    | `Auto-collapse depth` (`0–6`)                                                                          | `0 keeps all replies expanded on first load.`                  |
-| Threads    | `Comments first`                                                                                       | `Opens threads instead of external links on row click.`        |
-| Offline    | `Background caching`                                                                                   | `Fetches selected feeds into IndexedDB on a schedule.`         |
-| Offline    | `Cache budget` (`50 MB–2000 MB`)                                                                       | `Oldest unpinned assets and articles evict first at 90%.`      |
-| Offline    | `Cache article bodies`                                                                                 | `Requests host access to extract linked pages.`                |
-| Offline    | `Respect metered connections`                                                                          | `Skips background downloads when Save-Data is active.`         |
-| AI         | `Summary provider` (`Off`, `Chrome built-in`, `OpenAI`, `Anthropic`, `Google`, `OpenRouter`, `Ollama`) | `Chrome built-in runs on-device with no network calls.`        |
-| AI         | `API key`                                                                                              | `Stored in local storage only; never synced or exported.`      |
-| AI         | `Auto-summarize` (`Off`, `On demand`, `On open`)                                                       |                                                                |
-| Filters    | `Mute and highlight rules`                                                                             | `Collapsed items stay expandable in place.`                    |
-| Shortcuts  | `Keyboard bindings`                                                                                    | `Click a chord to rebind; Escape cancels.`                     |
-| Backup     | `Export settings` / `Import settings` / `Reset all settings`                                           | `API keys are excluded from exports.`                          |
+| Section    | Setting label                                                                                          | Hint (omitted where obvious)                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| Appearance | `Color scheme` (`Auto`, `Light`, `Dark`)                                                               |                                                                                        |
+| Appearance | `Density` (`Compact`, `Comfortable`, `Spacious`)                                                       |                                                                                        |
+| Appearance | `Font scale` (`80%–160%`)                                                                              | `Multiplies base rem sizes across feed, comments, and reader.`                         |
+| Appearance | `Reading measure` (`56ch–80ch`)                                                                        | `Max line length for extracted articles and Reader comments.`                          |
+| Appearance | `Corner radius` (`None`, `Small`, `Medium`, `Large`)                                                   |                                                                                        |
+| Appearance | `UI font` / `Heading font` / `Body font` / `Mono font`                                                 | `Bundled locally; no network requests.`                                                |
+| Appearance | `Reduce motion`                                                                                        | `Disables hover lifts, underlines, and load transitions.`                              |
+| Appearance | `Color tokens`                                                                                         | `Must pass 4.5:1 WCAG AA before saving.`                                               |
+| Appearance | `Auto-fix contrast` (button)                                                                           | `Adjusts lightness in OKLCH until AA passes.`                                          |
+| Appearance | `Custom CSS`                                                                                           | `Scoped inside the Newswire shadow root.`                                              |
+| Layout     | `Feed layout` (`Table`, `List`, `Cards`)                                                               |                                                                                        |
+| Layout     | `Max content width`                                                                                    | `Leave blank for full window width.`                                                   |
+| Layout     | `Show rank numbers`                                                                                    |                                                                                        |
+| Layout     | `Show site favicons`                                                                                   |                                                                                        |
+| Layout     | `Show thumbnails`                                                                                      | `Fetches preview images lazily on visible cards.`                                      |
+| Layout     | `Hide scores and counters`                                                                             | `Removes points, rank, and comment totals from the feed.`                              |
+| Reading    | `Default reading mode` (`In-page split`, `Inline expand`, `Native split`, `Side panel`, `New tab`)     |                                                                                        |
+| Reading    | `Default article view` (`Reader`, `Live page`, `Original tab`)                                         |                                                                                        |
+| Reading    | `Split orientation` (`Auto`, `Side by side`, `Stacked`)                                                | `Auto stacks panes below 900px container width.`                                       |
+| Reading    | `Default split ratio` (`15%–85%`)                                                                      | `Left or top pane width; remembered per window size.`                                  |
+| Reading    | `Allow framing header override`                                                                        | `Opt-in per-host session rule for sites that block iframes.`                           |
+| Threads    | `Depth rails` (`Off`, `Monochrome`, `Color`, `Patterned`)                                              |                                                                                        |
+| Threads    | `Comment indent` (`12px–32px`)                                                                         |                                                                                        |
+| Threads    | `Highlight new comments`                                                                               | `Marks comments posted since your last visit.`                                         |
+| Threads    | `Collapse unchanged branches`                                                                          | `Folds subtrees with no new comments on return.`                                       |
+| Threads    | `Auto-collapse depth` (`0–6`)                                                                          | `0 keeps all replies expanded on first load.`                                          |
+| Threads    | `Comments first`                                                                                       | `Opens threads instead of external links on row click.`                                |
+| Offline    | `Background caching`                                                                                   | `Fetches selected feeds into IndexedDB on a schedule.`                                 |
+| Offline    | `Cache budget` (`50 MB–2000 MB`)                                                                       | `Oldest unpinned assets and articles evict first at 90%.`                              |
+| Offline    | `Cache article bodies`                                                                                 | `Requests host access to extract linked pages.`                                        |
+| Offline    | `Respect metered connections`                                                                          | `Skips background downloads when Save-Data is active.`                                 |
+| AI         | `Summary provider` (`Off`, `Chrome built-in`, `OpenAI`, `Anthropic`, `Google`, `OpenRouter`, `Ollama`) | `Runs on this device using Chrome's built-in model. Nothing is sent over the network.` |
+| AI         | `API key`                                                                                              | `Stored in local storage only; never synced or exported.`                              |
+| AI         | `Auto-summarize` (`Off`, `On demand`, `On open`)                                                       |                                                                                        |
+| Filters    | `Mute and highlight rules`                                                                             | `Collapsed items stay expandable in place.`                                            |
+| Shortcuts  | `Keyboard bindings`                                                                                    | `Click a chord to rebind; Escape cancels.`                                             |
+| Backup     | `Export settings` / `Import settings` / `Reset all settings`                                           | `API keys are excluded from exports.`                                                  |
 
 ### Live Preview Pane
 
