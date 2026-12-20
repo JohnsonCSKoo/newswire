@@ -247,6 +247,10 @@
   }
 
   .nw-classic-bar {
+    /* Sits on the surface colour, so the wordmark must not use the top bar text colours. */
+    --nw-chrome-text: var(--nw-text);
+    --nw-chrome-muted: var(--nw-text-muted);
+    --nw-chrome-border: var(--nw-border);
     position: fixed;
     right: 12px;
     bottom: 12px;

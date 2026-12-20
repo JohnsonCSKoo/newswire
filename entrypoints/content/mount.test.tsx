@@ -286,6 +286,16 @@ describe('content script shell & App', () => {
   });
 });
 
+describe('classic bar styles', () => {
+  it('uses the surface text colours, not the top bar ones', () => {
+    const css = readFileSync(resolve(process.cwd(), 'entrypoints/content/base.css'), 'utf8');
+    const rule = /\.nw-classic-bar \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toContain('background: var(--nw-surface');
+    expect(rule).toContain('--nw-chrome-text: var(--nw-text);');
+    expect(rule).toContain('--nw-chrome-muted: var(--nw-text-muted);');
+  });
+});
+
 describe('feed split workspace & first-run setup', () => {
   let mounted: MountedShell | null = null;
 
