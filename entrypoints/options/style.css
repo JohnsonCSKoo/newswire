@@ -936,6 +936,14 @@ body {
   gap: 6px;
 }
 
+.nw-opt-model-choices button {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
 .nw-opt-filter-form {
   display: flex;
   align-items: flex-end;

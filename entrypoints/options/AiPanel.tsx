@@ -403,7 +403,7 @@ export function AiPanel({
                 <input
                   type="url"
                   class="nw-input nw-opt-text-input"
-                  aria-label={`${activeMeta.label} server address`}
+                  aria-label="Server address"
                   placeholder={
                     activeProvider === 'llamacpp'
                       ? DEFAULT_LLAMACPP_BASE_URL

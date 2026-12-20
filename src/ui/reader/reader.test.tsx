@@ -1246,6 +1246,19 @@ describe('InlineReader', () => {
     expect(onConfigureSummary).toHaveBeenCalledTimes(1);
   });
 
+  it('shows the file name when llama.cpp reports a model path', () => {
+    act(() => {
+      render(
+        <SummaryPanel
+          summary={makeSummary({ provider: 'llamacpp', model: 'D:\\models/qwen3-8b.gguf' })}
+        />,
+        container,
+      );
+    });
+    expect(container.textContent).toContain('llama.cpp · qwen3-8b.gguf');
+    expect(container.textContent).not.toContain('models');
+  });
+
   it('shows coverage, growth line, relative age, Summarize more button, and skips scroll when autoOpened', () => {
     const scrollSpy = vi.fn();
     const originalScroll = Element.prototype.scrollIntoView;

@@ -57,7 +57,10 @@ const PROVIDER_LABELS: Record<AiProviderId, string> = {
 
 function formatProviderBadge(summary: Summary): string {
   const provider = PROVIDER_LABELS[summary.provider] ?? summary.provider;
-  return summary.model ? `${provider} · ${summary.model}` : provider;
+  // llama.cpp names a model by its file path; the file name is enough.
+  const model =
+    summary.provider === 'llamacpp' ? summary.model.split(/[\\/]/).pop() : summary.model;
+  return model ? `${provider} · ${model}` : provider;
 }
 
 function formatSummarizedAge(createdAt: number, nowMs: number): string {
