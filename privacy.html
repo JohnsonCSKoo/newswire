@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy policy — Newswire</title>
+    <meta
+      name="description"
+      content="What the Newswire extension stores, what it connects to, and how to delete your data."
+    />
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/icon/32.png" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap site-header__inner">
+        <a class="brand" href="./" aria-label="Newswire home">
+          <span class="brand__name">Newswire</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary">
+          <a class="site-nav__link" href="https://github.com/JohnsonCSKoo/newswire">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap policy">
+      <h1>Privacy policy</h1>
+      <p class="policy__date">Updated December 20, 2026</p>
+      <p>
+        Newswire is a free, open-source Chrome extension (BSD 3-Clause) by Johnson Khoo that
+        replaces the news.ycombinator.com interface. It is not affiliated with Y Combinator or
+        Hacker News. There is no Newswire account and no Newswire server. The developer receives no
+        data, and the extension contains no analytics, telemetry, ads, data sales, or remote code.
+      </p>
+      <h2>What is stored on your device</h2>
+      <p>Data is stored in Chrome extension storage on your device:</p>
+      <ul>
+        <li>Settings, filter rules, saved stories, and private notes and tags on HN users</li>
+        <li>Which HN stories were read and when, collapsed comments, and last-visit markers</li>
+        <li>Cached stories, threads, articles, and summaries</li>
+        <li>
+          Your HN username, read from the HN page to highlight your comments and check for replies
+        </li>
+        <li>Any API keys you enter for AI summaries</li>
+      </ul>
+      <p>
+        A few display preferences (preset, theme, and whether setup was dismissed) are also kept in
+        the page storage of news.ycombinator.com, so the page opens in the right colors.
+      </p>
+      <h2>Chrome sync</h2>
+      <p>
+        Settings, including hidden keywords and domains inside settings and presets, use Chrome sync
+        storage. If Chrome sync is turned on, Google copies them to your other Chrome browsers. API
+        keys, reading history, notes, and cached pages are not synced. API keys are left out of
+        settings exports.
+      </p>
+      <h2>What Newswire connects to</h2>
+      <ul>
+        <li>
+          <strong>news.ycombinator.com:</strong> uses your existing HN sign-in to load pages and to
+          vote, reply, favorite, or hide when you click those. Newswire does not read or store your
+          HN password or cookies.
+        </li>
+        <li>
+          <strong>hn.algolia.com and hacker-news.firebaseio.com:</strong> public HN data services
+          used for story lists, threads, and, if reply notifications are on, your public profile and
+          recent submissions by username.
+        </li>
+        <li>
+          <strong>Linked websites:</strong> when you open or cache an article (using an optional
+          permission Chrome asks for on first use), the page is requested without cookies and text
+          is extracted on your device. Images and embedded videos load from the sites hosting them.
+          If you turn on live pages, the site loads in a frame like a normal visit. Those sites see
+          a normal request, including your IP address.
+        </li>
+        <li><strong>An AI provider:</strong> only when you pick one and ask for a summary.</li>
+      </ul>
+      <h2>AI summaries</h2>
+      <p>
+        AI summaries are off until you pick a provider. Chrome's built-in model runs on your device
+        and sends nothing. Ollama sends text to the address you enter, by default your own computer.
+        With Anthropic, OpenAI, Google, or OpenRouter, the article title and text or the comments
+        being summarized are sent directly from your browser to that provider with your API key to
+        authenticate. Commenter names are left out unless you turn that on. Each provider handles
+        requests under its own terms and privacy policy.
+      </p>
+      <h2>Permissions</h2>
+      <p>
+        Optional permissions for linked websites and AI providers are requested only when needed.
+        You can revoke permissions in Newswire settings or Chrome.
+      </p>
+      <h2>Deleting your data</h2>
+      <p>
+        Stored data remains until you delete it or uninstall Newswire. Cached pages can be deleted
+        from the Offline cache page in settings; the cache has a size limit and removes older pages
+        when full. Read-history tracking can be turned off in settings. Uninstalling removes stored
+        data, except the display preferences in the page storage of news.ycombinator.com, which you
+        can clear with that site's data in Chrome.
+      </p>
+      <h2>Limited Use</h2>
+      <p>
+        The use of information received from Google APIs will adhere to the Chrome Web Store User
+        Data Policy, including the Limited Use requirements.
+      </p>
+      <h2>Changes and contact</h2>
+      <p>
+        Updates to this policy are shown with a new date at the top. For questions or issues, open
+        an issue at
+        <a href="https://github.com/JohnsonCSKoo/newswire/issues"
+          >https://github.com/JohnsonCSKoo/newswire/issues</a
+        >.
+      </p>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap site-footer__inner">
+        <span>
+          BSD 3-Clause · Copyright Johnson Khoo · <a href="privacy.html">Privacy policy</a>
+        </span>
+        <span>Independent project. Not affiliated with Y Combinator or Hacker News.</span>
+      </div>
+    </footer>
+  </body>
+</html>
