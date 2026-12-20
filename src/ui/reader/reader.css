@@ -285,7 +285,7 @@
   }
 
   /* Space goes above: HN leaves the first paragraph as bare text. */
-  .nw-reader-body--post p {
+  .nw-reader-body.nw-reader-body--post > p {
     margin: var(--nw-reader-paragraph-gap, 1.15em) 0 0;
   }
 
