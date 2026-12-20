@@ -44,30 +44,6 @@ body {
   flex-wrap: wrap;
 }
 
-.nw-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 700;
-  font-size: var(--nw-text-md, 15px);
-  color: var(--nw-chrome-text, var(--nw-text));
-  text-decoration: none;
-}
-
-.nw-brand__mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--nw-r-xs, 2px);
-  background: var(--nw-accent, #c93b00);
-  color: var(--nw-accent-text, #ffffff);
-  font-family: var(--nw-font-mono, monospace);
-  font-weight: 700;
-  font-size: 13px;
-}
-
 .nw-topbar__tools {
   display: flex;
   align-items: center;

@@ -104,6 +104,62 @@
 
 @layer nw.components {
   /* =========================================================================
+     BRAND WORDMARK (invariant type, case, weight, and size across all presets)
+     ========================================================================= */
+  .nw-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    color: var(--nw-chrome-text, var(--nw-text, #111315));
+    text-decoration: none;
+    line-height: 1;
+  }
+
+  .nw-brand:focus-visible {
+    outline: var(--nw-focus-w, 2px) solid var(--nw-focus, #c93b00);
+    outline-offset: 2px;
+    transition: none;
+  }
+
+  .nw-brand__name {
+    font-family:
+      'Inter Variable',
+      'Inter',
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      Roboto,
+      sans-serif;
+    font-size: 13px;
+    font-weight: 800;
+    font-style: normal;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    line-height: 1;
+    color: inherit;
+  }
+
+  .nw-brand__suffix {
+    font-family:
+      'Inter Variable',
+      'Inter',
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      Roboto,
+      sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--nw-chrome-muted, var(--nw-text-muted, #4e5560));
+    padding-left: 8px;
+    border-left: 1px solid var(--nw-chrome-border, var(--nw-border, #cfd4dc));
+    line-height: 1;
+  }
+
+  /* =========================================================================
      BUTTON (primary solid, secondary bordered, ghost, danger)
      ========================================================================= */
   .nw-btn {

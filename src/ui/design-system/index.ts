@@ -12,6 +12,7 @@ export { useColorScheme } from './use-color-scheme';
 
 export { COPY } from './copy';
 
+export { Brand, type BrandProps } from './components/BrandMark';
 export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from './components/Button';
 export { IconButton, type IconButtonProps, type IconButtonSize } from './components/IconButton';
 export { Card, type CardProps } from './components/Card';

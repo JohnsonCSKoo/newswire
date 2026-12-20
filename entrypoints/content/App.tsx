@@ -24,6 +24,7 @@ import { planReadingLadder } from '@features/reader';
 import {
   AlertIcon,
   applyPresetToRoot,
+  Brand,
   Button,
   CommandPalette,
   COPY,
@@ -882,10 +883,7 @@ export function App({
     return (
       <>
         <div class="nw-classic-bar" role="region" aria-label="Newswire classic mode bar">
-          <span class="nw-brand__mark" aria-hidden="true">
-            N
-          </span>
-          <span class="nw-classic-bar__label">{isTakeoverPage ? 'Classic HN' : 'Newswire'}</span>
+          <Brand suffix={isTakeoverPage ? 'Classic HN' : undefined} />
           {isTakeoverPage ? (
             <Button variant="primary" size="sm" onClick={handleToggleClassic}>
               Back to Newswire
