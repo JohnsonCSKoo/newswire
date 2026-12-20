@@ -470,6 +470,50 @@ kbd {
   flex-wrap: wrap;
 }
 
+/* Privacy policy */
+.policy {
+  padding-top: 48px;
+  padding-bottom: 64px;
+}
+
+.policy > * {
+  max-width: 68ch;
+}
+
+.policy h1 {
+  margin: 0;
+  font-size: 30px;
+  letter-spacing: -0.02em;
+}
+
+.policy h2 {
+  margin: 32px 0 8px;
+  font-size: 17px;
+}
+
+.policy p,
+.policy ul {
+  margin: 0 0 12px;
+}
+
+.policy ul {
+  padding-left: 20px;
+}
+
+.policy li + li {
+  margin-top: 6px;
+}
+
+.policy a {
+  overflow-wrap: anywhere;
+}
+
+.policy .policy__date {
+  margin: 6px 0 20px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 /* 404 */
 .not-found {
   min-height: calc(100vh - 130px);
