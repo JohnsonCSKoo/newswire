@@ -37,6 +37,10 @@ npm run build
 3. Click **Load unpacked**.
 4. Select `.output/chrome-mv3`.
 
+## Summaries with Ollama
+
+Ollama blocks requests from browser extensions by default, so you need to set one environment variable and restart Ollama before Newswire can use it. See [docs/OLLAMA.md](docs/OLLAMA.md) for setup steps and troubleshooting.
+
 ## Development
 
 ```bash
