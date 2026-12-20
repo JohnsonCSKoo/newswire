@@ -30,6 +30,9 @@ export interface InlineReaderProps {
   summary?: Summary | null;
   summaryLoading?: boolean;
   summaryError?: string | null;
+  summaryRequested?: boolean;
+  summaryConfigured?: boolean;
+  onConfigureSummary?: () => void;
   showSummary?: boolean;
   onToggleSummary?: () => void;
   onRefreshSummary?: () => void;
@@ -69,6 +72,9 @@ export function InlineReader({
   summary,
   summaryLoading = false,
   summaryError = null,
+  summaryRequested = false,
+  summaryConfigured = true,
+  onConfigureSummary,
   showSummary = false,
   onToggleSummary,
   onRefreshSummary,
@@ -127,11 +133,13 @@ export function InlineReader({
             <Button
               variant="ghost"
               size="sm"
+              class="nw-summarize-btn"
+              loading={showSummary && summaryLoading}
               icon={<SparklesIcon size={14} />}
               aria-pressed={showSummary ? 'true' : 'false'}
               onClick={onToggleSummary}
             >
-              Summarize
+              {showSummary && summaryLoading ? COPY.summary.summarizing : 'Summarize'}
             </Button>
           ) : null}
 
@@ -170,8 +178,12 @@ export function InlineReader({
         {showSummary ? (
           <SummaryPanel
             summary={summary}
+            targetKind="article"
             loading={summaryLoading}
             error={summaryError}
+            requested={summaryRequested}
+            configured={summaryConfigured}
+            onConfigure={onConfigureSummary}
             onRefresh={onRefreshSummary}
             onClose={onToggleSummary}
             onJumpToComment={onJumpToComment}

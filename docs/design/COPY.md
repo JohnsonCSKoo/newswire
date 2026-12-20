@@ -52,6 +52,9 @@ Voice: plain, specific, dry. Nouns in headings. Verb + object on buttons. Settin
   - Heading: `Thread summary`
   - Attribution line: `Generated on-device with Chrome Summarizer · 4 cited comments`
   - Buttons: `Regenerate summary`, `Hide summary`
+  - Loading state: `Summarizing thread` (button label: `Summarizing`)
+  - Slow hint (after 10s): `Still working. Long text can take a minute.`
+  - Empty result error: `No summary was returned.`
   - Citation chip tooltip: `Jump to comment #41290418`
 - **Thread toolbar:**
   - Sort: `HN rank`, `Newest`, `Oldest`, `Most replies`
@@ -93,6 +96,7 @@ Voice: plain, specific, dry. Nouns in headings. Verb + object on buttons. Settin
     - GitHub repo: `Repository README` · Buttons: `Open on GitHub`, `Open issues`
     - Video: `Embedded video` · Buttons: `Open on YouTube`, `Open transcript`
 - **Loading state:** `Extracting article text`
+- **Summary loading state:** `Summarizing article` (button label: `Summarizing`) · Slow hint: `Still working. Long text can take a minute.` · Empty result error: `No summary was returned.`
 - **Error state:** `Could not fetch article.` · Body: `Host permission is required to read pages from lwn.net.` · Buttons: `Grant site access`, `Open original`
 
 ---
@@ -100,7 +104,8 @@ Voice: plain, specific, dry. Nouns in headings. Verb + object on buttons. Settin
 ## 5. Inline Reader (Feed Expando)
 
 - **Header bar:** Domain favicon + domain + reading time (`7 min read · 1,420 words`)
-- **Buttons:** `Open split view`, `Summarize`, `Save offline`, `Open original`, `Collapse` (`Esc`)
+- **Buttons:** `Open split view`, `Summarize` (loading: `Summarizing`), `Save offline`, `Open original`, `Collapse` (`Esc`)
+- **Summary loading state:** `Summarizing article` · Slow hint: `Still working. Long text can take a minute.` · Empty result error: `No summary was returned.`
 - **Footer bar:** `Open 184 comments`, `Next story` (`j`), `Collapse` (`x`)
 - **Extraction failure inside feed:** `Could not extract article inline.` — Buttons: `Open original`, `Open split view`, `Collapse`
 

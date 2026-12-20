@@ -667,6 +667,152 @@ describe('feed split workspace & first-run setup', () => {
       expect(command()).toBeUndefined();
     });
   });
+
+  describe('summaries', () => {
+    const threadHtml = () =>
+      parser.parseHtml(
+        readFixture('hn/item-8863.html'),
+        'https://news.ycombinator.com/item?id=8863',
+      );
+
+    it('never requests summaries when AI provider is off (thread, split, inline, palette)', async () => {
+      const onMessage = vi.fn(async (_type: string) => ({}));
+      const settings = defaultSettings();
+      settings.overrides.ai = { provider: 'off' };
+      settings.overrides.reading = { openMode: 'inpage-split' };
+      mounted = mountShell({
+        parsed: threadHtml(),
+        client: createMemoryRuntimeClient({
+          settings,
+          onMessage: onMessage as unknown as OnMessage,
+        }),
+      });
+      await settle();
+
+      // Thread Summarize button
+      await click(buttonIn('.nw-thread-header', 'Summarize thread'));
+      expect($('.nw-summary-drawer')?.textContent).toContain('Summaries are off');
+
+      // Article pane Summarize button
+      await click(buttonIn('.nw-article-toolbar', 'Summarize'));
+      expect($('.nw-article-scroll .nw-summary-panel')?.textContent).toContain('Summaries are off');
+
+      // Palette command
+      await key('k', { ctrlKey: true });
+      const cmd = $$('.nw-palette-item').find((el) =>
+        el.textContent?.includes('Summarize discussion thread'),
+      );
+      await click(cmd);
+
+      expect(onMessage.mock.calls.filter(([type]) => type === 'summary.get')).toHaveLength(0);
+
+      // Inline reader shows "Summaries are off" when unconfigured and sends no request
+      mounted.unmount();
+      const inlineSettings = defaultSettings();
+      inlineSettings.overrides.ai = { provider: 'off' };
+      inlineSettings.overrides.layout = { inlineReader: 'button' };
+      inlineSettings.overrides.reading = { openMode: 'inline' };
+      const onInlineMsg = vi.fn(async (_type: string) => ({}));
+      const { stories } = await mountFront({
+        settings: inlineSettings,
+        onMessage: onInlineMsg as unknown as OnMessage,
+      });
+      const story = stories.find((s) => s.url)!;
+      const inlineBtn = $(`[data-story-id="${story.id}"] button[aria-label="Read inline"]`);
+      await click(inlineBtn);
+      await click(buttonIn('.nw-inline-reader__bar', 'Summarize'));
+      expect($('.nw-inline-reader .nw-summary-panel')?.textContent).toContain('Summaries are off');
+      expect(onInlineMsg.mock.calls.filter(([type]) => type === 'summary.get')).toHaveLength(0);
+    });
+
+    it('reopening via palette while loading keeps the loading state without a second request', async () => {
+      let resolveSummary!: (val: unknown) => void;
+      const onMessage = vi.fn((type: string) => {
+        if (type === 'summary.get') {
+          return new Promise((res) => {
+            resolveSummary = res;
+          });
+        }
+        return Promise.resolve({});
+      });
+      const settings = defaultSettings();
+      settings.overrides.ai = { provider: 'chrome-builtin' };
+      settings.overrides.reading = { openMode: 'newtab' };
+      mounted = mountShell({
+        parsed: threadHtml(),
+        client: createMemoryRuntimeClient({
+          settings,
+          onMessage: onMessage as unknown as OnMessage,
+        }),
+      });
+      await settle();
+
+      await click(buttonIn('.nw-thread-header', 'Summarize thread'));
+      expect(onMessage.mock.calls.filter(([type]) => type === 'summary.get')).toHaveLength(1);
+      const sumBtn = $('.nw-thread-summarize-btn') as HTMLButtonElement;
+      expect(sumBtn.disabled).toBe(true);
+      expect(sumBtn.getAttribute('aria-busy')).toBe('true');
+      expect(sumBtn.textContent?.trim()).toBe('Summarizing');
+      expect($('.nw-summary-drawer')?.textContent).toContain('Summarizing thread');
+
+      // Hide summary with X while still loading
+      await click(buttonIn('.nw-summary-drawer', 'Hide summary'));
+      expect($('.nw-summary-drawer')).toBeNull();
+
+      // The button works again and reopens the same loading state -> no second request
+      expect(sumBtn.disabled).toBe(false);
+      await click(sumBtn);
+      expect($('.nw-summary-drawer')?.textContent).toContain('Summarizing thread');
+      expect(onMessage.mock.calls.filter(([type]) => type === 'summary.get')).toHaveLength(1);
+      await click(buttonIn('.nw-summary-drawer', 'Hide summary'));
+
+      // Reopen via command palette while still loading -> no second request
+      await key('k', { ctrlKey: true });
+      const cmd = $$('.nw-palette-item').find((el) =>
+        el.textContent?.includes('Summarize discussion thread'),
+      );
+      await click(cmd);
+      expect($('.nw-summary-drawer')?.textContent).toContain('Summarizing thread');
+      expect(onMessage.mock.calls.filter(([type]) => type === 'summary.get')).toHaveLength(1);
+
+      resolveSummary({
+        key: 'thread:8863:tldr',
+        targetKind: 'thread',
+        targetId: '8863',
+        kind: 'tldr',
+        provider: 'chrome-builtin',
+        promptVersion: 'v1',
+        contentHash: 'h',
+        text: 'Summary ready.',
+        createdAt: 1,
+      });
+      await settle();
+      expect($('.nw-summary-drawer')?.textContent).toContain('Summary ready.');
+      expect(($('.nw-thread-summarize-btn') as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it('shows error state with Retry when summary.get resolves to null', async () => {
+      const onMessage = vi.fn(async (type: string) => {
+        if (type === 'summary.get') return null;
+        return {};
+      });
+      const settings = defaultSettings();
+      settings.overrides.ai = { provider: 'chrome-builtin' };
+      settings.overrides.reading = { openMode: 'newtab' };
+      mounted = mountShell({
+        parsed: threadHtml(),
+        client: createMemoryRuntimeClient({
+          settings,
+          onMessage: onMessage as unknown as OnMessage,
+        }),
+      });
+      await settle();
+
+      await click(buttonIn('.nw-thread-header', 'Summarize thread'));
+      expect($('.nw-summary-drawer')?.textContent).toContain('No summary was returned.');
+      expect(buttonIn('.nw-summary-drawer', 'Retry summary')).toBeTruthy();
+    });
+  });
 });
 
 describe('hn-actions same-origin executor', () => {

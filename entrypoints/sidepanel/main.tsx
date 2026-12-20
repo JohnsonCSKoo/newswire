@@ -436,6 +436,7 @@ function SidePanelApp() {
             {activeTab === 'summary' && (
               <SummaryPanel
                 summary={summary}
+                targetKind={target?.storyId ? 'thread' : 'article'}
                 loading={summaryLoading}
                 error={summaryError}
                 configured={aiConfigured}

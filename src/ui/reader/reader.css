@@ -21,6 +21,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: var(--nw-s-2);
     min-height: 40px;
     padding: 4px var(--nw-s-2) 4px var(--nw-s-4);
@@ -32,6 +33,8 @@
     display: flex;
     align-items: center;
     gap: var(--nw-s-2);
+    /* Shrinks to the site name before the controls wrap to a second row. */
+    flex: 1 1 9rem;
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
@@ -65,8 +68,16 @@
   .nw-article-toolbar__controls {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
     gap: 2px;
-    flex: none;
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+
+  .nw-summarize-btn {
+    min-width: 9.2em;
+    justify-content: center;
   }
 
   .nw-ladder-switcher {
@@ -526,6 +537,50 @@
     flex-wrap: wrap;
     font-size: var(--nw-text-sm);
     color: var(--nw-text-muted);
+  }
+
+  .nw-summary-loading {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--nw-s-2);
+    font-size: var(--nw-text-sm);
+    color: var(--nw-text);
+  }
+
+  .nw-summary-loading .nw-btn-spinner {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: var(--nw-text-muted);
+  }
+
+  .nw-summary-loading__text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .nw-summary-loading__slow {
+    font-size: var(--nw-text-xs);
+    color: var(--nw-text-muted);
+  }
+
+  .nw-summary-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: var(--nw-s-2);
+    margin-top: var(--nw-s-3);
+  }
+
+  /* SummaryPanel itself sits on --nw-surface-raised, so default skeletons disappear. */
+  .nw-summary-panel .nw-skeleton {
+    background-color: var(--nw-border);
+    background-color: color-mix(in srgb, var(--nw-border-strong) 45%, var(--nw-surface-raised));
+  }
+
+  .nw-summary-content--stale {
+    margin-top: var(--nw-s-3);
+    opacity: 0.55;
   }
 
   .nw-summary-panel__footer {

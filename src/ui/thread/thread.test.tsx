@@ -331,6 +331,28 @@ describe('ThreadView & CommentNode', () => {
     });
     expect(onSubmitReply).toHaveBeenCalledWith(replyForm, 'Great point about rsync!');
   });
+
+  it('shows loading state on Summarize thread button when summaryLoading is true', () => {
+    const thread = loadThreadFixture(
+      'hn/item-8863.html',
+      'https://news.ycombinator.com/item?id=8863',
+    );
+    const onSummarize = vi.fn();
+
+    act(() => {
+      render(
+        <ThreadView thread={thread} onSummarize={onSummarize} summaryLoading nowMs={NOW_MS} />,
+        container,
+      );
+    });
+
+    const btn = container.querySelector<HTMLButtonElement>('.nw-thread-summarize-btn');
+    expect(btn).not.toBeNull();
+    expect(btn?.disabled).toBe(true);
+    expect(btn?.getAttribute('aria-busy')).toBe('true');
+    expect(btn?.textContent?.trim()).toBe('Summarizing');
+    expect(btn?.querySelector('.nw-btn-spinner')).not.toBeNull();
+  });
 });
 
 describe('ThreadView in a shadow root', () => {

@@ -385,9 +385,15 @@ export function App({
     overrideSettings({ appearance: { themeMode: scheme === 'dark' ? 'light' : 'dark' } });
   }, [overrideSettings, scheme]);
 
+  const aiConfigured = effective.settings.ai.provider !== 'off';
+  const inFlightSummariesRef = useRef<Set<string>>(new Set());
+
   const fetchSummary = useCallback(
     async (targetKind: 'article' | 'thread', targetId: string, refresh = false) => {
+      if (!aiConfigured) return;
       const key = `${targetKind}:${targetId}`;
+      if (inFlightSummariesRef.current.has(key)) return;
+      inFlightSummariesRef.current.add(key);
       setSummaryMap((prev) => ({
         ...prev,
         [key]: { loading: true, summary: prev[key]?.summary ?? null, error: null },
@@ -399,6 +405,17 @@ export function App({
           kind: 'tldr',
           ...(refresh ? { refresh: true } : {}),
         });
+        if (!summary) {
+          setSummaryMap((prev) => ({
+            ...prev,
+            [key]: {
+              loading: false,
+              summary: prev[key]?.summary ?? null,
+              error: COPY.summary.emptyError,
+            },
+          }));
+          return;
+        }
         setSummaryMap((prev) => ({
           ...prev,
           [key]: { loading: false, summary, error: null },
@@ -412,9 +429,11 @@ export function App({
             error: err instanceof Error ? err.message : 'Could not generate summary.',
           },
         }));
+      } finally {
+        inFlightSummariesRef.current.delete(key);
       }
     },
-    [client],
+    [aiConfigured, client],
   );
 
   // Feed actions
@@ -853,13 +872,17 @@ export function App({
         keywords: ['ai', 'summary', 'tldr'],
         onSelect: () => {
           setThreadSummaryOpen(true);
-          void fetchSummary('thread', String(thread.story.id));
+          const threadSumState = summaryMap[`thread:${thread.story.id}`];
+          if (aiConfigured && !threadSumState?.summary && !threadSumState?.loading) {
+            void fetchSummary('thread', String(thread.story.id));
+          }
         },
       });
     }
 
     return [...extra, ...base];
   }, [
+    aiConfigured,
     allPresets,
     client,
     effective.settings.keyboard.keymap,
@@ -872,10 +895,10 @@ export function App({
     isClassicActive,
     parsed.kind,
     parsed.thread,
+    summaryMap,
     threadSplitOpen,
   ]);
 
-  const aiConfigured = effective.settings.ai.provider !== 'off';
   const shortcutsOn = effective.settings.keyboard.enabled && !paletteOpen && !welcomeOpen;
 
   // Classic HN / passthrough mode: keep original HN visible with a subtle Newswire bar.
@@ -942,15 +965,22 @@ export function App({
         summary={sumState?.summary ?? null}
         summaryLoading={sumState?.loading ?? false}
         summaryError={sumState?.error ?? null}
+        summaryRequested={Boolean(sumState)}
+        summaryConfigured={aiConfigured}
+        onConfigureSummary={() => client.openOptionsPage()}
         showSummary={showSum}
         onToggleSummary={() => {
           const nextOpen = !showSum;
           setInlineSummaryOpen((prev) => ({ ...prev, [story.id]: nextOpen }));
-          if (nextOpen && !sumState?.summary && !sumState?.loading) {
+          if (nextOpen && aiConfigured && !sumState?.summary && !sumState?.loading) {
             void fetchSummary('article', url || String(story.id));
           }
         }}
-        onRefreshSummary={() => void fetchSummary('article', url || String(story.id), true)}
+        onRefreshSummary={() => {
+          if (aiConfigured && !sumState?.loading) {
+            void fetchSummary('article', url || String(story.id), true);
+          }
+        }}
         onOpenSplit={handleOpenSplitFromFeed}
         onClose={() => {
           setExpandedInlineIds((prev) => {
@@ -1005,22 +1035,28 @@ export function App({
       onSummarize: !effective.settings.ai.useArticleSummary
         ? undefined
         : () => {
-            setArticleSummaryOpen((prev) => {
-              const next = !prev;
-              if (next && !artSumState?.summary && !artSumState?.loading) {
-                void fetchSummary('article', url || String(story.id));
-              }
-              return next;
-            });
+            const next = !articleSummaryOpen;
+            setArticleSummaryOpen(next);
+            if (next && aiConfigured && !artSumState?.summary && !artSumState?.loading) {
+              void fetchSummary('article', url || String(story.id));
+            }
           },
+      // Only while the panel is open, so a hidden one can be reopened mid-request.
+      summaryLoading: articleSummaryOpen && Boolean(artSumState?.loading),
       summarySlot: articleSummaryOpen ? (
         <SummaryPanel
           summary={artSumState?.summary ?? null}
+          targetKind="article"
           loading={artSumState?.loading ?? false}
           error={artSumState?.error ?? null}
+          requested={Boolean(artSumState)}
           configured={aiConfigured}
           onConfigure={() => client.openOptionsPage()}
-          onRefresh={() => void fetchSummary('article', url || String(story.id), true)}
+          onRefresh={() => {
+            if (aiConfigured && !artSumState?.loading) {
+              void fetchSummary('article', url || String(story.id), true);
+            }
+          }}
           onClose={() => setArticleSummaryOpen(false)}
           title="Article summary"
         />
@@ -1039,11 +1075,17 @@ export function App({
           <div class="nw-summary-drawer">
             <SummaryPanel
               summary={threadSumState?.summary ?? null}
+              targetKind="thread"
               loading={threadSumState?.loading ?? false}
               error={threadSumState?.error ?? null}
+              requested={Boolean(threadSumState)}
               configured={aiConfigured}
               onConfigure={() => client.openOptionsPage()}
-              onRefresh={() => void fetchSummary('thread', String(storyId), true)}
+              onRefresh={() => {
+                if (aiConfigured && !threadSumState?.loading) {
+                  void fetchSummary('thread', String(storyId), true);
+                }
+              }}
               onClose={() => setThreadSummaryOpen(false)}
               onJumpToComment={(cid) => setHighlightedCommentId(cid)}
               title="Thread summary"
@@ -1076,11 +1118,12 @@ export function App({
               ? undefined
               : () => {
                   setThreadSummaryOpen(true);
-                  if (!threadSumState?.summary && !threadSumState?.loading) {
+                  if (aiConfigured && !threadSumState?.summary && !threadSumState?.loading) {
                     void fetchSummary('thread', String(storyId));
                   }
                 }
           }
+          summaryLoading={threadSummaryOpen && Boolean(threadSumState?.loading)}
           onTogglePin={handleTogglePin}
           onToggleSave={handleToggleSave}
           onUpvoteStory={(_story, action) => void handleExecuteHnAction(action, 'Upvoted story.')}

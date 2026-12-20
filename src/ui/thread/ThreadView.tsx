@@ -75,6 +75,7 @@ export interface ThreadViewProps {
   onBackToFeed?: () => void;
   onOpenSplit?: (story: Story) => void;
   onSummarize?: (thread: Thread) => void;
+  summaryLoading?: boolean;
   onTogglePin?: (story: Story) => void;
   onToggleSave?: (story: Story) => void;
   onUpvoteStory?: (story: Story, action: OpaqueAction) => void;
@@ -116,6 +117,7 @@ export function ThreadView({
   onBackToFeed,
   onOpenSplit,
   onSummarize,
+  summaryLoading = false,
   onTogglePin,
   onToggleSave,
   onUpvoteStory,
@@ -541,10 +543,12 @@ export function ThreadView({
               <Button
                 variant="ghost"
                 size="sm"
+                class="nw-thread-summarize-btn"
+                loading={summaryLoading}
                 icon={<SparklesIcon size={14} />}
                 onClick={() => onSummarize(thread)}
               >
-                {COPY.thread.summarizeThread}
+                {summaryLoading ? COPY.summary.summarizing : COPY.thread.summarizeThread}
               </Button>
             ) : null}
 

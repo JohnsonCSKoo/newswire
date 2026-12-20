@@ -111,6 +111,7 @@ describe('READER_UI_CSS', () => {
     const css = readFileSync(resolve(here, 'reader.css'), 'utf8');
     expect(css).toContain('65ch');
     expect(css).toContain('.nw-reader-quote-mark');
+    expect(css).toContain('.nw-summary-panel .nw-skeleton');
     expect(css).toContain('prefers-reduced-motion: reduce');
   });
 });
@@ -237,6 +238,20 @@ describe('ArticlePane', () => {
       fallback?.click();
     });
     expect(onOpenNewTab).toHaveBeenCalledWith('https://example.com/post');
+  });
+
+  it('shows loading state on Summarize button when summaryLoading is true', () => {
+    const onSummarize = vi.fn();
+    act(() => {
+      render(<ArticlePane doc={makeDoc()} onSummarize={onSummarize} summaryLoading />, container);
+    });
+
+    const btn = container.querySelector<HTMLButtonElement>('.nw-summarize-btn');
+    expect(btn).not.toBeNull();
+    expect(btn?.disabled).toBe(true);
+    expect(btn?.getAttribute('aria-busy')).toBe('true');
+    expect(btn?.textContent?.trim()).toBe('Summarizing');
+    expect(btn?.querySelector('.nw-btn-spinner')).not.toBeNull();
   });
 });
 
@@ -416,6 +431,188 @@ describe('SummaryPanel', () => {
     });
     expect(onRequestPermission).toHaveBeenCalledTimes(1);
   });
+
+  it('shows visible loading text, single status region, and aria-hidden spinner/skeletons', () => {
+    const onClose = vi.fn();
+    act(() => {
+      render(<SummaryPanel loading targetKind="article" onClose={onClose} />, container);
+    });
+
+    const section = container.querySelector('section.nw-summary-panel');
+    expect(section?.getAttribute('aria-busy')).toBe('true');
+
+    const statusRegions = container.querySelectorAll('[role="status"]');
+    expect(statusRegions).toHaveLength(1);
+    expect(statusRegions[0]?.textContent).toContain('Summarizing article');
+
+    const spinner = container.querySelector('.nw-summary-loading .nw-btn-spinner');
+    expect(spinner?.getAttribute('aria-hidden')).toBe('true');
+    expect(container.querySelector('.nw-summary-skeleton')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+    expect(container.querySelectorAll('.nw-skeleton')).toHaveLength(3);
+
+    const closeBtn = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Hide summary"]',
+    );
+    expect(closeBtn).not.toBeNull();
+    act(() => {
+      closeBtn?.click();
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      render(<SummaryPanel loading targetKind="thread" />, container);
+    });
+    expect(container.querySelector('[role="status"]')?.textContent).toContain('Summarizing thread');
+
+    act(() => {
+      render(<SummaryPanel loading />, container);
+    });
+    expect(container.querySelector('[role="status"]')?.textContent).toContain('Summarizing');
+  });
+
+  it('shows the slow hint after 10s, clears on completion/unmount, and restarts for a new request', () => {
+    vi.useFakeTimers();
+
+    act(() => {
+      render(<SummaryPanel loading targetKind="article" />, container);
+    });
+    expect(container.textContent).not.toContain('Still working. Long text can take a minute.');
+
+    act(() => {
+      vi.advanceTimersByTime(9_999);
+    });
+    expect(container.textContent).not.toContain('Still working. Long text can take a minute.');
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(container.textContent).toContain('Still working. Long text can take a minute.');
+
+    // Finishing clears the slow state.
+    act(() => {
+      render(
+        <SummaryPanel loading={false} summary={makeSummary()} targetKind="article" />,
+        container,
+      );
+    });
+    expect(container.textContent).not.toContain('Still working. Long text can take a minute.');
+
+    // Starting a new request restarts the 10s timer from zero.
+    act(() => {
+      render(<SummaryPanel loading summary={makeSummary()} targetKind="article" />, container);
+    });
+    expect(container.textContent).not.toContain('Still working. Long text can take a minute.');
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expect(container.textContent).toContain('Still working. Long text can take a minute.');
+
+    // Unmounting clears the timer without throwing.
+    act(() => {
+      render(null, container);
+    });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('keeps the existing summary dimmed below the loading row when regenerating', () => {
+    act(() => {
+      render(<SummaryPanel loading summary={makeSummary()} targetKind="thread" />, container);
+    });
+
+    expect(container.querySelector('.nw-summary-loading')?.textContent).toContain(
+      'Summarizing thread',
+    );
+    expect(container.querySelectorAll('.nw-skeleton')).toHaveLength(0);
+    const stale = container.querySelector('.nw-summary-content--stale');
+    expect(stale).not.toBeNull();
+    expect(stale?.textContent).toContain('p99.9 latency dropped from 84ms to 19ms under WAL2.');
+  });
+
+  it('shows the unconfigured notice ahead of an error', () => {
+    const onConfigure = vi.fn();
+    act(() => {
+      render(
+        <SummaryPanel configured={false} error="Something failed" onConfigure={onConfigure} />,
+        container,
+      );
+    });
+
+    expect(container.textContent).toContain('Summaries are off');
+    expect(container.textContent).not.toContain('Something failed');
+    act(() => {
+      container.querySelector<HTMLButtonElement>('button')?.click();
+    });
+    expect(onConfigure).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows an error state with Retry when requested returned null, and not before a request', () => {
+    act(() => {
+      render(<SummaryPanel configured summary={null} error={null} />, container);
+    });
+    expect(container.querySelector('.nw-state-view--error')).toBeNull();
+
+    const onRefresh = vi.fn();
+    act(() => {
+      render(
+        <SummaryPanel configured requested summary={null} error={null} onRefresh={onRefresh} />,
+        container,
+      );
+    });
+    expect(container.querySelector('.nw-state-view--error')).not.toBeNull();
+    expect(container.textContent).toContain('No summary was returned.');
+    const retryBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Retry summary'),
+    );
+    expect(retryBtn).toBeDefined();
+    act(() => {
+      retryBtn?.click();
+    });
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('scrolls into view once on open, not when result arrives, and respects reduced motion', () => {
+    const scrollCalls: ScrollIntoViewOptions[] = [];
+    Element.prototype.scrollIntoView = function (
+      this: Element,
+      arg?: boolean | ScrollIntoViewOptions,
+    ) {
+      scrollCalls.push(typeof arg === 'object' && arg ? arg : {});
+    };
+
+    try {
+      act(() => {
+        render(<SummaryPanel loading targetKind="article" />, container);
+      });
+      expect(scrollCalls).toHaveLength(1);
+      expect(scrollCalls[0]).toEqual({ block: 'nearest', behavior: 'smooth' });
+
+      // Result arriving must not scroll again.
+      act(() => {
+        render(
+          <SummaryPanel loading={false} summary={makeSummary()} targetKind="article" />,
+          container,
+        );
+      });
+      expect(scrollCalls).toHaveLength(1);
+
+      // Under data-motion="reduced", scroll behavior must be 'auto'.
+      scrollCalls.length = 0;
+      act(() => {
+        render(null, container);
+      });
+      container.setAttribute('data-motion', 'reduced');
+      act(() => {
+        render(<SummaryPanel loading targetKind="article" />, container);
+      });
+      expect(scrollCalls).toHaveLength(1);
+      expect(scrollCalls[0]).toEqual({ block: 'nearest', behavior: 'auto' });
+      container.removeAttribute('data-motion');
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
+  });
 });
 
 describe('SplitReaderView', () => {
@@ -497,6 +694,56 @@ describe('SplitReaderView', () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows loading state on Summarize button and forwards configured/onConfigure to SummaryPanel', () => {
+    const story = makeStory();
+    const doc = makeDoc({ url: story.url!, finalUrl: story.url!, title: story.title });
+    const onToggleSummary = vi.fn();
+    const onConfigureSummary = vi.fn();
+
+    act(() => {
+      render(
+        <InlineReader
+          story={story}
+          doc={doc}
+          showSummary
+          summaryLoading
+          onToggleSummary={onToggleSummary}
+        />,
+        container,
+      );
+    });
+
+    const sumBtn = container.querySelector<HTMLButtonElement>('.nw-summarize-btn');
+    expect(sumBtn?.disabled).toBe(true);
+    expect(sumBtn?.getAttribute('aria-busy')).toBe('true');
+    expect(sumBtn?.textContent?.trim()).toBe('Summarizing');
+    expect(sumBtn?.querySelector('.nw-btn-spinner')).not.toBeNull();
+
+    act(() => {
+      render(
+        <InlineReader
+          story={story}
+          doc={doc}
+          showSummary
+          summaryConfigured={false}
+          onConfigureSummary={onConfigureSummary}
+          onToggleSummary={onToggleSummary}
+        />,
+        container,
+      );
+    });
+
+    expect(container.textContent).toContain('Summaries are off');
+    const cfgBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Configure summaries'),
+    );
+    expect(cfgBtn).toBeDefined();
+    act(() => {
+      cfgBtn?.click();
+    });
+    expect(onConfigureSummary).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -780,5 +1027,55 @@ describe('InlineReader', () => {
       closeBtn?.click();
     });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows loading state on Summarize button and forwards configured/onConfigure to SummaryPanel', () => {
+    const story = makeStory();
+    const doc = makeDoc({ url: story.url!, finalUrl: story.url!, title: story.title });
+    const onToggleSummary = vi.fn();
+    const onConfigureSummary = vi.fn();
+
+    act(() => {
+      render(
+        <InlineReader
+          story={story}
+          doc={doc}
+          showSummary
+          summaryLoading
+          onToggleSummary={onToggleSummary}
+        />,
+        container,
+      );
+    });
+
+    const sumBtn = container.querySelector<HTMLButtonElement>('.nw-summarize-btn');
+    expect(sumBtn?.disabled).toBe(true);
+    expect(sumBtn?.getAttribute('aria-busy')).toBe('true');
+    expect(sumBtn?.textContent?.trim()).toBe('Summarizing');
+    expect(sumBtn?.querySelector('.nw-btn-spinner')).not.toBeNull();
+
+    act(() => {
+      render(
+        <InlineReader
+          story={story}
+          doc={doc}
+          showSummary
+          summaryConfigured={false}
+          onConfigureSummary={onConfigureSummary}
+          onToggleSummary={onToggleSummary}
+        />,
+        container,
+      );
+    });
+
+    expect(container.textContent).toContain('Summaries are off');
+    const cfgBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Configure summaries'),
+    );
+    expect(cfgBtn).toBeDefined();
+    act(() => {
+      cfgBtn?.click();
+    });
+    expect(onConfigureSummary).toHaveBeenCalledTimes(1);
   });
 });

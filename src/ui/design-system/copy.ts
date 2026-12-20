@@ -125,6 +125,14 @@ export const COPY = {
     grantSiteAccess: 'Grant site access',
   },
 
+  summary: {
+    summarizing: 'Summarizing',
+    summarizingArticle: 'Summarizing article',
+    summarizingThread: 'Summarizing thread',
+    slowHint: 'Still working. Long text can take a minute.',
+    emptyError: 'No summary was returned.',
+  },
+
   palette: {
     placeholder: 'Type a command, preset, or story title',
     noMatches: (query: string) => `No commands match "${query}".`,

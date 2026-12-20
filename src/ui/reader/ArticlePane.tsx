@@ -55,6 +55,7 @@ export interface ArticlePaneProps {
   onOpenSidePanel?: (url: string) => void;
   onOpenNewTab?: (url: string) => void;
   onSummarize?: () => void;
+  summaryLoading?: boolean;
   /** Optional summary panel rendered above the article body. */
   summarySlot?: ComponentChildren;
   onClose?: () => void;
@@ -214,6 +215,7 @@ export function ArticlePane({
   onOpenSidePanel,
   onOpenNewTab,
   onSummarize,
+  summaryLoading = false,
   summarySlot,
   onClose,
   onCollapse,
@@ -394,10 +396,12 @@ export function ArticlePane({
             <Button
               variant="ghost"
               size="sm"
+              class="nw-summarize-btn"
+              loading={summaryLoading}
               icon={<SparklesIcon size={14} />}
               onClick={onSummarize}
             >
-              Summarize
+              {summaryLoading ? COPY.summary.summarizing : 'Summarize'}
             </Button>
           ) : null}
 
