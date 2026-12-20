@@ -57,6 +57,10 @@ npm run lint       # Run ESLint and Prettier checks
 
 - **Privacy policy**: https://johnsoncskoo.github.io/newswire/privacy.html
 
+## Support
+
+Newswire is free. If you find it useful, you can [support it on Ko-fi](https://ko-fi.com/johnsoncskoo).
+
 ## Licence
 
 BSD 3-Clause Licence. Copyright Johnson Khoo.
