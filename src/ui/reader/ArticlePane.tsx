@@ -448,7 +448,7 @@ export function ArticlePane({
             </header>
 
             <div
-              class="nw-reader-body"
+              class="nw-reader-body nw-reader-body--post"
               // Story.text is sanitized SafeHtml from the HN parser or API adapter.
               dangerouslySetInnerHTML={{ __html: post.text }}
             />
