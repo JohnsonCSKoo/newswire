@@ -21,7 +21,7 @@ An in-tab rebuild of `news.ycombinator.com` combining resizable split-pane and i
 - Runs as a Shadow DOM takeover inside `news.ycombinator.com` tabs (feed pages and item/thread pages), with a one-click Classic HN passthrough mode and a Chrome Side Panel plus an Options/Offline Cache page.
 - Links out to arbitrary technical web pages, PDFs, GitHub repositories, papers, and videos via a reading ladder (local Mozilla Readability / Defuddle extraction, live frame, Chrome native Split View, Side Panel, or original tab).
 - The project website is static HTML in `site/`, published to GitHub Pages on pushes to `main`. Keep it minimal: screenshots first, one line of copy per feature.
-- Built with WXT, Preact, TypeScript, IndexedDB (`idb`), MiniSearch, and DOMPurify. Chrome Web Store publishing is planned (source-only distribution is temporary).
+- Built with WXT, Preact, TypeScript, IndexedDB (`idb`), MiniSearch, and DOMPurify. Published on the [Chrome Web Store](https://chromewebstore.google.com/detail/newswire/ogjlebcnkolmghlgbgnkihoelipnfdme).
 
 ## Capabilities and Constraints
 

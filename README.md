@@ -2,7 +2,7 @@
 
 A configurable Chrome extension (Manifest V3) that rebuilds Hacker News into a split-pane, offline-capable reader.
 
-Project site: https://johnsoncskoo.github.io/newswire/
+[Project site](https://johnsoncskoo.github.io/newswire/) · [Chrome Web Store](https://chromewebstore.google.com/detail/newswire/ogjlebcnkolmghlgbgnkihoelipnfdme)
 
 ![Newswire split view showing the story list, extracted article, and Hacker News comments](site/assets/shots/split-dense-grid.png)
 
@@ -14,7 +14,7 @@ Project site: https://johnsoncskoo.github.io/newswire/
 - **Offline cache**: Cache the front page (threads and extracted articles) in one click and read without a connection.
 - **Keyboard navigation and command palette**: Move with `j` and `k`, open split view with `v`, open reader view with `r`, and open the command palette with `Ctrl+K` / `Cmd+K`.
 - **Filters, saved stories, and backup**: Filter by keywords, domains, and users; keep a Saved list; export and import settings.
-- **Optional summaries**: Off by default. Summarize articles or threads using Chrome's built-in on-device model, a local Ollama instance, or your own API key.
+- **Optional summaries**: Off by default. Summarize articles or threads using Chrome's built-in on-device model, a local Ollama instance, `llama.cpp` or another OpenAI-compatible server (coming in 0.1.1, available from source), or your own API key.
 - **Ask AI**: Ask questions about an article or thread next to its summary. Answers stream in and link to the comments they cite. Chat uses the summary model unless you pick another one in settings.
 - **Optional story topics**: Off by default. The same AI provider tags feed stories with topics (AI, Security, Space and 15 more, plus your own), and you choose which ones to see.
 - **Classic HN toggle**: Return to the unmodified Hacker News page at any time from the top bar.
@@ -23,9 +23,13 @@ Project site: https://johnsoncskoo.github.io/newswire/
 
 ![Newswire command palette](site/assets/shots/palette-dense-grid.png)
 
+## Install
+
+Install from the [Chrome Web Store](https://chromewebstore.google.com/detail/newswire/ogjlebcnkolmghlgbgnkihoelipnfdme).
+
 ## Install from source
 
-Newswire is not listed on the Chrome Web Store. Requires Node 22.11 or newer.
+Requires Node 22.11 or newer.
 
 ```bash
 git clone https://github.com/JohnsonCSKoo/newswire.git

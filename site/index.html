@@ -59,7 +59,12 @@
               side by side. Local, offline-capable, and free.
             </p>
             <div class="hero__actions">
-              <a class="btn btn--primary" href="#install">Install from source</a>
+              <a
+                class="btn btn--primary"
+                href="https://chromewebstore.google.com/detail/newswire/ogjlebcnkolmghlgbgnkihoelipnfdme"
+              >
+                Add to Chrome
+              </a>
               <a class="btn btn--secondary" href="https://github.com/JohnsonCSKoo/newswire">
                 View on GitHub
               </a>
@@ -264,33 +269,45 @@
         <div class="wrap">
           <div class="section-head">
             <h2 class="section-title">Install</h2>
-            <span class="install-status">Chrome MV3 · Node 22.11+</span>
+            <span class="install-status">Chrome MV3</span>
           </div>
-          <p class="install-sub">
-            Not on the Chrome Web Store yet. Build from source and load unpacked in Chrome:
-          </p>
 
-          <div class="install-grid">
-            <div class="code-box">
-              <div class="code-box__head">
-                <span>Terminal</span>
-                <button class="copy-btn" id="copy-install" type="button">Copy</button>
-              </div>
-              <pre><code id="install-commands">git clone https://github.com/JohnsonCSKoo/newswire.git
+          <div class="install-actions">
+            <a
+              class="btn btn--primary"
+              href="https://chromewebstore.google.com/detail/newswire/ogjlebcnkolmghlgbgnkihoelipnfdme"
+            >
+              Add to Chrome
+            </a>
+          </div>
+
+          <details class="install-source">
+            <summary class="install-source__summary">
+              Build from source <span class="install-status">· Node 22.11+</span>
+            </summary>
+
+            <div class="install-grid">
+              <div class="code-box">
+                <div class="code-box__head">
+                  <span>Terminal</span>
+                  <button class="copy-btn" id="copy-install" type="button">Copy</button>
+                </div>
+                <pre><code id="install-commands">git clone https://github.com/JohnsonCSKoo/newswire.git
 cd newswire
 npm install
 npm run build</code></pre>
-            </div>
+              </div>
 
-            <ol class="steps">
-              <li>
-                Open <code>chrome://extensions</code> and enable <strong>Developer mode</strong>.
-              </li>
-              <li>
-                Click <strong>Load unpacked</strong> and select <code>.output/chrome-mv3</code>.
-              </li>
-            </ol>
-          </div>
+              <ol class="steps">
+                <li>
+                  Open <code>chrome://extensions</code> and enable <strong>Developer mode</strong>.
+                </li>
+                <li>
+                  Click <strong>Load unpacked</strong> and select <code>.output/chrome-mv3</code>.
+                </li>
+              </ol>
+            </div>
+          </details>
 
           <p class="privacy-note">
             No account, no server, no telemetry. Switch back to Classic HN anytime from the top bar.

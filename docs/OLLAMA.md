@@ -1,19 +1,19 @@
 # Use Ollama for summaries
 
-Ollama refuses requests from browser extensions by default. Until you allow them, Newswire shows "Ollama is blocking Newswire. Open AI settings and click Setup help." (Version 0.1.0 shows "Ollama returned HTTP 403.")
+Ollama refuses requests from browser extensions by default. Until you allow them, Newswire shows "Ollama returned HTTP 403." in 0.1.0 (or "Ollama is blocking Newswire. Open AI settings and click Setup help." in 0.1.1 and source builds).
 
-The same steps, with a ready-made command for your extension ID, are in Newswire under **Settings > AI & Summaries > Setup help** (shown when **Ollama** is selected).
+In-extension **Setup help** (**Settings > AI & Summaries** when **Ollama** is selected) arrives in 0.1.1 and is not in 0.1.0.
 
 ## 1. Allow Newswire in Ollama
 
-Set the environment variable `OLLAMA_ORIGINS` to `chrome-extension://<your-extension-id>`, then fully restart Ollama.
+Set `OLLAMA_ORIGINS` to `chrome-extension://ogjlebcnkolmghlgbgnkihoelipnfdme`, then fully restart Ollama. Source builds have a different ID (shown on `chrome://extensions` with Developer mode on) and must use that instead.
 
 ### Windows
 
 Run this in PowerShell:
 
 ```powershell
-setx OLLAMA_ORIGINS "chrome-extension://<your-extension-id>"
+setx OLLAMA_ORIGINS "chrome-extension://ogjlebcnkolmghlgbgnkihoelipnfdme"
 ```
 
 Quit Ollama from its taskbar (system tray) icon, then open it again from the Start menu. Closing the window is not enough.
@@ -23,7 +23,7 @@ Quit Ollama from its taskbar (system tray) icon, then open it again from the Sta
 Run this in Terminal:
 
 ```bash
-launchctl setenv OLLAMA_ORIGINS "chrome-extension://<your-extension-id>"
+launchctl setenv OLLAMA_ORIGINS "chrome-extension://ogjlebcnkolmghlgbgnkihoelipnfdme"
 ```
 
 Quit and reopen Ollama. This setting is lost when the Mac restarts, so you must run it again.
@@ -40,7 +40,7 @@ Add these lines and save:
 
 ```ini
 [Service]
-Environment="OLLAMA_ORIGINS=chrome-extension://<your-extension-id>"
+Environment="OLLAMA_ORIGINS=chrome-extension://ogjlebcnkolmghlgbgnkihoelipnfdme"
 ```
 
 Reload systemd:
@@ -60,14 +60,12 @@ sudo systemctl restart ollama
 Start Ollama with the variable set:
 
 ```bash
-OLLAMA_ORIGINS="chrome-extension://<your-extension-id>" ollama serve
+OLLAMA_ORIGINS="chrome-extension://ogjlebcnkolmghlgbgnkihoelipnfdme" ollama serve
 ```
 
 The Mac and Linux commands follow [Ollama's documentation](https://docs.ollama.com/faq) and have not been tested by us.
 
-If `OLLAMA_ORIGINS` is already set, add `chrome-extension://<your-extension-id>` after a comma rather than replacing it.
-
-You can copy the exact command from **Setup help** in Newswire, or find the extension ID on `chrome://extensions` (shown when Developer mode is on). An unpacked copy built from source has a different ID from a store copy. To allow every installed Chrome extension instead, replace `<your-extension-id>` with `*`.
+If `OLLAMA_ORIGINS` is already set, add `chrome-extension://ogjlebcnkolmghlgbgnkihoelipnfdme` after a comma rather than replacing it. To allow every installed Chrome extension instead, use `chrome-extension://*`.
 
 ## 2. Configure Newswire
 

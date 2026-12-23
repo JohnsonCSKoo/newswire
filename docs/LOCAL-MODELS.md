@@ -1,8 +1,10 @@
 # Use llama.cpp or a custom server for summaries
 
+Requires Newswire 0.1.1 or a source build.
+
 Besides Ollama (see [docs/OLLAMA.md](OLLAMA.md)), Newswire can send summary requests to `llama.cpp` or any server that supports OpenAI-style `POST /chat/completions`.
 
-The same steps are in Newswire under **Settings > AI summaries > Setup help** when **llama.cpp** or **Custom server** is selected.
+The same steps are in Newswire under **Settings > AI & Summaries > Setup help** when **llama.cpp** or **Custom server** is selected.
 
 ## llama.cpp
 
@@ -14,7 +16,7 @@ llama-server -m your-model.gguf --port 9931 -c 8192
 
 Older versions of llama.cpp used port `8080` instead of `9931`.
 
-2. In Newswire, open **Settings > AI summaries** and set **Summary provider** to **llama.cpp**.
+2. In Newswire, open **Settings > AI & Summaries** and set **Summary provider** to **llama.cpp**.
 3. Leave **Server address** at `http://localhost:9931/v1` unless your server runs elsewhere.
 4. Leave **Model (llama.cpp)** blank to use the first model returned by `GET /models`, or click **Find models** to pick one.
 5. Add an API key only if your server requires one.
@@ -39,7 +41,7 @@ If a custom address uses `http://` and is not on this computer or a private netw
 
 ## Thread detail
 
-Under **Settings > AI summaries > Behavior**, **Thread detail** controls how large comment threads are summarized:
+Under **Settings > AI & Summaries > Behavior**, **Thread detail** controls how large comment threads are summarized:
 
 - **Auto** (default): quick for local providers (`ollama`, `llamacpp`, `custom`, `chrome-builtin`), full for cloud providers.
 - **Quick**: one breadth-first call across top-level discussions (about 5,000 estimated tokens, comments clipped to 500 chars).
