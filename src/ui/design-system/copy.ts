@@ -127,6 +127,40 @@ export const COPY = {
     accessBody:
       'Newswire downloads the article itself, so Chrome asks once for access to other sites.',
     grantSiteAccess: 'Grant site access',
+    loadMoreStories: 'Load more stories',
+    loadingMoreStories: 'Loading more stories',
+    loadMoreError: 'Could not load more stories.',
+    noMoreStories: 'No more stories',
+    nothingNewLoaded: 'Nothing new to show from that page.',
+  },
+
+  topics: {
+    button: 'Topics',
+    buttonSelectedOne: (name: string) => `Topics: ${name}`,
+    buttonSelectedCount: (count: number) => `Topics: ${count}`,
+    popoverLabel: 'Filter by topic',
+    enableSummary:
+      'Tag stories by topic so you can filter this page. Sends story titles and site names to your AI provider.',
+    enableButton: 'Turn on topics',
+    tagging: 'Tagging stories',
+    errorFallback: 'Could not tag stories.',
+    editTopics: 'Edit topics',
+    settingsHeading: 'Story topics',
+    settingsToggleLabel: 'Story topics',
+    settingsToggleHint:
+      'Tags feed stories by topic. Sends story titles and site names to the chosen provider.',
+    providerRequiredHint: 'Choose a provider above to turn on story topics.',
+    topicsListLabel: 'Active topics',
+    allButton: 'All',
+    noneButton: 'None',
+    yourTopicsHeading: 'Your topics',
+    yourTopicsHint: 'Add topics of your own. Each story can match up to two.',
+    addPlaceholder: 'Topic name',
+    addButton: 'Add',
+    removeTopic: (name: string) => `Remove ${name}`,
+    errorBlank: 'Enter a topic name.',
+    errorDuplicate: 'That topic is already in the list.',
+    errorLimit: (max: number) => `You can add up to ${max} custom topics.`,
   },
 
   summary: {

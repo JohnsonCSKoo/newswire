@@ -401,6 +401,52 @@ describe('ThreadView & CommentNode', () => {
     expect(btn?.textContent?.trim()).toBe('Summarizing');
     expect(btn?.querySelector('.nw-btn-spinner')).not.toBeNull();
   });
+
+  it('renders flat parent jump button on replies and jumps to the parent comment', () => {
+    const thread = loadThreadFixture(
+      'hn/item-8863.html',
+      'https://news.ycombinator.com/item?id=8863',
+    );
+    const byId = new Map(thread.comments.map((c) => [c.id, c]));
+    const reply = thread.comments.find((c) => c.depth > 0 && byId.has(c.parent))!;
+    const parent = byId.get(reply.parent)!;
+    const root = thread.comments.find((c) => c.depth === 0)!;
+    expect(reply).toBeDefined();
+    expect(parent).toBeDefined();
+
+    act(() => {
+      render(
+        <div data-nw-root="" data-thread-view="flat">
+          <ThreadView thread={thread} nowMs={NOW_MS} />
+        </div>,
+        container,
+      );
+    });
+
+    const rootEl = container.querySelector(`article[data-comment-id="${root.id}"]`)!;
+    expect(rootEl.querySelector('.nw-comment__reply-to')).toBeNull();
+
+    const replyEl = container.querySelector(`article[data-comment-id="${reply.id}"]`)!;
+    const replyToBtn = replyEl.querySelector<HTMLButtonElement>('.nw-comment__reply-to');
+    expect(replyToBtn).not.toBeNull();
+    expect(replyToBtn?.textContent?.trim()).toBe(`Replying to ${parent.by ?? '[deleted]'}`);
+
+    act(() => {
+      replyToBtn!.click();
+    });
+
+    expect(container.querySelector('.nw-comment--active')?.getAttribute('data-comment-id')).toBe(
+      String(parent.id),
+    );
+  });
+
+  it('ships layout and hover-action rules in THREAD_UI_CSS', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/ui/thread/thread.css'), 'utf8');
+    expect(css).toContain("[data-thread-view='blocks']");
+    expect(css).toContain("[data-thread-view='cards']");
+    expect(css).toContain("[data-thread-view='flat']");
+    expect(css).toContain("[data-comment-actions='hover']");
+  });
 });
 
 describe('ThreadView in a shadow root', () => {

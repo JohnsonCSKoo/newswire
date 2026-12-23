@@ -733,11 +733,14 @@ export function ThreadView({
             const { comment } = row;
             const showAncestors = ancestorPopoverId === comment.id;
             const ancestors = showAncestors ? buildAncestorChain(commentMap, comment.id) : [];
+            const parentComment = comment.depth > 0 ? commentMap.get(comment.parent) : undefined;
+            const parentAuthor = parentComment ? (parentComment.by ?? '[deleted]') : undefined;
 
             return (
               <CommentNode
                 key={comment.id}
                 comment={comment}
+                parentAuthor={parentAuthor}
                 railIds={row.railIds}
                 collapsed={row.collapsed}
                 hiddenDescendantCount={row.hiddenDescendantCount}

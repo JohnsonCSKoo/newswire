@@ -95,6 +95,16 @@ export interface RequestMap {
     res: Summary | null;
   };
 
+  /** Topic ids per story. Stories missing from `topics` have not been tagged yet. */
+  'topics.get': {
+    req: {
+      stories: Array<Pick<Story, 'id' | 'title' | 'domain'>>;
+      /** Only return what is stored; never call the AI provider. */
+      cachedOnly?: boolean;
+    };
+    res: { topics: Record<ItemId, string[]> };
+  };
+
   /** Reading ladder helpers that need chrome.* APIs. */
   'reading.open-split': {
     req: { url: string };

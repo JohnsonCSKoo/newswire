@@ -6,6 +6,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FeedPage, FilterRule, ReadState, Story, UserNote } from '@core/types';
 import { FEED_UI_CSS, FeedView, buildDefaultCommands, matchesBinding } from './index';
+import type { FeedTopicFilter } from './FeedView';
 import { StoryRow } from './StoryRow';
 
 let container: HTMLDivElement;
@@ -424,5 +425,193 @@ describe('FeedView in a shadow root', () => {
     expect(scrolled).toEqual(['101']);
     act(() => render(null, root as unknown as HTMLElement));
     Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  });
+});
+
+describe('StoryRow topics & TopicPicker in FeedView', () => {
+  function makeTopicFilter(overrides: Partial<FeedTopicFilter> = {}): FeedTopicFilter {
+    return {
+      enabled: true,
+      onEnable: vi.fn(),
+      topics: [
+        { id: 'ai', name: 'AI', count: 2 },
+        { id: 'security', name: 'Security', count: 1 },
+        { id: 'space', name: 'Space', count: 0 },
+        { id: 'programming', name: 'Programming', count: 3 },
+      ],
+      selected: [],
+      onChange: vi.fn(),
+      status: 'idle',
+      error: null,
+      onRetry: vi.fn(),
+      onManage: vi.fn(),
+      ...overrides,
+    };
+  }
+
+  it('shows up to two topic names in StoryRow metadata across list, cards, and table layouts without Tag badges', () => {
+    for (const layout of ['list', 'cards', 'table'] as const) {
+      act(() => {
+        render(
+          <FeedView
+            page={SAMPLE_PAGE}
+            layout={layout}
+            nowMs={NOW_MS}
+            storyTopics={{
+              101: ['Programming', 'Security', 'Extra'],
+              102: ['AI'],
+            }}
+          />,
+          container,
+        );
+      });
+
+      const meta101 = container.querySelector('li[data-story-id="101"] .nw-story__meta')!;
+      const topics101 = meta101.querySelector('.nw-story__topics')!;
+      expect(topics101).not.toBeNull();
+      expect(topics101.querySelectorAll('.nw-story__topic')).toHaveLength(2);
+      expect(topics101.textContent).toContain('Programming');
+      expect(topics101.textContent).toContain('Security');
+      expect(topics101.textContent).not.toContain('Extra');
+      expect(topics101.classList.contains('nw-tag')).toBe(false);
+      expect(topics101.querySelector('.nw-tag')).toBeNull();
+
+      const meta103 = container.querySelector('li[data-story-id="103"] .nw-story__meta')!;
+      expect(meta103.querySelector('.nw-story__topics')).toBeNull();
+    }
+  });
+
+  it('hides the Topics button when topicFilter is omitted', () => {
+    act(() => {
+      render(<FeedView page={SAMPLE_PAGE} nowMs={NOW_MS} />, container);
+    });
+    expect(container.querySelector('.nw-topic-picker')).toBeNull();
+  });
+
+  it('shows opt-in explanation and Turn on topics button when enabled is false', () => {
+    const topicFilter = makeTopicFilter({ enabled: false });
+    act(() => {
+      render(<FeedView page={SAMPLE_PAGE} nowMs={NOW_MS} topicFilter={topicFilter} />, container);
+    });
+
+    const trigger = container.querySelector<HTMLButtonElement>('.nw-topic-picker__trigger')!;
+    expect(trigger.textContent?.trim()).toBe('Topics');
+    act(() => trigger.click());
+
+    const dialog = container.querySelector('[role="dialog"]')!;
+    expect(dialog).not.toBeNull();
+    expect(dialog.textContent).toContain('story titles and site names');
+
+    const enableBtn = [...dialog.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Turn on topics',
+    )!;
+    expect(enableBtn).toBeDefined();
+    act(() => enableBtn.click());
+    expect(topicFilter.onEnable).toHaveBeenCalledTimes(1);
+  });
+
+  it('supports multi-select, count labels, zero-count quiet rows, Clear, loading/error states, Edit topics, and focus return', () => {
+    const onChange = vi.fn();
+    const onRetry = vi.fn();
+    const onManage = vi.fn();
+
+    const show = (overrides: Partial<FeedTopicFilter> = {}) => {
+      const tf = makeTopicFilter({ onChange, onRetry, onManage, ...overrides });
+      act(() => {
+        render(<FeedView page={SAMPLE_PAGE} nowMs={NOW_MS} topicFilter={tf} />, container);
+      });
+    };
+
+    show();
+    const trigger = () => container.querySelector<HTMLButtonElement>('.nw-topic-picker__trigger')!;
+    expect(trigger().textContent?.trim()).toBe('Topics');
+
+    // Open popover
+    act(() => trigger().click());
+    const dialog = () => container.querySelector<HTMLElement>('[role="dialog"]');
+    expect(dialog()).not.toBeNull();
+    expect(dialog()!.querySelector('.nw-topic-picker__clear')).toBeNull();
+
+    // Zero-count row is marked empty yet still selectable
+    const rows = [...dialog()!.querySelectorAll<HTMLLabelElement>('.nw-topic-picker__row')];
+    expect(rows).toHaveLength(4);
+    const spaceRow = rows.find((r) => r.textContent?.includes('Space'))!;
+    expect(spaceRow.classList.contains('nw-topic-picker__row--empty')).toBe(true);
+    const spaceCheckbox = spaceRow.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    expect(spaceCheckbox.disabled).toBe(false);
+    act(() => spaceCheckbox.click());
+    expect(onChange).toHaveBeenCalledWith(['space']);
+
+    // Single selection updates button label to "Topics: Security" and shows Clear
+    show({ selected: ['security'] });
+    expect(trigger().textContent?.trim()).toBe('Topics: Security');
+    const clearBtn = dialog()!.querySelector<HTMLButtonElement>('.nw-topic-picker__clear')!;
+    expect(clearBtn.textContent?.trim()).toBe('Clear');
+    act(() => clearBtn.click());
+    expect(onChange).toHaveBeenLastCalledWith([]);
+
+    // Multiple selection updates button label to "Topics: 3"
+    show({ selected: ['ai', 'security', 'space'] });
+    expect(trigger().textContent?.trim()).toBe('Topics: 3');
+
+    // Loading status
+    show({ status: 'loading' });
+    expect(dialog()!.textContent).toContain('Tagging stories');
+
+    // Error status with Retry
+    show({ status: 'error', error: 'Provider timed out.' });
+    expect(dialog()!.textContent).toContain('Provider timed out.');
+    const retryBtn = [...dialog()!.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Retry',
+    )!;
+    act(() => retryBtn.click());
+    expect(onRetry).toHaveBeenCalledTimes(1);
+
+    // Escape closes popover and returns focus to trigger button
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+
+    // Outside click closes popover and returns focus to trigger button
+    act(() => trigger().click());
+    expect(dialog()).not.toBeNull();
+    act(() => {
+      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    });
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+
+    // Edit topics calls onManage and closes popover
+    act(() => trigger().click());
+    const editBtn = [...dialog()!.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Edit topics',
+    )!;
+    act(() => editBtn.click());
+    expect(onManage).toHaveBeenCalledTimes(1);
+    expect(dialog()).toBeNull();
+  });
+
+  it('clears the topic filter from the empty state when no stories match', () => {
+    const topicFilter = makeTopicFilter({ selected: ['space'] });
+    act(() => {
+      render(
+        <FeedView
+          page={{ ref: { kind: 'top', page: 1 }, stories: [] }}
+          nowMs={NOW_MS}
+          topicFilter={topicFilter}
+        />,
+        container,
+      );
+    });
+
+    expect(container.textContent).toContain('No matching stories');
+    const clearBtn = [...container.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Clear feed filters',
+    )!;
+    expect(clearBtn).toBeDefined();
+    act(() => clearBtn.click());
+    expect(topicFilter.onChange).toHaveBeenCalledWith([]);
   });
 });

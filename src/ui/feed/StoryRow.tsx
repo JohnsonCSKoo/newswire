@@ -33,6 +33,8 @@ export interface StoryRowProps {
   readState?: ReadState;
   userNote?: UserNote;
   decision?: FilterDecision;
+  /** Topic names, such as "Security". */
+  topics?: readonly string[];
   active?: boolean;
   expandedInline?: boolean;
   inlineSlot?: ComponentChildren;
@@ -108,6 +110,7 @@ export function StoryRow({
   readState,
   userNote,
   decision,
+  topics,
   active = false,
   expandedInline = false,
   inlineSlot,
@@ -320,6 +323,17 @@ export function StoryRow({
             ) : null}
 
             {showAge ? <span class="nw-tabular">{relativeTime}</span> : null}
+
+            {topics && topics.length > 0 ? (
+              <span class="nw-story__topics" aria-label={COPY.topics.button}>
+                {topics.slice(0, 2).map((topic, i) => (
+                  <span key={topic} class="nw-story__topic">
+                    {i > 0 ? <span aria-hidden="true">, </span> : null}
+                    {topic}
+                  </span>
+                ))}
+              </span>
+            ) : null}
 
             {newCommentDelta > 0 ? (
               <Tag tone="accent" numeric data-new-comments={newCommentDelta}>

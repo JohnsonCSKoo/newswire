@@ -4,14 +4,15 @@ import {
   injectDesignSystemStyles,
   injectFonts,
 } from '@ui/design-system';
+import { THREAD_UI_CSS } from '@ui/thread';
 import { render } from 'preact';
 import { OptionsApp, isOptionsTab } from './OptionsApp';
 import { createBrowserOptionsBridge } from './storage-bridge';
 import './style.css';
 
-// Inject the shared design system tokens, presets, and component styles.
+// Inject the shared design system tokens, presets, component styles, and real thread CSS.
 if (DESIGN_SYSTEM_CSS) {
-  injectDesignSystemStyles(document);
+  injectDesignSystemStyles(document, THREAD_UI_CSS);
 }
 
 injectFonts();

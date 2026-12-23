@@ -17,7 +17,7 @@ import {
   type SplitPaneTarget,
 } from '@ui/design-system';
 import { ArticlePane, type ArticlePaneProps } from './ArticlePane';
-import { FeedRail } from './FeedRail';
+import { FeedRail, type StoryPager } from './FeedRail';
 
 export interface SplitReaderPaneState {
   /** True when the left/top reading pane is currently showing a text post. */
@@ -64,6 +64,8 @@ export interface SplitReaderViewProps {
   railShowScores?: boolean;
   railShowRank?: boolean;
   railShowCommentCount?: boolean;
+  railPager?: StoryPager;
+  storyTopics?: Readonly<Record<ItemId, readonly string[]>>;
   /** The story has no link, so there is no article pane to show. */
   commentsOnly?: boolean;
   /** The article is open in the tab beside this one, so only the comments are needed here. */
@@ -131,6 +133,8 @@ export function SplitReaderView({
   railShowScores = true,
   railShowRank = true,
   railShowCommentCount = true,
+  railPager,
+  storyTopics,
   commentsOnly = false,
   articleBeside = false,
   title,
@@ -429,6 +433,8 @@ export function SplitReaderView({
                 showScores={railShowScores}
                 showRank={railShowRank}
                 showCommentCount={railShowCommentCount}
+                pager={railPager}
+                storyTopics={storyTopics}
               />
             </div>
             <div

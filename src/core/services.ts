@@ -118,6 +118,17 @@ export interface Summarizer {
   ): Promise<Summary | undefined>;
 }
 
+/** One-off prompts to the AI provider the reader set up, for features other than summaries. */
+export interface TextGenerator {
+  /** Resolves with the raw reply. Throws a readable error when the provider cannot be used. */
+  generate(req: {
+    systemPrompt: string;
+    userPrompt: string;
+    expectJson?: boolean;
+    signal?: AbortSignal;
+  }): Promise<string>;
+}
+
 /**
  * Job handlers are registered by the feature that owns the job type and run by
  * the pump (service worker alarm tick or offscreen document).

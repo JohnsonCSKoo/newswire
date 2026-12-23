@@ -44,6 +44,7 @@ import {
   storyToTextPost,
   SummaryPanel,
 } from '@ui/reader';
+import { activeTopics, isOutsideTopics } from '@features/topics';
 import { ThreadView } from '@ui/thread';
 import { fetchThread } from './fetch-thread';
 import { executeActionHref, loadReplyForm, submitReplyForm } from './hn-actions';
@@ -60,7 +61,9 @@ import {
 import { isHiddenBySettings, withoutTracking } from './page-settings';
 import { TAB_TO_FEED_KIND, Topbar } from './Topbar';
 import { useArticles } from './use-articles';
+import { useFeedPages } from './use-feed-pages';
 import { useStoryState } from './use-story-state';
+import { useTopics } from './use-topics';
 import { WelcomeModal } from './WelcomeModal';
 
 export interface AppProps {
@@ -98,6 +101,7 @@ interface LocalListState {
 const LIST_HASH_PREFIX = '#newswire-';
 const PLAN_POLL_MS = 1500;
 const SPLIT_SAVE_DELAY_MS = 600;
+const QUEUE_SETTLE_MS = 120;
 /** Matches the width under which `reader.css` hides the story rail. */
 const RAIL_MIN_VIEWPORT_PX = 961;
 
@@ -354,6 +358,24 @@ export function App({
   useEffect(() => {
     void refreshCacheStatus(pageStoryIds);
   }, [pageStoryIds, refreshCacheStatus]);
+
+  const { loadMore } = storyState;
+  const prepareStories = useCallback(
+    async (storyIds: ItemId[]) => {
+      void refreshCacheStatus(storyIds);
+      await loadMore(storyIds);
+    },
+    [loadMore, refreshCacheStatus],
+  );
+  const feedPages = useFeedPages(parsed.feed, parsed.url, prepareStories);
+  /** Every loaded story, cleaned the same way as the first page. */
+  const loadedFeed = useMemo(
+    () =>
+      feedPages.feed && stripTracking
+        ? withoutTracking({ ...parsed, feed: feedPages.feed }).feed
+        : feedPages.feed,
+    [feedPages.feed, parsed, stripTracking],
+  );
 
   // Record visits only once the stored state is in, so "new since last visit" has a baseline.
   const trackReads =
@@ -778,7 +800,6 @@ export function App({
     if (threadSplitOpen && story?.url) void loadArticle(story.url, story.id);
   }, [threadSplitOpen, parsed, loadArticle]);
 
-  const { loadMore } = storyState;
   const showLocalList = useCallback(
     async (list: LocalList) => {
       closeFeedSplit();
@@ -823,19 +844,63 @@ export function App({
     [navigateTo, parsed.kind],
   );
 
-  const feedPage = useMemo<FeedPage | undefined>(() => {
-    if (!parsed.feed) return undefined;
-    if (localList) {
-      const stories = (localList.stories ?? []).map((s, i) => ({ ...s, rank: i + 1 }));
-      return { ref: parsed.feed.ref, stories };
-    }
-    return {
-      ...parsed.feed,
-      stories: parsed.feed.stories.filter(
-        (s) => !readStates[s.id]?.hidden && !isHiddenBySettings(s, effective.settings.feeds),
+  /** Before the topic filter, which needs the full list to count stories per topic. */
+  const allFeedStories = useMemo<Story[]>(() => {
+    if (localList) return (localList.stories ?? []).map((s, i) => ({ ...s, rank: i + 1 }));
+    return (loadedFeed?.stories ?? []).filter(
+      (s) => !readStates[s.id]?.hidden && !isHiddenBySettings(s, effective.settings.feeds),
+    );
+  }, [effective.settings.feeds, loadedFeed, localList, readStates]);
+
+  const { ai } = effective.settings;
+  const topicsOn = aiConfigured && ai.useTopics;
+  const topicList = useMemo(() => activeTopics(ai), [ai]);
+  const topicState = useTopics(
+    client,
+    allFeedStories,
+    settingsReady && topicsOn && !isClassicActive,
+    [ai.provider, ...ai.customTopics].join('|'),
+  );
+  const topicFilterIds = useMemo(
+    () =>
+      new Set(
+        topicsOn ? topicList.filter((t) => ai.topicFilter.includes(t.id)).map((t) => t.id) : [],
       ),
-    };
-  }, [effective.settings.feeds, localList, parsed.feed, readStates]);
+    [ai.topicFilter, topicList, topicsOn],
+  );
+  const storyTopicNames = useMemo(() => {
+    if (!topicsOn) return undefined;
+    const names = new Map(topicList.map((t) => [t.id, t.name]));
+    return Object.fromEntries(
+      Object.entries(topicState.topics).map(([id, ids]) => [
+        id,
+        ids.flatMap((topicId) => names.get(topicId) ?? []),
+      ]),
+    ) as Record<ItemId, string[]>;
+  }, [topicList, topicState.topics, topicsOn]);
+  const topicFilter = {
+    enabled: ai.useTopics,
+    onEnable: () => overrideSettings({ ai: { useTopics: true } }),
+    topics: topicList.map(({ id, name }) => ({
+      id,
+      name,
+      count: allFeedStories.filter((s) => topicState.topics[s.id]?.includes(id)).length,
+    })),
+    selected: [...topicFilterIds],
+    onChange: (ids: string[]) => overrideSettings({ ai: { topicFilter: ids } }),
+    status: topicState.status,
+    error: topicState.error,
+    onRetry: topicState.retry,
+    onManage: () => client.openOptionsPage(),
+  };
+
+  const feedPage = useMemo<FeedPage | undefined>(() => {
+    if (!loadedFeed) return undefined;
+    const stories = allFeedStories.filter(
+      (s) => !isOutsideTopics(topicState.topics[s.id], topicFilterIds),
+    );
+    return localList ? { ref: loadedFeed.ref, stories } : { ...loadedFeed, stories };
+  }, [allFeedStories, loadedFeed, localList, topicFilterIds, topicState.topics]);
 
   const handleBulkCache = useCallback(() => {
     void cacheStories(parsed.thread ? [parsed.thread.story] : (feedPage?.stories ?? []));
@@ -916,7 +981,44 @@ export function App({
 
   const handleVisibleStoriesChange = useCallback((stories: Story[]) => {
     visibleStoriesRef.current = stories;
+    if (splitStoryIdRef.current === null) return;
+    // Pages loaded from the split view go to the end, so the list never jumps while reading.
+    setSplitQueue((prev) => {
+      const queued = new Set(prev.map((s) => s.id));
+      const added = stories.filter((s) => !queued.has(s.id));
+      return added.length > 0 ? [...prev, ...added] : prev;
+    });
   }, []);
+
+  /** The queue without stories that turned out to be off-topic after they were added. */
+  const visibleQueue = useMemo(
+    () =>
+      splitQueue.filter(
+        (s) => s.id === splitStory?.id || !isOutsideTopics(topicState.topics[s.id], topicFilterIds),
+      ),
+    [splitQueue, splitStory, topicFilterIds, topicState.topics],
+  );
+  /** Queue length before the last page came in, to tell when filters left nothing of it. */
+  const [queueBeforeLoad, setQueueBeforeLoad] = useState<number | null>(null);
+  /** "Next" on the last story: open the first new one as soon as it is in the list. */
+  const advanceFromRef = useRef<ItemId | null>(null);
+  const { loadNext } = feedPages;
+  const handleLoadMoreInSplit = useCallback(async () => {
+    setQueueBeforeLoad(null);
+    const before = visibleQueue.length;
+    await loadNext();
+    // The feed behind the split view filters the new page first, then reports what is left.
+    await new Promise((resolve) => setTimeout(resolve, QUEUE_SETTLE_MS));
+    setQueueBeforeLoad(before);
+  }, [loadNext, visibleQueue.length]);
+  useEffect(() => {
+    const from = advanceFromRef.current;
+    if (from === null) return;
+    const next = visibleQueue[visibleQueue.findIndex((s) => s.id === from) + 1];
+    if (!next) return;
+    advanceFromRef.current = null;
+    if (splitStoryIdRef.current === from) handleOpenSplitFromFeed(next);
+  }, [handleOpenSplitFromFeed, visibleQueue]);
 
   const handleToggleFeedRail = useCallback(
     (open: boolean) => {
@@ -1436,6 +1538,8 @@ export function App({
             onToggleSave={handleToggleSave}
             onTogglePin={handleTogglePin}
             onHide={handleHide}
+            storyTopics={storyTopicNames}
+            topicFilter={aiConfigured ? topicFilter : undefined}
             onVisibleStoriesChange={handleVisibleStoriesChange}
           />
         ) : parsed.thread ? (
@@ -1457,7 +1561,9 @@ export function App({
 
       {splitStory
         ? (() => {
-            const queue = splitQueue;
+            const queue = visibleQueue;
+            const canLoadMore = !localList && feedPages.status !== 'end';
+            const loadingMore = feedPages.status === 'loading';
             const currentIdx = queue.findIndex((s) => s.id === splitStory.id);
             const prevStory = currentIdx > 0 ? queue[currentIdx - 1] : undefined;
             const nextStory =
@@ -1481,9 +1587,18 @@ export function App({
                   onBackToFeed={closeFeedSplit}
                   onClose={closeFeedSplit}
                   onPrevStory={prevStory ? () => handleOpenSplitFromFeed(prevStory) : undefined}
-                  onNextStory={nextStory ? () => handleOpenSplitFromFeed(nextStory) : undefined}
+                  onNextStory={
+                    nextStory
+                      ? () => handleOpenSplitFromFeed(nextStory)
+                      : canLoadMore
+                        ? () => {
+                            advanceFromRef.current = splitStory.id;
+                            void handleLoadMoreInSplit();
+                          }
+                        : undefined
+                  }
                   hasPrevStory={Boolean(prevStory)}
-                  hasNextStory={Boolean(nextStory)}
+                  hasNextStory={Boolean(nextStory) || (canLoadMore && !loadingMore)}
                   storyPositionLabel={
                     currentIdx >= 0 ? `${currentIdx + 1} / ${queue.length}` : undefined
                   }
@@ -1500,6 +1615,22 @@ export function App({
                   railShowScores={effective.settings.layout.scores !== 'hidden'}
                   railShowRank={effective.settings.layout.showRank}
                   railShowCommentCount={effective.settings.layout.showCommentCount}
+                  storyTopics={storyTopicNames}
+                  railPager={
+                    localList
+                      ? undefined
+                      : {
+                          status: feedPages.status,
+                          note:
+                            feedPages.status === 'idle' && queueBeforeLoad === queue.length
+                              ? COPY.split.nothingNewLoaded
+                              : undefined,
+                          onLoadMore: () => {
+                            advanceFromRef.current = null;
+                            void handleLoadMoreInSplit();
+                          },
+                        }
+                  }
                   title={splitStory.title}
                   titleHref={`https://news.ycombinator.com/item?id=${splitStory.id}`}
                 >

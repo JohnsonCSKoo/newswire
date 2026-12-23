@@ -2,13 +2,13 @@
 
 The shared surface between modules. The TypeScript is the source of truth; this file explains intent and rules.
 
-| File                   | What                                                                                                                                        |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/core/types.ts`    | Pure data types (no functions, no DOM, no `chrome.*`). Everything is `structuredClone`/JSON safe.                                           |
-| `src/core/adapters.ts` | `Clock`, `IdGenerator`, `StorageAdapter`, `NetAdapter`, `PlatformAdapter`, `SearchBackend`, `Services`.                                     |
-| `src/core/services.ts` | Interfaces the feature modules implement for each other: `HnParser`, `HnApi`, `ArticlePipeline`, `Summarizer`, `JobHandler`, `JobRegistry`. |
-| `src/core/messages.ts` | Typed runtime-message catalogue (requests and events) between content script, background, offscreen, side panel, options.                   |
-| `src/core/testing/*`   | In-memory fakes: `createTestServices()` returns a fresh `{clock, ids, storage, net, platform}`. Plus `readFixture()`.                       |
+| File                   | What                                                                                                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/core/types.ts`    | Pure data types (no functions, no DOM, no `chrome.*`). Everything is `structuredClone`/JSON safe.                                                            |
+| `src/core/adapters.ts` | `Clock`, `IdGenerator`, `StorageAdapter`, `NetAdapter`, `PlatformAdapter`, `SearchBackend`, `Services`.                                                      |
+| `src/core/services.ts` | Interfaces the feature modules implement for each other: `HnParser`, `HnApi`, `ArticlePipeline`, `Summarizer`, `TextGenerator`, `JobHandler`, `JobRegistry`. |
+| `src/core/messages.ts` | Typed runtime-message catalogue (requests and events) between content script, background, offscreen, side panel, options.                                    |
+| `src/core/testing/*`   | In-memory fakes: `createTestServices()` returns a fresh `{clock, ids, storage, net, platform}`. Plus `readFixture()`.                                        |
 
 Import with the aliases `@core/*`, `@features/*`, `@ui/*` (configured in `wxt.config.ts`, `vitest.config.ts`).
 

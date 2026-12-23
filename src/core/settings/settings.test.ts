@@ -31,6 +31,7 @@ import {
   exportSettings,
   getBuiltinPreset,
   getSettingMeta,
+  getSettingsByGroup,
   importPreset,
   importSettings,
   migrateSettings,
@@ -252,6 +253,20 @@ describe('resolution and CSS variable mapping', () => {
     expect(cssVars({ appearance: ruled })['--nw-row-py']).toBe('13px');
     expect(cssVars({ appearance: { ...ruled, density: 'compact' } })['--nw-row-py']).toBe('6px');
     expect(cssVars({ appearance: { ...ruled, lineHeight: 1.4 } })['--nw-lh-comment']).toBe('1.4');
+  });
+
+  it('offers every thread layout and resolves the chosen one over the preset', () => {
+    const shown = getSettingsByGroup('layout').map((m) => m.key);
+    expect(shown).toContain('layout.threadView');
+    expect(shown).toContain('layout.commentActions');
+    expect(resolveSettings(defaultSettings(1)).layout.threadView).toBe('tree');
+    for (const threadView of ['tree', 'blocks', 'cards', 'flat'] as const) {
+      const settings = { ...defaultSettings(1), overrides: { layout: { threadView } } };
+      expect(validateSettings(settings).ok).toBe(true);
+      expect(resolveEffective(settings, 'light').preset.settings.layout?.threadView).toBe(
+        threadView,
+      );
+    }
   });
 
   it('reports the default preset when the stored one no longer exists', () => {

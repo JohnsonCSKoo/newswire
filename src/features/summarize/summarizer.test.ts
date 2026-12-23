@@ -7,6 +7,7 @@ import {
   SummarizeError,
   createSummarizeJobHandler,
   createSummarizer,
+  createTextGenerator,
   resolveThreadDetailMode,
 } from './index';
 
@@ -584,5 +585,43 @@ describe('createSummarizer', () => {
         heartbeat,
       }),
     ).rejects.toBeInstanceOf(SummarizeError);
+  });
+});
+
+describe('createTextGenerator', () => {
+  const ask = { systemPrompt: 'Sort.', userPrompt: '1. Title', expectJson: true };
+
+  it('needs a provider, a key and access before it sends anything', async () => {
+    const services = createTestServices();
+    await expect(createTextGenerator(services).generate(ask)).rejects.toMatchObject({
+      code: 'disabled',
+    });
+    await expect(
+      createTextGenerator(services, { aiSettings: { provider: 'openai' } }).generate(ask),
+    ).rejects.toMatchObject({ code: expect.stringMatching(/^missing-/) as string });
+  });
+
+  it("uses Chrome's Prompt API rather than its summarizer", async () => {
+    const services = createTestServices();
+    const prompt = vi.fn(async () => '{"1": []}');
+    const create = vi.fn(async () => ({ prompt }));
+    const generator = createTextGenerator(services, {
+      aiSettings: { provider: 'chrome-builtin' },
+      getChromeAiGlobal: () => ({
+        LanguageModel: { availability: async () => 'available', create },
+      }),
+    });
+    expect(await generator.generate(ask)).toBe('{"1": []}');
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ initialPrompts: [{ role: 'system', content: 'Sort.' }] }),
+    );
+  });
+
+  it('explains when the built-in model is missing', async () => {
+    const generator = createTextGenerator(createTestServices(), {
+      aiSettings: { provider: 'chrome-builtin' },
+      getChromeAiGlobal: () => ({}),
+    });
+    await expect(generator.generate(ask)).rejects.toThrow('Pick another provider');
   });
 });

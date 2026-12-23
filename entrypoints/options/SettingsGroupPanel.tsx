@@ -20,6 +20,15 @@ export interface SettingsGroupPanelProps {
 }
 
 const ALL_GROUPS_ID = 'all';
+/** Edited in their own tab, with a better control than the generic one. */
+const OWN_PANEL_KEYS: ReadonlySet<string> = new Set([
+  'keyboard.keymap',
+  'ai.models',
+  'ai.topicsOff',
+  'ai.customTopics',
+  'ai.topicFilter',
+  'advanced.customCss',
+]);
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -260,10 +269,7 @@ export function SettingsGroupPanel({ settings, onUpdateField }: SettingsGroupPan
       </div>
 
       {visibleGroups.map((group) => {
-        const items = getSettingsByGroup(group.id).filter(
-          (m) =>
-            m.key !== 'keyboard.keymap' && m.key !== 'ai.models' && m.key !== 'advanced.customCss',
-        );
+        const items = getSettingsByGroup(group.id).filter((m) => !OWN_PANEL_KEYS.has(m.key));
         if (items.length === 0) return null;
         const groupValues = effective[group.id] as unknown as Record<string, unknown>;
 

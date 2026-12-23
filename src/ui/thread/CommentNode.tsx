@@ -15,6 +15,8 @@ import { formatThreadRelativeTime, snippetFromHtml } from './utils';
 
 export interface CommentNodeProps {
   comment: Comment;
+  /** Immediate parent's username (or "[deleted]"), shown as a jump link in flat layout. */
+  parentAuthor?: string;
   /** Ancestor IDs from depth 0 down to this comment's own ID. */
   railIds: readonly ItemId[];
   collapsed: boolean;
@@ -61,6 +63,7 @@ export interface CommentNodeProps {
 
 export function CommentNode({
   comment,
+  parentAuthor,
   railIds,
   collapsed,
   hiddenDescendantCount,
@@ -188,6 +191,18 @@ export function CommentNode({
               <span class="nw-comment__author">{comment.by ?? '[deleted]'}</span>
               {comment.op && showOpBadge ? <Tag tone="accent">OP</Tag> : null}
               {isNew && showNewBadge ? <Tag tone="accent">New</Tag> : null}
+              {comment.depth > 0 && parentAuthor && onJumpToParent ? (
+                <button
+                  type="button"
+                  class="nw-comment__reply-to"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onJumpToParent(comment);
+                  }}
+                >
+                  Replying to {parentAuthor}
+                </button>
+              ) : null}
               <span>{relativeTime}</span>
               {showChildCount ? (
                 <span>
@@ -250,6 +265,19 @@ export function CommentNode({
                 <span>
                   · {comment.descendantCount} {comment.descendantCount === 1 ? 'reply' : 'replies'}
                 </span>
+              ) : null}
+
+              {comment.depth > 0 && parentAuthor && onJumpToParent ? (
+                <button
+                  type="button"
+                  class="nw-comment__reply-to"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onJumpToParent(comment);
+                  }}
+                >
+                  Replying to {parentAuthor}
+                </button>
               ) : null}
             </header>
 

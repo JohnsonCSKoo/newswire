@@ -20,7 +20,7 @@ import {
   validateCustomCss,
   validateSettings,
 } from '@core/settings';
-import type { Preset, Secrets, Settings, SettingsGroupId } from '@core/types';
+import type { Preset, Secrets, Settings, SettingsGroupId, ThreadLayout } from '@core/types';
 import {
   Brand,
   Button,
@@ -41,7 +41,7 @@ import { AiPanel } from './AiPanel';
 import { FiltersListsPanel, KeyboardPanel } from './FiltersKeyboardPanel';
 import { OfflineCachePanel } from './OfflineCachePanel';
 import { PermissionsBackupPanel } from './PermissionsBackupPanel';
-import { PresetPreview } from './PresetPreview';
+import { PresetPreview, type PreviewTab } from './PresetPreview';
 import { SettingsGroupPanel } from './SettingsGroupPanel';
 import type { OptionsBridge } from './storage-bridge';
 
@@ -64,6 +64,288 @@ const NAV_ITEMS: ReadonlyArray<{ id: OptionsTabId; label: string }> = [
   { id: 'keyboard', label: 'Keyboard' },
   { id: 'permissions', label: 'Permissions & Backup' },
 ];
+
+const THREAD_LAYOUT_OPTIONS: ReadonlyArray<{
+  value: ThreadLayout;
+  label: string;
+  description: string;
+}> = [
+  {
+    value: 'tree',
+    label: 'Lines',
+    description: 'Open rows joined by vertical depth rails.',
+  },
+  {
+    value: 'blocks',
+    label: 'Blocks',
+    description: 'Each comment in its own bordered box.',
+  },
+  {
+    value: 'cards',
+    label: 'Cards',
+    description: 'One card per top-level thread, rails inside.',
+  },
+  {
+    value: 'flat',
+    label: 'Flat',
+    description: 'Full width with dividers and parent links.',
+  },
+];
+
+function ThreadLayoutSchematic({ layout }: { layout: ThreadLayout }) {
+  if (layout === 'tree') {
+    return (
+      <svg
+        class="nw-layout-schematic__svg"
+        viewBox="0 0 148 76"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <rect x="10" y="8" width="2" height="44" fill="var(--nw-depth-0)" />
+        <rect x="18" y="9" width="34" height="3.5" rx="1" fill="var(--nw-text)" opacity="0.72" />
+        <rect
+          x="18"
+          y="15.5"
+          width="114"
+          height="3"
+          rx="1"
+          fill="var(--nw-text-muted)"
+          opacity="0.45"
+        />
+
+        <rect x="20" y="23" width="2" height="29" fill="var(--nw-depth-1)" />
+        <rect x="28" y="24" width="28" height="3.5" rx="1" fill="var(--nw-text)" opacity="0.72" />
+        <rect
+          x="28"
+          y="30.5"
+          width="96"
+          height="3"
+          rx="1"
+          fill="var(--nw-text-muted)"
+          opacity="0.45"
+        />
+
+        <rect x="30" y="38" width="2" height="14" fill="var(--nw-depth-2)" />
+        <rect x="38" y="39" width="24" height="3.5" rx="1" fill="var(--nw-text)" opacity="0.72" />
+        <rect
+          x="38"
+          y="45.5"
+          width="82"
+          height="3"
+          rx="1"
+          fill="var(--nw-text-muted)"
+          opacity="0.45"
+        />
+
+        <line x1="8" y1="57" x2="140" y2="57" stroke="var(--nw-border)" stroke-width="1" />
+        <rect x="10" y="61" width="2" height="9" fill="var(--nw-depth-0)" />
+        <rect x="18" y="63.5" width="76" height="3.5" rx="1" fill="var(--nw-text)" opacity="0.65" />
+      </svg>
+    );
+  }
+
+  if (layout === 'blocks') {
+    return (
+      <svg
+        class="nw-layout-schematic__svg"
+        viewBox="0 0 148 76"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <rect x="9" y="7" width="2" height="47" fill="var(--nw-depth-0)" />
+        <rect
+          x="16"
+          y="7"
+          width="124"
+          height="14"
+          rx="2"
+          fill="var(--nw-surface)"
+          stroke="var(--nw-border)"
+          stroke-width="1"
+        />
+        <rect x="21" y="10.5" width="32" height="3" rx="1" fill="var(--nw-text)" opacity="0.72" />
+        <rect
+          x="21"
+          y="15.5"
+          width="98"
+          height="2.5"
+          rx="1"
+          fill="var(--nw-text-muted)"
+          opacity="0.45"
+        />
+
+        <rect x="19" y="25" width="2" height="29" fill="var(--nw-depth-1)" />
+        <rect
+          x="26"
+          y="25"
+          width="114"
+          height="14"
+          rx="2"
+          fill="var(--nw-surface)"
+          stroke="var(--nw-border)"
+          stroke-width="1"
+        />
+        <rect x="31" y="28.5" width="28" height="3" rx="1" fill="var(--nw-text)" opacity="0.72" />
+        <rect
+          x="31"
+          y="33.5"
+          width="84"
+          height="2.5"
+          rx="1"
+          fill="var(--nw-text-muted)"
+          opacity="0.45"
+        />
+
+        <rect x="29" y="43" width="2" height="11" fill="var(--nw-depth-2)" />
+        <rect
+          x="36"
+          y="43"
+          width="104"
+          height="11"
+          rx="2"
+          fill="var(--nw-surface)"
+          stroke="var(--nw-border)"
+          stroke-width="1"
+        />
+        <rect
+          x="41"
+          y="47"
+          width="68"
+          height="2.5"
+          rx="1"
+          fill="var(--nw-text-muted)"
+          opacity="0.55"
+        />
+
+        <rect x="9" y="59" width="2" height="11" fill="var(--nw-depth-0)" />
+        <rect
+          x="16"
+          y="59"
+          width="124"
+          height="11"
+          rx="2"
+          fill="var(--nw-surface)"
+          stroke="var(--nw-border)"
+          stroke-width="1"
+        />
+        <rect x="21" y="63" width="62" height="2.5" rx="1" fill="var(--nw-text)" opacity="0.65" />
+      </svg>
+    );
+  }
+
+  if (layout === 'cards') {
+    return (
+      <svg
+        class="nw-layout-schematic__svg"
+        viewBox="0 0 148 76"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <rect
+          x="8"
+          y="6"
+          width="132"
+          height="47"
+          rx="3"
+          fill="var(--nw-surface)"
+          stroke="var(--nw-border)"
+          stroke-width="1"
+        />
+        <rect x="15" y="12" width="2" height="35" fill="var(--nw-depth-0)" />
+        <rect x="22" y="13" width="32" height="3" rx="1" fill="var(--nw-text)" opacity="0.72" />
+        <rect
+          x="22"
+          y="18.5"
+          width="104"
+          height="2.5"
+          rx="1"
+          fill="var(--nw-text-muted)"
+          opacity="0.45"
+        />
+
+        <rect x="24" y="25" width="2" height="22" fill="var(--nw-depth-1)" />
+        <rect x="31" y="26" width="28" height="3" rx="1" fill="var(--nw-text)" opacity="0.72" />
+        <rect
+          x="31"
+          y="31.5"
+          width="88"
+          height="2.5"
+          rx="1"
+          fill="var(--nw-text-muted)"
+          opacity="0.45"
+        />
+
+        <rect x="33" y="38" width="2" height="9" fill="var(--nw-depth-2)" />
+        <rect
+          x="40"
+          y="40.5"
+          width="72"
+          height="2.5"
+          rx="1"
+          fill="var(--nw-text-muted)"
+          opacity="0.5"
+        />
+
+        <rect
+          x="8"
+          y="58"
+          width="132"
+          height="13"
+          rx="3"
+          fill="var(--nw-surface)"
+          stroke="var(--nw-border)"
+          stroke-width="1"
+        />
+        <rect x="15" y="61.5" width="2" height="6" fill="var(--nw-depth-0)" />
+        <rect x="22" y="63" width="74" height="3" rx="1" fill="var(--nw-text)" opacity="0.65" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg class="nw-layout-schematic__svg" viewBox="0 0 148 76" aria-hidden="true" focusable="false">
+      <rect x="10" y="9" width="32" height="3.5" rx="1" fill="var(--nw-text)" opacity="0.72" />
+      <rect
+        x="10"
+        y="15.5"
+        width="124"
+        height="3"
+        rx="1"
+        fill="var(--nw-text-muted)"
+        opacity="0.45"
+      />
+
+      <line x1="10" y1="23.5" x2="138" y2="23.5" stroke="var(--nw-border)" stroke-width="1" />
+      <rect x="10" y="28" width="28" height="3.5" rx="1" fill="var(--nw-text)" opacity="0.72" />
+      <rect x="43" y="28.5" width="30" height="2.5" rx="1" fill="var(--nw-link)" opacity="0.85" />
+      <rect
+        x="10"
+        y="34.5"
+        width="128"
+        height="3"
+        rx="1"
+        fill="var(--nw-text-muted)"
+        opacity="0.45"
+      />
+
+      <line x1="10" y1="42.5" x2="138" y2="42.5" stroke="var(--nw-border)" stroke-width="1" />
+      <rect x="10" y="47" width="24" height="3.5" rx="1" fill="var(--nw-text)" opacity="0.72" />
+      <rect x="39" y="47.5" width="28" height="2.5" rx="1" fill="var(--nw-link)" opacity="0.85" />
+      <rect
+        x="10"
+        y="53.5"
+        width="116"
+        height="3"
+        rx="1"
+        fill="var(--nw-text-muted)"
+        opacity="0.45"
+      />
+
+      <line x1="10" y1="61.5" x2="138" y2="61.5" stroke="var(--nw-border)" stroke-width="1" />
+      <rect x="10" y="66" width="68" height="3.5" rx="1" fill="var(--nw-text)" opacity="0.65" />
+    </svg>
+  );
+}
 
 export function isOptionsTab(id: string): id is OptionsTabId {
   return NAV_ITEMS.some((item) => item.id === id);
@@ -94,6 +376,7 @@ function makeUniquePresetId(baseId: string, existing: readonly Preset[]): string
 
 export function OptionsApp({ bridge, initialTab = 'presets' }: OptionsAppProps) {
   const [activeTab, setActiveTab] = useState<OptionsTabId>(initialTab);
+  const [previewTab, setPreviewTab] = useState<PreviewTab>('feed');
   const [settings, setSettings] = useState<Settings>(() => defaultSettings(Date.now()));
   const [secrets, setSecrets] = useState<Secrets>({ apiKeys: {} });
   const [loaded, setLoaded] = useState(false);
@@ -617,6 +900,114 @@ export function OptionsApp({ bridge, initialTab = 'presets' }: OptionsAppProps) 
                   )}
                 </section>
 
+                {/* Thread Layout */}
+                <section class="nw-setting-group" aria-label="Thread layout">
+                  <div class="nw-setting-group__head">Thread layout</div>
+                  <div class="nw-setting-row nw-setting-row--stacked">
+                    <div class="nw-thread-layout-grid" role="radiogroup" aria-label="Thread layout">
+                      {THREAD_LAYOUT_OPTIONS.map((option, idx) => {
+                        const selected = eff.layout.threadView === option.value;
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected ? 'true' : 'false'}
+                            tabIndex={selected ? 0 : -1}
+                            class={`nw-thread-layout-option${
+                              selected ? ' nw-thread-layout-option--active' : ''
+                            }`}
+                            data-testid={`thread-layout-${option.value}`}
+                            onClick={() => {
+                              handleUpdateField('layout', 'threadView', option.value);
+                              setPreviewTab('thread');
+                            }}
+                            onKeyDown={(e) => {
+                              const step =
+                                e.key === 'ArrowRight' || e.key === 'ArrowDown'
+                                  ? 1
+                                  : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+                                    ? -1
+                                    : 0;
+                              if (!step) return;
+                              e.preventDefault();
+                              const nextIdx =
+                                (idx + step + THREAD_LAYOUT_OPTIONS.length) %
+                                THREAD_LAYOUT_OPTIONS.length;
+                              const nextOpt = THREAD_LAYOUT_OPTIONS[nextIdx]!;
+                              handleUpdateField('layout', 'threadView', nextOpt.value);
+                              setPreviewTab('thread');
+                              const nextBtn =
+                                e.currentTarget.parentElement?.querySelector<HTMLButtonElement>(
+                                  `[data-testid="thread-layout-${nextOpt.value}"]`,
+                                );
+                              nextBtn?.focus();
+                            }}
+                          >
+                            <div class="nw-layout-schematic">
+                              <ThreadLayoutSchematic layout={option.value} />
+                            </div>
+                            <div class="nw-thread-layout-option__head">
+                              <span class="nw-thread-layout-option__name">{option.label}</span>
+                              {selected ? <Tag tone="accent">Active</Tag> : null}
+                            </div>
+                            <span class="nw-thread-layout-option__desc">{option.description}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div class="nw-setting-row">
+                    <div class="nw-setting-info">
+                      <span class="nw-setting-label">Depth rail style</span>
+                      <span class="nw-setting-hint">Vertical lines beside nested comments.</span>
+                    </div>
+                    <Select
+                      aria-label="Depth rail style"
+                      value={eff.layout.threadLineStyle}
+                      options={[
+                        { value: 'none', label: 'None' },
+                        { value: 'mono', label: 'Monochrome' },
+                        { value: 'color', label: 'Color palette' },
+                        { value: 'pattern', label: 'Patterned (E-ink / accessible)' },
+                      ]}
+                      onChange={(v) => {
+                        handleUpdateField('layout', 'threadLineStyle', v);
+                        setPreviewTab('thread');
+                      }}
+                    />
+                  </div>
+                  <div class="nw-setting-row">
+                    <div class="nw-setting-info">
+                      <span class="nw-setting-label">Comment actions</span>
+                      <span class="nw-setting-hint">
+                        Show Upvote, Reply and Collapse always or on hover.
+                      </span>
+                    </div>
+                    <div class="nw-pill-group" role="group" aria-label="Comment actions">
+                      {(
+                        [
+                          { value: 'always', label: 'Always' },
+                          { value: 'hover', label: 'On hover' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          class="nw-pill"
+                          aria-pressed={eff.layout.commentActions === opt.value ? 'true' : 'false'}
+                          onClick={() => {
+                            handleUpdateField('layout', 'commentActions', opt.value);
+                            setPreviewTab('thread');
+                          }}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </section>
+
                 {/* Appearance Overrides */}
                 <section class="nw-setting-group" aria-label="Appearance overrides">
                   <div class="nw-setting-group__head">Appearance overrides</div>
@@ -863,6 +1254,8 @@ export function OptionsApp({ bridge, initialTab = 'presets' }: OptionsAppProps) 
           <PresetPreview
             scheme={scheme}
             settings={settings}
+            tab={previewTab}
+            onTabChange={setPreviewTab}
             draftCustomCss={eff.advanced.customCssEnabled && cssErrors.length === 0 ? cssDraft : ''}
           />
         ) : null}

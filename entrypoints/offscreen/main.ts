@@ -36,7 +36,12 @@ import {
   type JobPump,
 } from '@features/offline';
 import { createArticlePipeline } from '@features/reader';
-import { createSummarizeJobHandler, createSummarizer } from '@features/summarize';
+import {
+  createSummarizeJobHandler,
+  createSummarizer,
+  createTextGenerator,
+} from '@features/summarize';
+import { createTopicClassifier, type TopicClassifier } from '@features/topics';
 import {
   createExtensionServices,
   isOffscreenEnvelope,
@@ -48,6 +53,7 @@ interface OffscreenRuntime {
   api: HnApi;
   articles: ArticlePipeline;
   summarizer: Summarizer;
+  topics: TopicClassifier;
   search: SearchBackend;
   registry: JobRegistry;
   pump: JobPump;
@@ -70,6 +76,12 @@ async function initRuntime(): Promise<OffscreenRuntime> {
   const api = createHnApi(services.net, services.clock);
   const articles = createArticlePipeline(services);
   const summarizer = createSummarizer(services);
+  const topics = createTopicClassifier(
+    services,
+    createTextGenerator(services),
+    async () =>
+      resolveSettings((await services.storage.settings.get()) ?? defaultSettings()).ai.customTopics,
+  );
   const search = createMiniSearchBackend();
   const registry = createJobRegistry();
 
@@ -85,7 +97,7 @@ async function initRuntime(): Promise<OffscreenRuntime> {
   const pump = createJobPump(services, registry);
   pump.start();
 
-  return { services, api, articles, summarizer, search, registry, pump };
+  return { services, api, articles, summarizer, topics, search, registry, pump };
 }
 
 function getRuntime(): Promise<OffscreenRuntime> {
@@ -322,6 +334,12 @@ async function dispatchOffscreenRequest(type: string, payload: unknown): Promise
         kind: req.kind,
       });
       return (cached ?? null) satisfies RequestMap['summary.cached']['res'];
+    }
+
+    case 'topics.get': {
+      const req = payload as RequestMap['topics.get']['req'];
+      const topics = await rt.topics.getTopics(req.stories, { cachedOnly: req.cachedOnly });
+      return { topics } satisfies RequestMap['topics.get']['res'];
     }
 
     case 'feed.prefetch': {

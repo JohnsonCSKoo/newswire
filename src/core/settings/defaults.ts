@@ -212,6 +212,7 @@ export const DEFAULT_SETTINGS_VALUES: Readonly<SettingsValues> = {
   layout: {
     feedStyle: 'list',
     threadView: 'tree',
+    commentActions: 'always',
     thumbnails: 'off',
     thumbnailSide: 'right',
     showFavicons: true,
@@ -342,6 +343,10 @@ export const DEFAULT_SETTINGS_VALUES: Readonly<SettingsValues> = {
     includeAuthorNames: false,
     maxCommentsInPrompt: 120,
     cacheSummaries: true,
+    useTopics: false,
+    topicsOff: [],
+    customTopics: [],
+    topicFilter: [],
   },
   keyboard: {
     enabled: true,

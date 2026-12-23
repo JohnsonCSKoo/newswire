@@ -161,6 +161,8 @@ export function applyPresetToRoot(
     'data-cues': appearance?.nonColorCues,
     'data-dividers': layout?.rowDividers,
     'data-rails': layout?.threadLineStyle,
+    'data-thread-view': layout?.threadView,
+    'data-comment-actions': layout?.commentActions,
     'data-new-style': threads?.newHighlightStyle,
     'data-code': threads?.codeBlocks,
     'data-justify': reading?.readerJustify,

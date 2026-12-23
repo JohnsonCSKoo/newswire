@@ -10,11 +10,12 @@ Project site: https://johnsoncskoo.github.io/newswire/
 
 - **Split view and inline reading**: Read linked articles beside their comment threads with the story list docked alongside, open in Chrome split view with the HN tab showing only comments, or expand stories inline inside the feed.
 - **Eight built-in presets**: Dense Grid (default), Classic+, Field Atlas, Star Atlas, Ruled Inlay, Factory Catalog, High-contrast / E-ink, and Focus, each in light and dark. Switch from the toolbar, preview in the setup dialog, or duplicate any preset in settings.
-- **Comment thread controls**: Remembered branch collapses, new-since-last-visit markers, filters for New or OP comments, in-thread search, and top-level jump buttons.
+- **Comment thread controls**: Four thread layouts (lines, blocks, cards, flat), remembered branch collapses, new-since-last-visit markers, filters for New or OP comments, in-thread search, and top-level jump buttons.
 - **Offline cache**: Cache the front page (threads and extracted articles) in one click and read without a connection.
 - **Keyboard navigation and command palette**: Move with `j` and `k`, open split view with `v`, open reader view with `r`, and open the command palette with `Ctrl+K` / `Cmd+K`.
 - **Filters, saved stories, and backup**: Filter by keywords, domains, and users; keep a Saved list; export and import settings.
 - **Optional summaries**: Off by default. Summarize articles or threads using Chrome's built-in on-device model, a local Ollama instance, or your own API key.
+- **Optional story topics**: Off by default. The same AI provider tags feed stories with topics (AI, Security, Space and 15 more, plus your own), and you choose which ones to see.
 - **Classic HN toggle**: Return to the unmodified Hacker News page at any time from the top bar.
 
 ![Newswire Dense Grid front page](site/assets/shots/feed-dense-grid.png)
@@ -60,6 +61,7 @@ npm run lint       # Run ESLint and Prettier checks
 - **Required hosts**: `news.ycombinator.com`, `hn.algolia.com`, and `hacker-news.firebaseio.com` to render Hacker News feeds and threads.
 - **Optional site access**: Reading or caching linked articles inside Hacker News requires an optional site-access permission that Chrome requests on first use.
 - **Optional summaries**: Summaries are off by default. If you choose a cloud summary provider, only the text being summarised is sent to that provider (its host permission is requested when configured).
+- **Optional story topics**: Topics are off by default. While they are on, story titles and site names from the feeds you open are sent to the AI provider you chose.
 
 - **Privacy policy**: https://johnsoncskoo.github.io/newswire/privacy.html
 
@@ -70,5 +72,7 @@ Newswire is free. If you find it useful, you can [support it on Ko-fi](https://k
 ## Licence
 
 BSD 3-Clause Licence. Copyright Johnson Khoo.
+
+The built-in topic list comes from [Harmonic for Hacker News](https://github.com/SimonHalvdansson/Harmonic-HN) (Apache License 2.0).
 
 Newswire is an independent project and is not affiliated with Y Combinator or Hacker News.

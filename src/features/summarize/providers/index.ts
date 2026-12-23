@@ -24,6 +24,7 @@ export {
 } from './types';
 export {
   createChromeAiProvider,
+  createChromePromptProvider,
   type ChromeAiGlobalLike,
   type ChromeBuiltinSummarizerApi,
   type ChromeSummarizerCreateOptions,

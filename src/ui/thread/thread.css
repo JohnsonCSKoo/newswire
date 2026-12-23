@@ -222,12 +222,15 @@
   .nw-comment-list {
     display: flex;
     flex-direction: column;
+    min-width: 0;
   }
 
   .nw-comment {
     position: relative;
     display: flex;
     align-items: stretch;
+    min-width: 0;
+    max-width: 100%;
     border-radius: var(--nw-r-xs);
     content-visibility: auto;
     contain-intrinsic-size: auto 96px;
@@ -418,6 +421,32 @@
     display: inline;
   }
 
+  /* Parent jump link shown only in flat thread layout. */
+  .nw-comment__reply-to {
+    display: none;
+    appearance: none;
+    border: none;
+    background: transparent;
+    padding: 1px 4px;
+    border-radius: var(--nw-r-xs);
+    font-family: var(--nw-font-ui);
+    font-size: var(--nw-text-xs);
+    color: var(--nw-link);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .nw-comment__reply-to:hover {
+    background: var(--nw-surface-raised);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .nw-comment__reply-to:focus-visible {
+    outline: var(--nw-focus-w) solid var(--nw-focus);
+    outline-offset: var(--nw-focus-offset);
+  }
+
   .nw-comment__body {
     max-width: var(--nw-measure);
     font-family: var(--nw-font-comment);
@@ -494,10 +523,20 @@
     padding: 2px 4px;
     border-radius: var(--nw-r-xs);
     cursor: pointer;
+    transition:
+      opacity var(--nw-m-in) var(--nw-ease),
+      background var(--nw-m-out) var(--nw-ease),
+      color var(--nw-m-out) var(--nw-ease);
   }
 
   @media (hover: hover) and (pointer: fine) {
     .nw-comment:not(:hover, :focus-within, .nw-comment--active) .nw-comment__action--nav {
+      opacity: 0;
+    }
+
+    [data-nw-root][data-comment-actions='hover']
+      .nw-comment:not(:hover, :focus-within, .nw-comment--active, :has(.nw-reply-composer))
+      .nw-comment__action:not([aria-pressed='true'], [aria-expanded='true'], [aria-busy='true']) {
       opacity: 0;
     }
   }
@@ -523,6 +562,7 @@
     justify-content: space-between;
     gap: var(--nw-s-2);
     width: 100%;
+    min-width: 0;
     font-size: var(--nw-text-xs);
     color: var(--nw-text-muted);
   }
@@ -531,10 +571,234 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    flex: 1 1 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* =========================================================================
+     Thread Layouts (blocks | cards | flat; tree/absent uses default rules above)
+     ========================================================================= */
+
+  /* --- BLOCKS: each comment & reply is a full-bordered box indented by depth --- */
+  [data-nw-root][data-thread-view='blocks'] {
+    --nw-block-gap: max(4px, calc(var(--nw-comment-gap, 10px) * 0.5));
+  }
+
+  [data-nw-root][data-thread-view='blocks'] .nw-comment {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    outline: none;
+    margin-top: 0;
+  }
+
+  [data-nw-root][data-thread-view='blocks'] .nw-comment[data-depth='0']:not(:first-child) {
+    margin-top: var(--nw-comment-gap, 12px);
+  }
+
+  [data-nw-root][data-thread-view='blocks'] .nw-comment__inner {
+    background: var(--nw-surface);
+    border: 1px solid var(--nw-border);
+    border-radius: var(--nw-r-md);
+    padding: clamp(6px, calc(var(--nw-row-py, 10px) * 0.85), 14px) var(--nw-s-3);
+    transition:
+      background var(--nw-m-in) var(--nw-ease),
+      border-color var(--nw-m-in) var(--nw-ease);
+  }
+
+  /* Replies carry the vertical gap inside the row so ancestor rails stay continuous. */
+  [data-nw-root][data-thread-view='blocks'] .nw-comment:not([data-depth='0']) .nw-comment__inner {
+    margin-top: var(--nw-block-gap);
+  }
+
+  /* A reply's own rail starts flush with its box; ancestor rails span the full row height. */
+  [data-nw-root][data-thread-view='blocks']
+    .nw-comment:not([data-depth='0'])
+    .nw-comment__rail-btn:last-child {
+    padding-top: var(--nw-block-gap);
+  }
+
+  [data-nw-root][data-thread-view='blocks'] .nw-comment--collapsed .nw-comment__inner {
+    padding-block: var(--nw-s-1);
+  }
+
+  [data-nw-root][data-thread-view='blocks'] .nw-comment--new .nw-comment__inner {
+    background: color-mix(in srgb, var(--nw-new-color, var(--nw-accent)) 8%, var(--nw-surface));
+    border-color: color-mix(in srgb, var(--nw-new-color, var(--nw-accent)) 45%, var(--nw-border));
+  }
+
+  [data-nw-root][data-thread-view='blocks']:where([data-new-style='tint'])
+    .nw-comment--new
+    .nw-comment__inner,
+  [data-nw-root][data-thread-view='blocks']:where([data-new-style='all'])
+    .nw-comment--new
+    .nw-comment__inner {
+    background: color-mix(in srgb, var(--nw-new-color, var(--nw-accent)) 10%, var(--nw-surface));
+  }
+
+  [data-nw-root][data-thread-view='blocks']:where([data-new-style='badge'])
+    .nw-comment--new
+    .nw-comment__inner {
+    background: var(--nw-surface);
+    border-color: var(--nw-border);
+  }
+
+  [data-nw-root][data-thread-view='blocks'] .nw-comment--active .nw-comment__inner {
+    background: var(--nw-surface-raised);
+    border-color: var(--nw-border-strong);
+  }
+
+  [data-nw-root][data-thread-view='blocks'] .nw-comment--highlighted .nw-comment__inner,
+  [data-nw-root][data-thread-view='blocks'] .nw-comment--search-match .nw-comment__inner {
+    background: var(--nw-highlight);
+    border-color: var(--nw-highlight-border);
+  }
+
+  [data-nw-root][data-thread-view='blocks'] .nw-comment--search-current .nw-comment__inner {
+    background: var(--nw-highlight);
+    border-color: var(--nw-focus);
+    box-shadow: inset 0 0 0 1px var(--nw-focus);
+  }
+
+  [data-nw-root][data-thread-view='blocks'] .nw-comment--dimmed {
+    opacity: 1;
+  }
+
+  [data-nw-root][data-thread-view='blocks'] .nw-comment--dimmed .nw-comment__inner {
+    opacity: 0.58;
+  }
+
+  /* --- CARDS: one bordered card per top-level thread, replies joined with rails --- */
+  [data-nw-root][data-thread-view='cards'] .nw-comment {
+    background: var(--nw-surface);
+    border-top: 0;
+    border-bottom: 0;
+    border-inline: 1px solid var(--nw-border);
+    border-radius: 0;
+    margin-top: 0;
+    padding-inline: var(--nw-s-1);
+  }
+
+  [data-nw-root][data-thread-view='cards'] .nw-comment[data-depth='0'],
+  [data-nw-root][data-thread-view='cards'] .nw-comment:first-child {
+    border-top: 1px solid var(--nw-border);
+    border-top-left-radius: var(--nw-r-md);
+    border-top-right-radius: var(--nw-r-md);
+    padding-top: var(--nw-s-1);
+  }
+
+  [data-nw-root][data-thread-view='cards'] .nw-comment[data-depth='0']:not(:first-child) {
+    margin-top: var(--nw-comment-gap, 12px);
+  }
+
+  [data-nw-root][data-thread-view='cards'] .nw-comment:last-child,
+  [data-nw-root][data-thread-view='cards'] .nw-comment:has(+ .nw-comment[data-depth='0']) {
+    border-bottom: 1px solid var(--nw-border);
+    border-bottom-left-radius: var(--nw-r-md);
+    border-bottom-right-radius: var(--nw-r-md);
+    padding-bottom: var(--nw-s-1);
+  }
+
+  /* Rows end on fractional pixels; this covers the seam the page would show through. */
+  [data-nw-root][data-thread-view='cards']
+    .nw-comment:not(:last-child, :has(+ .nw-comment[data-depth='0'])) {
+    box-shadow: 0 1px 0 var(--nw-surface);
+  }
+
+  [data-nw-root][data-thread-view='cards'] .nw-comment--new {
+    background: color-mix(in srgb, var(--nw-new-color, var(--nw-accent)) 8%, var(--nw-surface));
+  }
+
+  [data-nw-root][data-thread-view='cards']:where([data-new-style='tint']) .nw-comment--new,
+  [data-nw-root][data-thread-view='cards']:where([data-new-style='all']) .nw-comment--new {
+    background: color-mix(in srgb, var(--nw-new-color, var(--nw-accent)) 10%, var(--nw-surface));
+  }
+
+  [data-nw-root][data-thread-view='cards']:where([data-new-style='badge']) .nw-comment--new {
+    background: var(--nw-surface);
+  }
+
+  [data-nw-root][data-thread-view='cards'] .nw-comment--active {
+    background: var(--nw-surface-raised);
+  }
+
+  [data-nw-root][data-thread-view='cards'] .nw-comment--highlighted,
+  [data-nw-root][data-thread-view='cards'] .nw-comment--search-match {
+    background: var(--nw-highlight);
+  }
+
+  [data-nw-root][data-thread-view='cards'] .nw-comment--search-current {
+    background: var(--nw-highlight);
+    outline: var(--nw-focus-w) solid var(--nw-focus);
+    outline-offset: calc(var(--nw-focus-w) * -1);
+  }
+
+  [data-nw-root][data-thread-view='cards'] .nw-comment--dimmed {
+    opacity: 1;
+  }
+
+  [data-nw-root][data-thread-view='cards'] .nw-comment--dimmed .nw-comment__inner {
+    opacity: 0.58;
+  }
+
+  /* --- FLAT: no indent, simple dividers, full reading width, parent jump buttons --- */
+  [data-nw-root][data-thread-view='flat'] .nw-comment {
+    margin-top: 0;
+    border-radius: 0;
+    border-inline: 0;
+    border-bottom: 0;
+    border-top: 1px solid var(--nw-border);
+  }
+
+  [data-nw-root][data-thread-view='flat'] .nw-comment:first-child {
+    border-top: 0;
+  }
+
+  [data-nw-root][data-thread-view='flat'] .nw-comment__rails {
+    display: none;
+  }
+
+  [data-nw-root][data-thread-view='flat'] .nw-comment__inner {
+    padding: clamp(8px, var(--nw-row-py, 10px), 16px) var(--nw-s-2);
+  }
+
+  [data-nw-root][data-thread-view='flat'] .nw-comment__reply-to {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  [data-nw-root][data-thread-view='flat'] .nw-comment--new {
+    background: color-mix(in srgb, var(--nw-new-color, var(--nw-accent)) 8%, transparent);
+    border-inline: 0;
+    border-bottom: 0;
+    border-top-color: var(--nw-border);
+  }
+
+  [data-nw-root][data-thread-view='flat']:where([data-new-style='tint']) .nw-comment--new,
+  [data-nw-root][data-thread-view='flat']:where([data-new-style='all']) .nw-comment--new {
+    background: color-mix(in srgb, var(--nw-new-color, var(--nw-accent)) 10%, transparent);
+  }
+
+  [data-nw-root][data-thread-view='flat']:where([data-new-style='badge']) .nw-comment--new {
+    background: transparent;
+  }
+
+  [data-nw-root][data-thread-view='flat'] .nw-comment--active {
+    background: var(--nw-surface-raised);
+  }
+
+  [data-nw-root][data-thread-view='flat'] .nw-comment--highlighted,
+  [data-nw-root][data-thread-view='flat'] .nw-comment--search-match {
+    background: var(--nw-highlight);
+  }
+
+  [data-nw-root][data-thread-view='flat'] .nw-comment--search-current {
+    background: var(--nw-highlight);
+    outline: var(--nw-focus-w) solid var(--nw-focus);
+    outline-offset: calc(var(--nw-focus-w) * -1);
   }
 
   /* =========================================================================
@@ -680,6 +944,15 @@
       padding-inline: var(--nw-s-2) 0;
     }
 
+    [data-nw-root][data-thread-view='blocks'] .nw-comment__inner,
+    [data-nw-root][data-thread-view='cards'] .nw-comment__inner {
+      padding-inline: var(--nw-s-2);
+    }
+
+    [data-nw-root][data-thread-view='flat'] .nw-comment__inner {
+      padding-inline: var(--nw-s-1);
+    }
+
     .nw-thread-search,
     .nw-thread-search__input-wrap {
       flex: 1 1 100%;
@@ -694,8 +967,21 @@
 
   @media (prefers-reduced-motion: reduce) {
     .nw-comment,
+    .nw-comment__inner,
+    .nw-comment__action,
     .nw-comment__rail-btn::before {
       transition: none;
     }
+  }
+
+  [data-nw-root][data-motion='reduced'] .nw-comment,
+  [data-nw-root][data-motion='off'] .nw-comment,
+  [data-nw-root][data-motion='reduced'] .nw-comment__inner,
+  [data-nw-root][data-motion='off'] .nw-comment__inner,
+  [data-nw-root][data-motion='reduced'] .nw-comment__action,
+  [data-nw-root][data-motion='off'] .nw-comment__action,
+  [data-nw-root][data-motion='reduced'] .nw-comment__rail-btn::before,
+  [data-nw-root][data-motion='off'] .nw-comment__rail-btn::before {
+    transition: none;
   }
 }

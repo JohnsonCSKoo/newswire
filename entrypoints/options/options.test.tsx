@@ -120,6 +120,22 @@ describe('OptionsApp', () => {
     expect(saved.overrides.appearance?.presetId).toBe('ruled-inlay');
   });
 
+  it('shows working sample actions in the thread preview without saving anything', async () => {
+    const bridge = createMemoryOptionsBridge();
+    const saveSpy = vi.spyOn(bridge, 'saveSettings');
+    await mount(<OptionsApp bridge={bridge} />);
+    clickButtonByText(container, 'Thread');
+    await flushMicrotasks();
+
+    const vote = () => container.querySelector('.nw-preview-thread .nw-comment__action')!;
+    expect(container.querySelector('.nw-preview-thread')?.textContent).toContain('Reply');
+    expect(vote().textContent).toBe('Upvote');
+    clickButtonByText(container, 'Upvote');
+    await flushMicrotasks();
+    expect(vote().textContent).toBe('Upvoted');
+    expect(saveSpy).not.toHaveBeenCalled();
+  });
+
   it('shows the successor as active when a retired preset id is stored', async () => {
     const settings = defaultSettings(1000);
     settings.overrides.appearance = { presetId: 'reader' };
@@ -140,6 +156,131 @@ describe('OptionsApp', () => {
     await flushMicrotasks();
     const root = container.querySelector('[data-testid="preset-preview-root"]');
     expect(root?.getAttribute('data-preset')).toBe('dense-grid');
+  });
+
+  it('shows only feed rows on the Feed tab, renders real CommentNode rows on Thread, and persists thread layout choices', async () => {
+    const bridge = createMemoryOptionsBridge();
+    await mount(<OptionsApp bridge={bridge} />);
+
+    const previewRoot = () => container.querySelector('[data-testid="preset-preview-root"]')!;
+    const threadTabBtn = () =>
+      [...container.querySelectorAll<HTMLButtonElement>('[aria-label="Preview view"] button')].find(
+        (b) => b.textContent?.trim() === 'Thread',
+      )!;
+    const feedTabBtn = () =>
+      [...container.querySelectorAll<HTMLButtonElement>('[aria-label="Preview view"] button')].find(
+        (b) => b.textContent?.trim() === 'Feed',
+      )!;
+
+    // Feed tab starts active and shows feed stories without any comments
+    expect(feedTabBtn().getAttribute('aria-pressed')).toBe('true');
+    expect(previewRoot().querySelectorAll('.nw-preview-story').length).toBeGreaterThan(0);
+    expect(previewRoot().querySelectorAll('article.nw-comment')).toHaveLength(0);
+    expect(previewRoot().querySelectorAll('.nw-preview-comment')).toHaveLength(0);
+
+    // Picker lists Lines first, then Blocks, Cards, Flat
+    const radios = [
+      ...container.querySelectorAll<HTMLButtonElement>(
+        '[role="radiogroup"][aria-label="Thread layout"] [role="radio"]',
+      ),
+    ];
+    expect(
+      radios.map((r) => r.querySelector('.nw-thread-layout-option__name')?.textContent?.trim()),
+    ).toEqual(['Lines', 'Blocks', 'Cards', 'Flat']);
+    expect(radios[0]?.getAttribute('aria-checked')).toBe('true');
+    expect(previewRoot().getAttribute('data-thread-view')).toBe('tree');
+
+    // Picking Blocks persists layout.threadView, updates preview attribute, and opens Thread tab
+    const blocksBtn = container.querySelector<HTMLButtonElement>(
+      '[data-testid="thread-layout-blocks"]',
+    )!;
+    act(() => {
+      blocksBtn.click();
+    });
+    await flushMicrotasks();
+
+    expect(previewRoot().getAttribute('data-thread-view')).toBe('blocks');
+    expect(threadTabBtn().getAttribute('aria-pressed')).toBe('true');
+    expect(previewRoot().querySelectorAll('.nw-preview-story')).toHaveLength(0);
+    expect(previewRoot().querySelectorAll('.nw-preview-comment')).toHaveLength(0);
+
+    // Thread tab renders real CommentNode rows (root, depth >= 2, OP, new, collapsed branch, 2nd root)
+    const comments = [...previewRoot().querySelectorAll<HTMLElement>('article.nw-comment')];
+    expect(comments.length).toBeGreaterThanOrEqual(5);
+    expect(comments.some((c) => Number(c.getAttribute('data-depth')) >= 2)).toBe(true);
+    expect(
+      comments.filter((c) => c.getAttribute('data-depth') === '0').length,
+    ).toBeGreaterThanOrEqual(2);
+    expect(previewRoot().querySelector('article.nw-comment[data-new="true"]')).not.toBeNull();
+    const collapsedRow = previewRoot().querySelector('article.nw-comment[data-collapsed="true"]');
+    expect(collapsedRow).not.toBeNull();
+    expect(previewRoot().textContent).toContain('OP');
+
+    // Collapsing / expanding works interactively in the preview
+    const expandBtn = [...collapsedRow!.querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.textContent?.trim() === 'Expand',
+    )!;
+    const countBeforeExpand = previewRoot().querySelectorAll('article.nw-comment').length;
+    act(() => {
+      expandBtn.click();
+    });
+    await flushMicrotasks();
+    expect(previewRoot().querySelectorAll('article.nw-comment').length).toBeGreaterThan(
+      countBeforeExpand,
+    );
+
+    const savedBlocks = await bridge.getSettings();
+    expect(savedBlocks.overrides.layout?.threadView).toBe('blocks');
+
+    // Picking Cards and Flat updates data-thread-view and persists
+    act(() => {
+      container.querySelector<HTMLButtonElement>('[data-testid="thread-layout-cards"]')!.click();
+    });
+    await flushMicrotasks();
+    expect(previewRoot().getAttribute('data-thread-view')).toBe('cards');
+
+    act(() => {
+      container.querySelector<HTMLButtonElement>('[data-testid="thread-layout-flat"]')!.click();
+    });
+    await flushMicrotasks();
+    expect(previewRoot().getAttribute('data-thread-view')).toBe('flat');
+
+    // Comment actions and rail style controls beside the picker update preview attributes
+    const hoverBtn = [
+      ...container.querySelectorAll<HTMLButtonElement>(
+        '[role="group"][aria-label="Comment actions"] button',
+      ),
+    ].find((b) => b.textContent?.trim() === 'On hover')!;
+    act(() => {
+      hoverBtn.click();
+    });
+    await flushMicrotasks();
+    expect(previewRoot().getAttribute('data-comment-actions')).toBe('hover');
+
+    const railSelect = container.querySelector<HTMLSelectElement>(
+      'select[aria-label="Depth rail style"]',
+    )!;
+    act(() => {
+      railSelect.value = 'pattern';
+      railSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await flushMicrotasks();
+    expect(previewRoot().getAttribute('data-rails')).toBe('pattern');
+
+    // Switching back to Feed removes comments from the preview
+    act(() => {
+      feedTabBtn().click();
+    });
+    await flushMicrotasks();
+    expect(previewRoot().querySelectorAll('article.nw-comment')).toHaveLength(0);
+    expect(previewRoot().querySelectorAll('.nw-preview-story').length).toBeGreaterThan(0);
+
+    await vi.waitFor(async () => {
+      const finalSaved = await bridge.getSettings();
+      expect(finalSaved.overrides.layout?.threadView).toBe('flat');
+      expect(finalSaved.overrides.layout?.commentActions).toBe('hover');
+      expect(finalSaved.overrides.layout?.threadLineStyle).toBe('pattern');
+    });
   });
 
   it('draws preset swatches for the scheme in use', async () => {

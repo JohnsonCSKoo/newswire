@@ -376,7 +376,12 @@ export type RadiusScale = 'none' | 'sm' | 'md' | 'lg';
 /** `auto` follows prefers-reduced-motion; `off` also disables smooth scroll and skeleton pulses. */
 export type MotionLevel = 'auto' | 'full' | 'reduced' | 'off';
 export type FeedLayout = 'list' | 'cards' | 'table';
-export type ThreadLayout = 'tree' | 'flat';
+/**
+ * `tree`: open rows joined by depth rails. `blocks`: every comment in its own box.
+ * `cards`: one card per top-level thread, rails inside. `flat`: no indent, replies name their parent.
+ */
+export type ThreadLayout = 'tree' | 'blocks' | 'cards' | 'flat';
+export type CommentActionsVisibility = 'always' | 'hover';
 export type SplitOrientation = 'auto' | 'horizontal' | 'vertical';
 
 /** Reading ladder: reader -> frame -> native split -> side panel -> new tab. */
@@ -446,6 +451,8 @@ export interface AppearanceSettings {
 export interface LayoutSettings {
   feedStyle: FeedLayout;
   threadView: ThreadLayout;
+  /** `hover` still shows the actions on focus, on the active comment and on touch screens. */
+  commentActions: CommentActionsVisibility;
   thumbnails: 'off' | 'small' | 'medium' | 'large';
   thumbnailSide: 'left' | 'right';
   showFavicons: boolean;
@@ -603,6 +610,14 @@ export interface AiSettings {
   includeAuthorNames: boolean;
   maxCommentsInPrompt: number;
   cacheSummaries: boolean;
+  /** Tag feed stories by topic. Sends titles and site names to the provider. */
+  useTopics: boolean;
+  /** Topic ids the reader does not want as tags. Empty = every topic is on. */
+  topicsOff: string[];
+  /** Names of topics the reader added. */
+  customTopics: string[];
+  /** Topic ids the feed is limited to. Empty = all stories. */
+  topicFilter: string[];
 }
 
 export interface KeyboardSettings {

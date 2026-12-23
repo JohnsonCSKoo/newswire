@@ -41,6 +41,7 @@ import {
 } from '@ui/design-system';
 import { useKeyboardShortcuts } from './keymap';
 import { StoryRow, type StoryRowLayout } from './StoryRow';
+import { TopicPicker } from './TopicPicker';
 
 export type FeedTabId = 'top' | 'new' | 'best' | 'ask' | 'show' | 'jobs' | 'saved' | 'offline';
 
@@ -70,6 +71,22 @@ const WINDOW_OPTIONS: readonly SelectOption<StoryTimeWindow>[] = [
   { value: '7d', label: '7 days' },
   { value: '30d', label: '30 days' },
 ];
+
+export interface FeedTopicFilter {
+  /** False until the reader turns story topics on. */
+  enabled: boolean;
+  onEnable: () => void;
+  /** Topics that are on, with how many stories in this feed have each. */
+  topics: readonly { id: string; name: string; count: number }[];
+  /** Ids the feed is limited to. Empty = every story. */
+  selected: readonly string[];
+  onChange: (ids: string[]) => void;
+  status: 'idle' | 'loading' | 'error';
+  error: string | null;
+  onRetry: () => void;
+  /** Opens the settings page, where topics are added and turned off. */
+  onManage: () => void;
+}
 
 export interface FeedViewProps {
   page?: FeedPage;
@@ -122,6 +139,10 @@ export interface FeedViewProps {
   onToggleSave?: (story: Story) => void;
   onTogglePin?: (story: Story) => void;
   onHide?: (story: Story, action?: OpaqueAction) => void;
+  /** Topic names to show per story. */
+  storyTopics?: Readonly<Record<ItemId, readonly string[]>>;
+  /** Topic picker in the toolbar. Leave out to hide it. */
+  topicFilter?: FeedTopicFilter;
   /** Reports the stories on screen, in order, after sorting, filtering and search. */
   onVisibleStoriesChange?: (stories: Story[]) => void;
 }
@@ -201,6 +222,8 @@ export function FeedView({
   onToggleSave,
   onTogglePin,
   onHide,
+  storyTopics,
+  topicFilter,
   onVisibleStoriesChange,
 }: FeedViewProps) {
   const [internalSort, setInternalSort] = useState<StorySort>(defaultSort);
@@ -423,6 +446,7 @@ export function FeedView({
     handleWindowChange('all');
     if (effectiveHideRead) handleToggleHideRead();
     setShowFilteredGroup(true);
+    topicFilter?.onChange([]);
   };
 
   return (
@@ -510,6 +534,8 @@ export function FeedView({
             >
               {COPY.feed.hideRead}
             </Button>
+
+            {topicFilter ? <TopicPicker topicFilter={topicFilter} /> : null}
           </div>
 
           <div class="nw-feed-toolbar__group">
@@ -580,7 +606,8 @@ export function FeedView({
             actionLabel={COPY.feed.showReadStories}
             onAction={handleToggleHideRead}
           />
-        ) : effectiveTab === 'saved' ? (
+        ) : effectiveTab === 'saved' &&
+          !(topicFilter?.enabled && topicFilter.selected.length > 0) ? (
           <EmptyState
             heading={COPY.feed.emptySavedHeading}
             body={COPY.feed.emptySavedBody}
@@ -611,6 +638,7 @@ export function FeedView({
                 readState={readStateMap.get(story.id)}
                 userNote={getUserNote(userNotes, story.by)}
                 decision={decision}
+                topics={storyTopics?.[story.id]}
                 active={index === activeIndex}
                 expandedInline={expanded}
                 inlineSlot={inlineSlot}

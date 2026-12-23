@@ -25,7 +25,20 @@ export interface ChromeBuiltinSummarizerApi {
   create(options?: ChromeSummarizerCreateOptions): Promise<ChromeSummarizerSession>;
 }
 
+/** Chrome's Prompt API (Gemini Nano), available to extensions from Chrome 138. */
+export interface ChromeLanguageModelApi {
+  availability(): Promise<string>;
+  create(options?: {
+    initialPrompts?: Array<{ role: 'system'; content: string }>;
+    signal?: AbortSignal;
+  }): Promise<{
+    prompt(input: string, options?: { signal?: AbortSignal }): Promise<string>;
+    destroy?(): void;
+  }>;
+}
+
 export interface ChromeAiGlobalLike {
+  LanguageModel?: ChromeLanguageModelApi;
   Summarizer?: ChromeBuiltinSummarizerApi;
   ai?: {
     summarizer?: ChromeBuiltinSummarizerApi;
@@ -121,6 +134,52 @@ export function createChromeAiProvider(
           'Chrome built-in Summarizer failed to generate a summary.',
           { provider: 'chrome-builtin', cause },
         );
+      } finally {
+        session?.destroy?.();
+      }
+    },
+  };
+}
+
+export function createChromePromptProvider(
+  getGlobal: () => ChromeAiGlobalLike = () => globalThis as unknown as ChromeAiGlobalLike,
+): SummaryProvider {
+  const isAvailable = async () => {
+    try {
+      const state = await getGlobal().LanguageModel?.availability();
+      return state !== undefined && state !== 'unavailable';
+    } catch {
+      return false;
+    }
+  };
+  return {
+    id: 'chrome-builtin',
+    defaultModel: 'chrome-prompt',
+    requiresApiKey: false,
+    isAvailable,
+
+    async generate(req) {
+      const api = getGlobal().LanguageModel;
+      if (!api || !(await isAvailable())) {
+        throw new SummarizeError(
+          'provider-unavailable',
+          "Chrome's built-in model cannot do this on this computer. Pick another provider in AI settings.",
+          { provider: 'chrome-builtin' },
+        );
+      }
+      let session: Awaited<ReturnType<ChromeLanguageModelApi['create']>> | undefined;
+      try {
+        session = await api.create({
+          initialPrompts: [{ role: 'system', content: req.systemPrompt }],
+          signal: req.signal,
+        });
+        const text = await session.prompt(req.userPrompt, { signal: req.signal });
+        return { text, model: req.model };
+      } catch (cause) {
+        throw new SummarizeError('provider-error', "Chrome's built-in model failed to answer.", {
+          provider: 'chrome-builtin',
+          cause,
+        });
       } finally {
         session?.destroy?.();
       }

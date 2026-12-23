@@ -1,5 +1,5 @@
 import type { Services } from '@core/adapters';
-import type { JobHandler, SummarizeRequest, Summarizer } from '@core/services';
+import type { JobHandler, SummarizeRequest, Summarizer, TextGenerator } from '@core/services';
 import type {
   AiProviderId,
   AiSettings,
@@ -44,6 +44,7 @@ import {
 import {
   PROVIDER_ORDER,
   SummarizeError,
+  createChromePromptProvider,
   createDefaultProviders,
   type ChromeAiGlobalLike,
   type ProviderContext,
@@ -70,6 +71,10 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   includeAuthorNames: false,
   maxCommentsInPrompt: DEFAULT_MAX_COMMENTS_IN_PROMPT,
   cacheSummaries: true,
+  useTopics: false,
+  topicsOff: [],
+  customTopics: [],
+  topicFilter: [],
 };
 
 export function isLocalSummaryProvider(providerId: AiProviderId): boolean {
@@ -162,6 +167,48 @@ async function computeThreadContentHash(
     parts.push(`${c.id}:${text}`);
   }
   return hashSummaryContent(parts.join('\n'));
+}
+
+/** Checks address, host permission and API key before any network call. */
+async function assertProviderReady(
+  services: Services,
+  provider: SummaryProvider,
+  aiSettings: AiSettings,
+  customBaseUrl?: string,
+): Promise<void> {
+  const providerId = provider.id;
+  if (providerId === 'custom' && !(customBaseUrl || aiSettings.baseUrls?.custom?.trim())) {
+    throw new SummarizeError(
+      'invalid-request',
+      'Enter a server address in AI settings before summarizing.',
+      { provider: providerId },
+    );
+  }
+
+  const permOk = await hasProviderPermission(services.platform, providerId, {
+    ollamaBaseUrl: aiSettings.ollamaBaseUrl,
+    customBaseUrl,
+    baseUrls: aiSettings.baseUrls,
+  });
+  if (!permOk) {
+    throw new SummarizeError(
+      'missing-permission',
+      `Host permission is required for ${providerId}.`,
+      { provider: providerId },
+    );
+  }
+
+  // API keys are read only from local secrets.
+  if (provider.requiresApiKey) {
+    const secrets = await services.storage.settings.getSecrets();
+    if (!secrets.apiKeys[providerId]?.trim()) {
+      throw new SummarizeError(
+        'missing-api-key',
+        `API key for ${providerId} is not configured in local storage.`,
+        { provider: providerId },
+      );
+    }
+  }
 }
 
 export function createSummarizer(services: Services, opts?: SummarizerOptions): Summarizer {
@@ -315,41 +362,7 @@ export function createSummarizer(services: Services, opts?: SummarizerOptions): 
         }
       }
 
-      // Custom server requires an explicit URL before checking permission.
-      if (providerId === 'custom' && !(customBaseUrl || aiSettings.baseUrls?.custom?.trim())) {
-        throw new SummarizeError(
-          'invalid-request',
-          'Enter a server address in AI settings before summarizing.',
-          { provider: providerId },
-        );
-      }
-
-      // Verify optional host permission before making any network call.
-      const permOk = await hasProviderPermission(services.platform, providerId, {
-        ollamaBaseUrl: aiSettings.ollamaBaseUrl,
-        customBaseUrl,
-        baseUrls: aiSettings.baseUrls,
-      });
-      if (!permOk) {
-        throw new SummarizeError(
-          'missing-permission',
-          `Host permission is required for ${providerId}.`,
-          { provider: providerId },
-        );
-      }
-
-      // Verify API key is configured for cloud providers (read only from local secrets).
-      if (provider.requiresApiKey) {
-        const secrets = await services.storage.settings.getSecrets();
-        const key = secrets.apiKeys[providerId]?.trim();
-        if (!key) {
-          throw new SummarizeError(
-            'missing-api-key',
-            `API key for ${providerId} is not configured in local storage.`,
-            { provider: providerId },
-          );
-        }
-      }
+      await assertProviderReady(services, provider, aiSettings, customBaseUrl);
 
       const providerCtx = makeProviderContext(providerId, aiSettings);
       const allowPlainTextFallback = providerId === 'chrome-builtin';
@@ -493,6 +506,30 @@ export function createSummarizer(services: Services, opts?: SummarizerOptions): 
       }
 
       return summary;
+    },
+  };
+}
+
+/** Free-form prompts through the provider picked for summaries. */
+export function createTextGenerator(services: Services, opts?: SummarizerOptions): TextGenerator {
+  const providers: Record<AiProviderId, SummaryProvider> = {
+    ...createDefaultProviders(),
+    // The Summarizer API can only summarize; free-form prompts go to the Prompt API.
+    'chrome-builtin': createChromePromptProvider(opts?.getChromeAiGlobal),
+    ...opts?.providers,
+  };
+  return {
+    async generate(req) {
+      const aiSettings = resolveAiSettings(await services.storage.settings.get(), opts?.aiSettings);
+      if (aiSettings.provider === 'off') {
+        throw new SummarizeError('disabled', 'Choose an AI provider in settings first.');
+      }
+      const provider = providers[aiSettings.provider];
+      const baseUrl = opts?.baseUrls?.[provider.id];
+      await assertProviderReady(services, provider, aiSettings, baseUrl);
+      const model = aiSettings.models[provider.id]?.trim() || provider.defaultModel;
+      const res = await provider.generate({ ...req, model }, { services, aiSettings, baseUrl });
+      return res.text;
     },
   };
 }

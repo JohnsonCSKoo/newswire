@@ -386,13 +386,26 @@ export const SETTINGS_REGISTRY: readonly SettingMeta[] = [
   }),
   def('layout', 'threadView', {
     section: 'Threads',
-    label: 'Thread view',
-    description: 'Nested tree or chronological flat list.',
+    label: 'Thread layout',
+    description: 'How comments and replies are drawn in a discussion.',
     type: 'select',
     preset: true,
     options: [
-      { value: 'tree', label: 'Tree' },
+      { value: 'tree', label: 'Lines' },
+      { value: 'blocks', label: 'Blocks' },
+      { value: 'cards', label: 'Cards' },
       { value: 'flat', label: 'Flat' },
+    ],
+  }),
+  def('layout', 'commentActions', {
+    section: 'Threads',
+    label: 'Comment actions',
+    description: 'Show Upvote, Reply and Collapse on every comment, or only when you point at one.',
+    type: 'select',
+    preset: true,
+    options: [
+      { value: 'always', label: 'Always' },
+      { value: 'hover', label: 'On hover' },
     ],
   }),
   def('layout', 'thumbnails', {
@@ -1455,6 +1468,38 @@ export const SETTINGS_REGISTRY: readonly SettingMeta[] = [
     type: 'toggle',
     preset: false,
   }),
+  def('ai', 'useTopics', {
+    section: 'Topics',
+    label: 'Story topics',
+    description:
+      'Tag feed stories by topic. Sends story titles and site names to your AI provider.',
+    type: 'toggle',
+    preset: false,
+  }),
+  def('ai', 'topicsOff', {
+    section: 'Topics',
+    label: 'Topics turned off',
+    description: 'Topics that are never shown as tags.',
+    type: 'list',
+    preset: false,
+    maxItems: 60,
+  }),
+  def('ai', 'customTopics', {
+    section: 'Topics',
+    label: 'Your topics',
+    description: 'Topics you added to the built-in list.',
+    type: 'list',
+    preset: false,
+    maxItems: 20,
+  }),
+  def('ai', 'topicFilter', {
+    section: 'Topics',
+    label: 'Topics shown in feeds',
+    description: 'Only show stories with one of these topics. Empty shows every story.',
+    type: 'list',
+    preset: false,
+    maxItems: 60,
+  }),
 
   // ---- Keyboard ----
   def('keyboard', 'enabled', {
@@ -1716,7 +1761,6 @@ export function getSettingMeta(group: SettingsGroupId, field: string): SettingMe
 
 /** Stored and validated, but nothing acts on them yet, so the options page leaves them out. */
 export const UNUSED_SETTINGS: ReadonlySet<string> = new Set([
-  'layout.threadView',
   'layout.thumbnails',
   'layout.thumbnailSide',
   'layout.showReadTime',

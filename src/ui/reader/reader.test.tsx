@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ArticleDoc, Story, Summary } from '@core/types';
 import {
   ArticlePane,
+  FeedRail,
   InlineReader,
   NonArticleView,
   POST_PANE_MIN_CHARS,
@@ -19,6 +20,7 @@ import {
   isLongTextPost,
   storyToTextPost,
   type SplitReaderViewProps,
+  type StoryPager,
 } from './index';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -1338,5 +1340,125 @@ describe('InlineReader', () => {
     } finally {
       Element.prototype.scrollIntoView = originalScroll;
     }
+  });
+});
+
+describe('FeedRail pager and story topics', () => {
+  const railStories = [
+    makeStory({ id: 10, title: 'Alpha', rank: 1, score: 210, descendants: 40 }),
+    makeStory({ id: 11, title: 'Beta', rank: 2, score: 90, descendants: 12 }),
+  ];
+
+  function renderRail(
+    opts: {
+      stories?: Story[];
+      pager?: StoryPager;
+      storyTopics?: Record<number, readonly string[]>;
+    } = {},
+  ) {
+    act(() => {
+      render(
+        <FeedRail
+          stories={opts.stories ?? railStories}
+          activeStoryId={10}
+          onSelectStory={() => undefined}
+          pager={opts.pager}
+          storyTopics={opts.storyTopics}
+        />,
+        container,
+      );
+    });
+  }
+
+  it('omits the footer when no pager is provided', () => {
+    renderRail();
+    expect(container.querySelector('.nw-feed-rail__footer')).toBeNull();
+  });
+
+  it('renders idle, loading, note, error, and end pager states outside the story list with a mounted live region', () => {
+    const onLoadMore = vi.fn();
+
+    // Idle state: footer is a sibling after <ol>, not inside <ol>
+    renderRail({ pager: { status: 'idle', onLoadMore } });
+    const ol = container.querySelector('ol.nw-feed-rail__list')!;
+    const footer = container.querySelector('.nw-feed-rail__footer')!;
+    expect(footer).not.toBeNull();
+    expect(ol.contains(footer)).toBe(false);
+    expect(ol.nextElementSibling).toBe(footer);
+
+    const live = footer.querySelector('[role="status"][aria-live="polite"]')!;
+    expect(live).not.toBeNull();
+    expect(live.textContent).toBe('');
+
+    const scroller = container.querySelector<HTMLElement>('.nw-feed-rail__scroll')!;
+    scroller.scrollTop = 240;
+
+    const btn = footer.querySelector<HTMLButtonElement>('button')!;
+    expect(btn.textContent?.trim()).toBe('Load more stories');
+    expect(btn.disabled).toBe(false);
+    btn.focus();
+    act(() => btn.click());
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+
+    // Loading state: same button busy and disabled, live region announces loading
+    renderRail({ pager: { status: 'loading', onLoadMore } });
+    const loadingBtn = footer.querySelector<HTMLButtonElement>('button')!;
+    expect(loadingBtn).toBe(btn);
+    expect(loadingBtn.disabled).toBe(true);
+    expect(loadingBtn.getAttribute('aria-busy')).toBe('true');
+    expect(loadingBtn.textContent?.trim()).toBe('Load more stories');
+    expect(footer.querySelector('[role="status"]')).toBe(live);
+    expect(live.textContent).toContain('Loading more stories');
+
+    // Finishing load with new stories keeps scroll position and restores focus to button
+    const moreStories = [
+      ...railStories,
+      makeStory({ id: 12, title: 'Gamma', rank: 3, score: 50, descendants: 5 }),
+    ];
+    renderRail({
+      stories: moreStories,
+      pager: { status: 'idle', note: 'Nothing new to show from that page.', onLoadMore },
+    });
+    expect(scroller.scrollTop).toBe(240);
+    expect(document.activeElement).toBe(footer.querySelector('button'));
+    expect(footer.querySelector('.nw-feed-rail__pager-note')?.textContent).toBe(
+      'Nothing new to show from that page.',
+    );
+    expect(live.textContent).toBe('Nothing new to show from that page.');
+
+    // Error state: message + Retry button, live region announces error
+    renderRail({ stories: moreStories, pager: { status: 'error', onLoadMore } });
+    expect(footer.textContent).toContain('Could not load more stories.');
+    expect(live.textContent).toBe('Could not load more stories.');
+    const retryBtn = footer.querySelector<HTMLButtonElement>('button')!;
+    expect(retryBtn.textContent?.trim()).toBe('Retry');
+    act(() => retryBtn.click());
+    expect(onLoadMore).toHaveBeenCalledTimes(2);
+
+    // End state: quiet text, no button, live region stays mounted
+    renderRail({ stories: moreStories, pager: { status: 'end', onLoadMore } });
+    expect(footer.querySelector('button')).toBeNull();
+    expect(footer.textContent).toContain('No more stories');
+    expect(footer.querySelector('[role="status"]')).toBe(live);
+  });
+
+  it('renders up to two story topic names quietly in the rail metadata line', () => {
+    renderRail({
+      storyTopics: {
+        10: ['Security', 'Programming', 'Hardware'],
+      },
+    });
+
+    const firstMeta = container.querySelector('[data-story-id="10"] .nw-feed-rail__meta')!;
+    const topicsEl = firstMeta.querySelector('.nw-feed-rail__topics')!;
+    expect(topicsEl).not.toBeNull();
+    expect(topicsEl.querySelectorAll('.nw-feed-rail__topic')).toHaveLength(2);
+    expect(topicsEl.textContent).toContain('Security');
+    expect(topicsEl.textContent).toContain('Programming');
+    expect(topicsEl.textContent).not.toContain('Hardware');
+    expect(topicsEl.closest('.nw-tag')).toBeNull();
+
+    const secondMeta = container.querySelector('[data-story-id="11"] .nw-feed-rail__meta')!;
+    expect(secondMeta.querySelector('.nw-feed-rail__topics')).toBeNull();
   });
 });

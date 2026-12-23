@@ -17,6 +17,7 @@ import { PROVIDER_META, PROVIDER_ORDER, fetchOpenAiModels } from '@features/summ
 import { Button, Card, Select, Tag, Toggle, pushToast } from '@ui/design-system';
 import { useCallback, useEffect, useId, useMemo, useState } from 'preact/hooks';
 import { LocalServerHelp, OllamaHelp, readExtensionOrigin } from './OllamaHelp';
+import { TopicsSection } from './TopicsSection';
 import type { OptionsBridge } from './storage-bridge';
 
 export interface AiPanelProps {
@@ -303,7 +304,8 @@ export function AiPanel({
           <h1 class="nw-opt-title">AI summaries</h1>
           <p class="nw-opt-subtitle">
             Off until you pick a provider. Chrome&apos;s built-in model runs locally; cloud
-            providers receive the text you summarize. API keys stay local, out of sync and exports.
+            providers receive the text you summarize and, if turned on, story titles and site names
+            for topics. API keys stay local, out of sync and exports.
           </p>
         </div>
       </div>
@@ -646,6 +648,8 @@ export function AiPanel({
           })}
         </div>
       </Card>
+
+      <TopicsSection ai={ai} onUpdateField={onUpdateField} />
 
       {/* Summary behavior */}
       <section class="nw-setting-group" aria-label="Summary behavior">
