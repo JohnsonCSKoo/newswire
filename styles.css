@@ -366,10 +366,25 @@ kbd {
   color: var(--muted);
 }
 
-.install-sub {
-  margin: 0 0 16px;
+.install-source {
+  margin-top: 16px;
+}
+
+.install-source__summary {
+  width: fit-content;
+  padding: 4px 0;
   font-size: 14px;
+  font-weight: 500;
   color: var(--muted);
+  cursor: pointer;
+}
+
+.install-source__summary:hover {
+  color: var(--ink);
+}
+
+.install-source[open] .install-source__summary {
+  margin-bottom: 12px;
 }
 
 .install-grid {
@@ -574,6 +589,18 @@ kbd {
     min-height: 44px;
     display: inline-flex;
     align-items: center;
+  }
+
+  .install-source {
+    margin-top: 8px;
+  }
+
+  .install-source__summary {
+    padding: 12px 0;
+  }
+
+  .install-source[open] .install-source__summary {
+    margin-bottom: 4px;
   }
 
   .code-box pre {
