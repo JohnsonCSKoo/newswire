@@ -1,6 +1,6 @@
 {
   "name": "newswire",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Newswire: a configurable Hacker News reader (Chrome MV3 extension).",
   "type": "module",
