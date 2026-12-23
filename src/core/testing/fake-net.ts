@@ -13,6 +13,8 @@ export interface FakeReply {
   status?: number;
   headers?: Record<string, string>;
   body?: string | object | ArrayBuffer;
+  /** Pieces for `textStream()`; default is the whole body at once. */
+  chunks?: string[];
   /** Throw a NetError instead of responding. */
   error?: 'network' | 'timeout';
   /** Final URL (redirect simulation). */
@@ -21,7 +23,7 @@ export interface FakeReply {
 
 function toResponse(req: NetRequest, r: FakeReply): NetResponse {
   const status = r.status ?? 200;
-  const raw = r.body ?? '';
+  const raw = r.body ?? r.chunks?.join('') ?? '';
   const isBuf = raw instanceof ArrayBuffer;
   const text = isBuf
     ? new TextDecoder().decode(raw)
@@ -38,6 +40,13 @@ function toResponse(req: NetRequest, r: FakeReply): NetResponse {
     ok: status >= 200 && status < 300,
     url: r.url ?? req.url,
     headers,
+    async *textStream() {
+      for (const chunk of r.chunks ?? [text]) {
+        await Promise.resolve();
+        if (req.signal?.aborted) throw new NetError({ kind: 'aborted', message: 'aborted' });
+        yield chunk;
+      }
+    },
     text: async () => text,
     json: async <T>() => JSON.parse(text) as T,
     arrayBuffer: async () => (isBuf ? raw : new TextEncoder().encode(text).buffer),

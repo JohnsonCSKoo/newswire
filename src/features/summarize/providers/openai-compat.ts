@@ -5,9 +5,11 @@ import {
   hasProviderPermission,
   validateServerBaseUrl,
 } from '../permissions';
+import { streamSse, withoutThinking } from './stream';
 import {
   DEFAULT_MAX_OUTPUT_TOKENS,
   SummarizeError,
+  toMessages,
   type ProviderContext,
   type ProviderGenerateRequest,
   type ProviderGenerateResult,
@@ -45,6 +47,45 @@ interface ChatCompletionResponse {
   usage?: {
     prompt_tokens?: number;
     completion_tokens?: number;
+    prompt_tokens_details?: { cached_tokens?: number };
+  };
+  /** llama.cpp only: `cache_n` prompt tokens were reused, `prompt_n` were processed. */
+  timings?: { cache_n?: number; prompt_n?: number; predicted_n?: number };
+}
+
+interface ChatCompletionChunk extends Omit<ChatCompletionResponse, 'choices'> {
+  choices?: Array<{ finish_reason?: string | null; delta?: { content?: string | null } }>;
+  error?: unknown;
+}
+
+async function readStream(
+  chunks: AsyncIterable<ChatCompletionChunk>,
+  serverName: string,
+  provider: AiProviderId,
+  onText: (text: string) => void,
+): Promise<ChatCompletionResponse> {
+  let raw = '';
+  let finish: string | null | undefined;
+  const out: ChatCompletionResponse = {};
+  for await (const chunk of chunks) {
+    if (chunk.error) {
+      throw new SummarizeError('provider-error', `${serverName} stopped before finishing.`, {
+        provider,
+      });
+    }
+    const choice = chunk.choices?.[0];
+    finish = choice?.finish_reason ?? finish;
+    out.model = chunk.model ?? out.model;
+    out.usage = chunk.usage ?? out.usage;
+    out.timings = chunk.timings ?? out.timings;
+    if (choice?.delta?.content) {
+      raw += choice.delta.content;
+      onText(withoutThinking(raw));
+    }
+  }
+  return {
+    ...out,
+    choices: [{ finish_reason: finish, message: { content: withoutThinking(raw) } }],
   };
 }
 
@@ -322,11 +363,17 @@ export function createOpenAiCompatProvider(config: OpenAiCompatConfig): SummaryP
           // OpenAI's current models reject `max_tokens`; the compatible APIs expect it.
           [config.id === 'openai' ? 'max_completion_tokens' : 'max_tokens']:
             req.maxTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
-          messages: [
-            { role: 'system', content: req.systemPrompt },
-            { role: 'user', content: req.userPrompt },
-          ],
+          messages: [{ role: 'system', content: req.systemPrompt }, ...toMessages(req)],
         };
+        if (req.onText) {
+          payload.stream = true;
+          // Small local servers may reject options they do not know.
+          if (!isLocal) payload.stream_options = { include_usage: true };
+        }
+        // The other hosted models reuse earlier prompts without being asked.
+        if (req.keepPrompt && config.id === 'openrouter' && model.startsWith('anthropic/')) {
+          payload.cache_control = { type: 'ephemeral' };
+        }
         if (config.id === 'llamacpp') {
           payload.chat_template_kwargs = { enable_thinking: false };
         }
@@ -352,7 +399,7 @@ export function createOpenAiCompatProvider(config: OpenAiCompatConfig): SummaryP
             headers,
             body: JSON.stringify(buildPayload(includeResponseFormat)),
             signal: req.signal,
-            timeoutMs: isLocal ? LOCAL_TIMEOUT_MS : 60_000,
+            timeoutMs: isLocal || req.onText ? LOCAL_TIMEOUT_MS : 60_000,
             ...(isLocal ? { allowPrivate: true } : {}),
           });
         } catch (cause) {
@@ -431,8 +478,17 @@ export function createOpenAiCompatProvider(config: OpenAiCompatConfig): SummaryP
 
       let data: ChatCompletionResponse;
       try {
-        data = await res.json<ChatCompletionResponse>();
+        data = req.onText
+          ? await readStream(streamSse<ChatCompletionChunk>(res), serverName, config.id, req.onText)
+          : await res.json<ChatCompletionResponse>();
       } catch (cause) {
+        if (cause instanceof SummarizeError) throw cause;
+        if (cause instanceof NetError) {
+          throw new SummarizeError('network', `The connection to ${serverName} was lost.`, {
+            provider: config.id,
+            cause,
+          });
+        }
         throw new SummarizeError(
           'parse-error',
           isLocal ? `${serverName} returned invalid JSON.` : `${config.id} returned invalid JSON.`,
@@ -446,7 +502,7 @@ export function createOpenAiCompatProvider(config: OpenAiCompatConfig): SummaryP
         if (isLocal && choice?.finish_reason === 'length') {
           throw new SummarizeError(
             'provider-error',
-            'The model ran out of room before writing a summary. Try a model without thinking or a shorter summary.',
+            'The model ran out of room before it could answer. Try a model without thinking, or ask for less.',
             { provider: config.id },
           );
         }
@@ -464,8 +520,11 @@ export function createOpenAiCompatProvider(config: OpenAiCompatConfig): SummaryP
       return {
         text,
         model: data.model || model,
-        tokensIn: data.usage?.prompt_tokens,
-        tokensOut: data.usage?.completion_tokens,
+        tokensIn:
+          data.usage?.prompt_tokens ??
+          (data.timings ? (data.timings.cache_n ?? 0) + (data.timings.prompt_n ?? 0) : undefined),
+        tokensOut: data.usage?.completion_tokens ?? data.timings?.predicted_n,
+        tokensCached: data.usage?.prompt_tokens_details?.cached_tokens ?? data.timings?.cache_n,
       };
     },
   };

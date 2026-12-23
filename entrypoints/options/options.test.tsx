@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { defaultSettings, serializeSettingsBackup } from '@core/settings';
-import type { CacheEntry, StorageReport } from '@core/types';
+import type { CacheEntry, Settings, StorageReport } from '@core/types';
 import { ToastHost, clearToasts } from '@ui/design-system';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
@@ -843,5 +843,57 @@ describe('OptionsApp', () => {
     await flushMicrotasks();
     expect(container.textContent).toContain('LM Studio');
     expect(container.textContent).toContain('untested by us');
+  });
+
+  describe('Ask AI settings', () => {
+    const renderAi = async (ai: NonNullable<Settings['overrides']['ai']>) => {
+      const settings = defaultSettings();
+      settings.overrides.ai = ai;
+      const onUpdateField = vi.fn();
+      await mount(
+        <AiPanel
+          bridge={createMemoryOptionsBridge()}
+          settings={settings}
+          secrets={{ apiKeys: {} }}
+          onUpdateField={onUpdateField}
+          onSaveSecrets={vi.fn(async () => {})}
+        />,
+      );
+      return onUpdateField;
+    };
+    const section = () => container.querySelector<HTMLElement>('section[aria-label="Ask AI"]')!;
+    const field = (label: string) =>
+      section().querySelector<HTMLInputElement>(`[aria-label="${label}"]`);
+
+    it('uses the summary model by default, with no fields of its own', async () => {
+      const onUpdateField = await renderAi({ provider: 'ollama' });
+      expect(field('Chat model')).toBeNull();
+      act(() => field('Ask AI')!.click());
+      expect(onUpdateField).toHaveBeenCalledWith('ai', 'useChat', false);
+    });
+
+    it('asks only for a model when chat uses the same provider', async () => {
+      const onUpdateField = await renderAi({
+        provider: 'ollama',
+        models: { ollama: 'gemma4:e2b' },
+        chatProvider: 'ollama',
+      });
+      const model = field('Chat model')!;
+      expect(model.placeholder).toBe('gemma4:e2b');
+      expect(field('Chat Ollama base URL')).toBeNull();
+      act(() => {
+        model.value = 'gemma4:12b';
+        model.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      expect(onUpdateField).toHaveBeenCalledWith('ai', 'chatModels', { ollama: 'gemma4:12b' });
+    });
+
+    it('offers key and access for another provider, and says what is missing', async () => {
+      await renderAi({ provider: 'ollama', chatProvider: 'anthropic' });
+      expect(field('Chat Anthropic API key')).toBeTruthy();
+      expect(field('Grant chat host access for Anthropic')).toBeTruthy();
+      expect(section().textContent).toContain('Save an Anthropic API key');
+      expect(section().textContent).toContain('Grant host access for Anthropic');
+    });
   });
 });

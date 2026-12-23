@@ -244,7 +244,7 @@ describe('Ollama provider', () => {
       format: 'json',
     });
     expect(computeOllamaNumCtx('s', 'a'.repeat(1000))).toBe(8192);
-    expect(computeOllamaNumCtx('s', 'a'.repeat(30_000))).toBe(16384);
+    expect(computeOllamaNumCtx('s', 'a'.repeat(30_000))).toBe(12288);
     expect(computeOllamaNumCtx('s', 'a'.repeat(80_000))).toBe(16384);
   });
 
@@ -363,7 +363,7 @@ describe('Ollama provider', () => {
     ).rejects.toMatchObject({
       code: 'provider-error',
       message:
-        'The model ran out of room before writing a summary. Try a model without thinking or a shorter summary.',
+        'The model ran out of room before it could answer. Try a model without thinking, or ask for less.',
     });
 
     const s401 = createTestServices();

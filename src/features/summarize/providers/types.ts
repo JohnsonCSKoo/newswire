@@ -41,9 +41,20 @@ export class SummarizeError extends Error {
   }
 }
 
+export interface PromptTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 export interface ProviderGenerateRequest {
   systemPrompt: string;
   userPrompt: string;
+  /** Rest of the conversation after `userPrompt`, ending with the question to answer. */
+  followUps?: PromptTurn[];
+  /** A later request will start with this same prompt; ask the provider to keep it if it must be told. */
+  keepPrompt?: boolean;
+  /** Streams the reply: called with the full text so far. Aborting `signal` stops it. */
+  onText?: (text: string) => void;
   model: string;
   /** Caps the whole reply. Defaults to `DEFAULT_MAX_OUTPUT_TOKENS`. */
   maxTokens?: number;
@@ -60,6 +71,8 @@ export interface ProviderGenerateResult {
   model: string;
   tokensIn?: number;
   tokensOut?: number;
+  /** Prompt tokens the provider says it did not have to process again. */
+  tokensCached?: number;
 }
 
 export interface ProviderContext {
@@ -75,6 +88,10 @@ export interface SummaryProvider {
   readonly requiresApiKey: boolean;
   isAvailable(ctx: ProviderContext): Promise<boolean>;
   generate(req: ProviderGenerateRequest, ctx: ProviderContext): Promise<ProviderGenerateResult>;
+}
+
+export function toMessages(req: ProviderGenerateRequest): PromptTurn[] {
+  return [{ role: 'user', content: req.userPrompt }, ...(req.followUps ?? [])];
 }
 
 /** Summaries are short, but newer models also spend this budget on thinking. */

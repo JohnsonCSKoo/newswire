@@ -16,6 +16,7 @@ import type { SummaryProvider } from './types';
 
 export {
   SummarizeError,
+  type PromptTurn,
   type ProviderContext,
   type ProviderGenerateRequest,
   type ProviderGenerateResult,
@@ -74,21 +75,23 @@ export const PROVIDER_META: Record<AiProviderId, ProviderMeta> = {
     id: 'ollama',
     label: 'Ollama',
     privacyNote:
-      'Sends the article or comments being summarized to the Ollama address entered below (by default, your own computer).',
+      'Sends the article or comments you summarize or ask about to the Ollama address entered below (by default, your own computer).',
     requiresApiKey: false,
     defaultModel: OLLAMA_DEFAULT_MODEL,
   },
   llamacpp: {
     id: 'llamacpp',
     label: 'llama.cpp',
-    privacyNote: 'Sends the article or comments being summarized to the address entered below.',
+    privacyNote:
+      'Sends the article or comments you summarize or ask about to the address entered below.',
     requiresApiKey: false,
     defaultModel: '',
   },
   custom: {
     id: 'custom',
     label: 'Custom server',
-    privacyNote: 'Sends the article or comments being summarized to the address entered below.',
+    privacyNote:
+      'Sends the article or comments you summarize or ask about to the address entered below.',
     requiresApiKey: false,
     defaultModel: '',
   },
@@ -96,7 +99,7 @@ export const PROVIDER_META: Record<AiProviderId, ProviderMeta> = {
     id: 'anthropic',
     label: 'Anthropic',
     privacyNote:
-      'Sends the article or comments being summarized and your API key directly to Anthropic.',
+      'Sends the article or comments you summarize or ask about, plus your API key, directly to Anthropic.',
     requiresApiKey: true,
     defaultModel: ANTHROPIC_DEFAULT_MODEL,
   },
@@ -104,7 +107,7 @@ export const PROVIDER_META: Record<AiProviderId, ProviderMeta> = {
     id: 'openai',
     label: 'OpenAI',
     privacyNote:
-      'Sends the article or comments being summarized and your API key directly to OpenAI.',
+      'Sends the article or comments you summarize or ask about, plus your API key, directly to OpenAI.',
     requiresApiKey: true,
     defaultModel: OPENAI_DEFAULT_MODEL,
   },
@@ -112,7 +115,7 @@ export const PROVIDER_META: Record<AiProviderId, ProviderMeta> = {
     id: 'openrouter',
     label: 'OpenRouter',
     privacyNote:
-      'Sends the article or comments being summarized and your API key directly to OpenRouter.',
+      'Sends the article or comments you summarize or ask about, plus your API key, directly to OpenRouter.',
     requiresApiKey: true,
     defaultModel: OPENROUTER_DEFAULT_MODEL,
   },
@@ -120,7 +123,7 @@ export const PROVIDER_META: Record<AiProviderId, ProviderMeta> = {
     id: 'google',
     label: 'Google',
     privacyNote:
-      'Sends the article or comments being summarized and your API key directly to Google.',
+      'Sends the article or comments you summarize or ask about, plus your API key, directly to Google.',
     requiresApiKey: true,
     defaultModel: GOOGLE_DEFAULT_MODEL,
   },

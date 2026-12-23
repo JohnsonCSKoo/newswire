@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useMemo } from 'preact/hooks';
 import type { ResolvedLink } from '@core/services';
 import type { ArticleDoc, ArticleRecord, ItemId, Story, Summary } from '@core/types';
@@ -5,16 +6,15 @@ import { bareHost, resolveLink } from '@features/reader';
 import {
   Button,
   COPY,
-  CheckIcon,
   CloseIcon,
   EmptyState,
   ErrorState,
   ExternalLinkIcon,
   Favicon,
   Skeleton,
-  SparklesIcon,
   SplitIcon,
 } from '@ui/design-system';
+import { AskAiButton, SummarizeButton } from '@ui/ai';
 import { AccessPrompt } from './AccessPrompt';
 import { NonArticleView } from './NonArticleView';
 import { SummaryPanel } from './SummaryPanel';
@@ -38,6 +38,10 @@ export interface InlineReaderProps {
   showSummary?: boolean;
   onToggleSummary?: () => void;
   onRefreshSummary?: () => void;
+  onAskAi?: () => void;
+  chatOpen?: boolean;
+  /** Chat panel rendered above the article body. */
+  chatSlot?: ComponentChildren;
   onJumpToComment?: (commentId: ItemId) => void;
   onOpenSplit?: (story: Story) => void;
   onClose?: () => void;
@@ -81,6 +85,9 @@ export function InlineReader({
   showSummary = false,
   onToggleSummary,
   onRefreshSummary,
+  onAskAi,
+  chatOpen = false,
+  chatSlot,
   onJumpToComment,
   onOpenSplit,
   onClose,
@@ -133,23 +140,15 @@ export function InlineReader({
           ) : null}
 
           {onToggleSummary ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              class="nw-summarize-btn"
+            <SummarizeButton
               loading={showSummary && summaryLoading}
-              icon={summary ? <CheckIcon size={14} /> : <SparklesIcon size={14} />}
-              aria-pressed={showSummary ? 'true' : 'false'}
-              aria-label={summary ? 'Summary (saved summary available)' : undefined}
+              hasSummary={Boolean(summary)}
+              open={showSummary}
               onClick={onToggleSummary}
-            >
-              {showSummary && summaryLoading
-                ? COPY.summary.summarizing
-                : summary
-                  ? 'Summary'
-                  : 'Summarize'}
-            </Button>
+            />
           ) : null}
+
+          {onAskAi ? <AskAiButton open={chatOpen} onClick={onAskAi} /> : null}
 
           {url ? (
             onOpenOriginal ? (
@@ -198,6 +197,8 @@ export function InlineReader({
             onJumpToComment={onJumpToComment}
           />
         ) : null}
+
+        {chatSlot}
 
         {loading ? (
           <div class="nw-reader-skeleton" role="status" aria-label={COPY.split.extractingArticle}>

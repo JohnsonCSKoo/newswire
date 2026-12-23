@@ -23,7 +23,6 @@ import {
 import {
   ArrowLeftIcon,
   BookmarkIcon,
-  CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
   IconButton,
@@ -34,11 +33,11 @@ import {
   Favicon,
   OfflineIcon,
   Skeleton,
-  SparklesIcon,
   SplitIcon,
   Tag,
   UpvoteIcon,
 } from '@ui/design-system';
+import { AskAiButton, SummarizeButton } from '@ui/ai';
 import { useKeyboardShortcuts } from '@ui/feed';
 import { CommentNode } from './CommentNode';
 import { ReplyComposer } from './ReplyComposer';
@@ -81,6 +80,8 @@ export interface ThreadViewProps {
   summaryLoading?: boolean;
   hasSummary?: boolean;
   summaryOpen?: boolean;
+  onAskAi?: () => void;
+  chatOpen?: boolean;
   onTogglePin?: (story: Story) => void;
   onToggleSave?: (story: Story) => void;
   onUpvoteStory?: (story: Story, action: OpaqueAction) => void;
@@ -129,6 +130,8 @@ export function ThreadView({
   summaryLoading = false,
   hasSummary = false,
   summaryOpen = false,
+  onAskAi,
+  chatOpen = false,
   onTogglePin,
   onToggleSave,
   onUpvoteStory,
@@ -576,23 +579,17 @@ export function ThreadView({
             ) : null}
 
             {onSummarize ? (
-              <Button
-                variant="ghost"
-                size="sm"
+              <SummarizeButton
+                label={COPY.thread.summarizeThread}
                 class="nw-thread-summarize-btn"
                 loading={summaryLoading}
-                aria-pressed={summaryOpen ? 'true' : 'false'}
-                aria-label={hasSummary ? 'Summary (saved summary available)' : undefined}
-                icon={hasSummary ? <CheckIcon size={14} /> : <SparklesIcon size={14} />}
+                hasSummary={hasSummary}
+                open={summaryOpen}
                 onClick={() => onSummarize(thread)}
-              >
-                {summaryLoading
-                  ? COPY.summary.summarizing
-                  : hasSummary
-                    ? 'Summary'
-                    : COPY.thread.summarizeThread}
-              </Button>
+              />
             ) : null}
+
+            {onAskAi ? <AskAiButton open={chatOpen} onClick={onAskAi} /> : null}
 
             {onTogglePin ? (
               <Button

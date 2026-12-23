@@ -297,6 +297,25 @@ export function createChromeNetAdapter(): NetAdapter {
         ok: res.ok,
         url: res.url || req.url,
         headers,
+        async *textStream(): AsyncIterable<string> {
+          const reader = res.body?.getReader();
+          const decoder = new TextDecoder();
+          try {
+            while (reader) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              yield decoder.decode(value, { stream: true });
+            }
+            const rest = decoder.decode();
+            if (rest) yield rest;
+          } catch (err) {
+            throw toNetError(err);
+          } finally {
+            finish();
+            // Stopping early must also stop the server.
+            controller.abort();
+          }
+        },
         async text(): Promise<string> {
           return new TextDecoder().decode(await getBytes());
         },

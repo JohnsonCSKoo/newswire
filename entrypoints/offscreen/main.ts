@@ -10,15 +10,18 @@ import type { SearchBackend, Services } from '@core/adapters';
 import { createHnApi } from '@core/hn/api';
 import type { RequestMap } from '@core/messages';
 import { defaultSettings, resolveSettings } from '@core/settings';
-import type { ArticlePipeline, HnApi, JobRegistry, Summarizer } from '@core/services';
+import type { ArticlePipeline, ChatService, HnApi, JobRegistry, Summarizer } from '@core/services';
 import type {
+  ArticleDoc,
   CachePlan,
   ItemId,
   SearchResult,
   StorageReport,
   StorageReportCategory,
   Summary,
+  Thread,
 } from '@core/types';
+import { createChatService, createExchangeMemory, serveChatPorts } from '@features/chat';
 import { registerNotifyJobs } from '@features/notify';
 import {
   buildStorySearchDocs,
@@ -53,6 +56,7 @@ interface OffscreenRuntime {
   api: HnApi;
   articles: ArticlePipeline;
   summarizer: Summarizer;
+  chat: ChatService;
   topics: TopicClassifier;
   search: SearchBackend;
   registry: JobRegistry;
@@ -75,7 +79,16 @@ async function initRuntime(): Promise<OffscreenRuntime> {
   const services = await createExtensionServices();
   const api = createHnApi(services.net, services.clock);
   const articles = createArticlePipeline(services);
-  const summarizer = createSummarizer(services);
+  const exchanges = createExchangeMemory(() => services.clock.now());
+  const summarizer = createSummarizer(services, { onExchange: exchanges.remember });
+  const chat = createChatService(services, {
+    memory: exchanges,
+    cachedSummary: summarizer.cached,
+    loadSource: async ({ targetKind, targetId }) =>
+      targetKind === 'article'
+        ? { article: await loadArticleDoc({ services, articles }, targetId) }
+        : { thread: await loadThread({ services, api }, parseStoryId(targetId)) },
+  });
   const topics = createTopicClassifier(
     services,
     createTextGenerator(services),
@@ -97,7 +110,7 @@ async function initRuntime(): Promise<OffscreenRuntime> {
   const pump = createJobPump(services, registry);
   pump.start();
 
-  return { services, api, articles, summarizer, topics, search, registry, pump };
+  return { services, api, articles, summarizer, chat, topics, search, registry, pump };
 }
 
 function getRuntime(): Promise<OffscreenRuntime> {
@@ -121,6 +134,41 @@ async function enforceBudget(rt: OffscreenRuntime): Promise<void> {
   });
 }
 
+async function loadArticleDoc(
+  rt: Pick<OffscreenRuntime, 'services' | 'articles'>,
+  targetId: string,
+): Promise<ArticleDoc> {
+  let record =
+    (await rt.services.storage.articles.get(targetId)) ??
+    (await rt.services.storage.articles.getByUrl(targetId));
+  if (!record?.doc && /^https?:\/\//i.test(targetId)) {
+    record = await rt.articles.getArticle(targetId, {
+      persist: false,
+      priority: 'interactive',
+    });
+  }
+  if (!record?.doc) {
+    throw new Error('Newswire could not read the text of this article.');
+  }
+  return record.doc;
+}
+
+function parseStoryId(targetId: string): ItemId {
+  const storyId = Number.parseInt(targetId, 10);
+  if (!Number.isSafeInteger(storyId) || storyId <= 0) {
+    throw new Error(`Invalid story id (${targetId}).`);
+  }
+  return storyId;
+}
+
+async function loadThread(
+  rt: Pick<OffscreenRuntime, 'services' | 'api'>,
+  storyId: ItemId,
+): Promise<Thread> {
+  const stored = await rt.services.storage.threads.get(storyId);
+  return stored?.thread ?? (await rt.api.getThread(storyId));
+}
+
 async function handleSummaryGet(
   rt: OffscreenRuntime,
   req: RequestMap['summary.get']['req'],
@@ -133,35 +181,18 @@ async function handleSummaryGet(
   }
 
   if (targetKind === 'article') {
-    let record =
-      (await rt.services.storage.articles.get(targetId)) ??
-      (await rt.services.storage.articles.getByUrl(targetId));
-    if (!record?.doc && /^https?:\/\//i.test(targetId)) {
-      record = await rt.articles.getArticle(targetId, {
-        persist: false,
-        priority: 'interactive',
-      });
-    }
-    if (!record?.doc) {
-      throw new Error(`Article content not available for summary (${targetId}).`);
-    }
     return rt.summarizer.summarize({
       targetKind: 'article',
       targetId,
       kind,
-      article: record.doc,
+      article: await loadArticleDoc(rt, targetId),
       refresh,
       detail,
     });
   }
 
   if (targetKind === 'thread') {
-    const storyId = Number.parseInt(targetId, 10);
-    if (!Number.isSafeInteger(storyId) || storyId <= 0) {
-      throw new Error(`Invalid story id for thread summary (${targetId}).`);
-    }
-    const stored = await rt.services.storage.threads.get(storyId);
-    const thread = stored?.thread ?? (await rt.api.getThread(storyId));
+    const thread = await loadThread(rt, parseStoryId(targetId));
     return rt.summarizer.summarize({
       targetKind: 'thread',
       targetId,
@@ -183,8 +214,7 @@ async function handleSummaryGet(
   ) {
     throw new Error(`Invalid subtree target for summary (${targetId}).`);
   }
-  const stored = await rt.services.storage.threads.get(storyId);
-  const thread = stored?.thread ?? (await rt.api.getThread(storyId));
+  const thread = await loadThread(rt, storyId);
   return rt.summarizer.summarize({
     targetKind: 'subtree',
     targetId,
@@ -336,6 +366,11 @@ async function dispatchOffscreenRequest(type: string, payload: unknown): Promise
       return (cached ?? null) satisfies RequestMap['summary.cached']['res'];
     }
 
+    case 'chat.prepare': {
+      const req = payload as RequestMap['chat.prepare']['req'];
+      return rt.chat.prepare(req);
+    }
+
     case 'topics.get': {
       const req = payload as RequestMap['topics.get']['req'];
       const topics = await rt.topics.getTopics(req.stories, { cachedOnly: req.cachedOnly });
@@ -479,6 +514,8 @@ async function dispatchOffscreenRequest(type: string, payload: unknown): Promise
       throw new Error(`Unsupported offscreen message type: ${type}`);
   }
 }
+
+serveChatPorts(chrome.runtime.onConnect, async () => (await getRuntime()).chat);
 
 chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
   const m = message as { type?: string; target?: string } | null;

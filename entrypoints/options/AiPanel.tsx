@@ -1,5 +1,5 @@
 /**
- * AI & Summaries configuration panel.
+ * AI summaries & Ask AI configuration panel.
  * API keys are stored strictly in chrome.storage.local (Secrets), never synced or exported.
  */
 
@@ -10,13 +10,13 @@ import {
   DEFAULT_LLAMACPP_BASE_URL,
   DEFAULT_OLLAMA_BASE_URL,
   getProviderOriginPermission,
-  isUnencryptedRemoteUrl,
   validateServerBaseUrl,
 } from '@features/summarize/permissions';
 import { PROVIDER_META, PROVIDER_ORDER, fetchOpenAiModels } from '@features/summarize/providers';
 import { Button, Card, Select, Tag, Toggle, pushToast } from '@ui/design-system';
-import { useCallback, useEffect, useId, useMemo, useState } from 'preact/hooks';
-import { LocalServerHelp, OllamaHelp, readExtensionOrigin } from './OllamaHelp';
+import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
+import { readExtensionOrigin } from './OllamaHelp';
+import { ProviderConfigRows } from './ProviderConfigRows';
 import { TopicsSection } from './TopicsSection';
 import type { OptionsBridge } from './storage-bridge';
 
@@ -37,6 +37,11 @@ export interface AiPanelProps {
 
 const PROVIDER_OPTIONS = [
   { value: 'off', label: 'Off' },
+  ...PROVIDER_ORDER.map((id) => ({ value: id, label: PROVIDER_META[id].label })),
+];
+
+const CHAT_PROVIDER_OPTIONS = [
+  { value: 'same', label: 'Same as summaries' },
   ...PROVIDER_ORDER.map((id) => ({ value: id, label: PROVIDER_META[id].label })),
 ];
 
@@ -72,10 +77,6 @@ function createBrowserNetAdapter(): NetAdapter {
   };
 }
 
-function isLocalOpenAiProvider(id: AiProviderId | null): id is 'llamacpp' | 'custom' {
-  return id === 'llamacpp' || id === 'custom';
-}
-
 export function AiPanel({
   bridge,
   settings,
@@ -89,7 +90,6 @@ export function AiPanel({
 
   const [permStatus, setPermStatus] = useState<Record<string, boolean>>({});
   const [apiKeyDrafts, setApiKeyDrafts] = useState<Partial<Record<AiProviderId, string>>>({});
-  const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({});
   const [customBaseUrl, setCustomBaseUrl] = useState<string>(
     ai.ollamaBaseUrl || DEFAULT_OLLAMA_BASE_URL,
   );
@@ -99,12 +99,6 @@ export function AiPanel({
     llamacpp: ai.baseUrls?.llamacpp ?? DEFAULT_LLAMACPP_BASE_URL,
     custom: ai.baseUrls?.custom ?? '',
   }));
-  const [urlError, setUrlError] = useState<string | null>(null);
-  const [showOllamaHelp, setShowOllamaHelp] = useState(false);
-  const [foundModels, setFoundModels] = useState<string[]>([]);
-  const [modelsLoading, setModelsLoading] = useState(false);
-  const [modelsError, setModelsError] = useState<string | null>(null);
-  const ollamaHelpId = `nw-ollama-help-${useId()}`;
 
   useEffect(() => {
     setApiKeyDrafts({ ...secrets.apiKeys });
@@ -122,12 +116,9 @@ export function AiPanel({
   }, [ai.baseUrls]);
 
   const activeProvider: AiProviderId | null = ai.provider === 'off' ? null : ai.provider;
-
-  useEffect(() => {
-    setFoundModels([]);
-    setModelsError(null);
-    setUrlError(null);
-  }, [activeProvider]);
+  const chatProviderId: AiProviderId | null = ai.chatProvider === 'same' ? null : ai.chatProvider;
+  const effectiveChatProvider: AiProviderId | null = chatProviderId ?? activeProvider;
+  const chatUsesDifferentProvider = Boolean(chatProviderId && chatProviderId !== activeProvider);
 
   const effectiveBaseUrls = useMemo(
     () => ({
@@ -136,6 +127,15 @@ export function AiPanel({
       custom: baseUrlDrafts.custom ?? '',
     }),
     [ai.baseUrls, baseUrlDrafts],
+  );
+
+  const originFor = useCallback(
+    (id: AiProviderId) =>
+      getProviderOriginPermission(id, {
+        ollamaBaseUrl: customBaseUrl || DEFAULT_OLLAMA_BASE_URL,
+        baseUrls: effectiveBaseUrls,
+      }),
+    [customBaseUrl, effectiveBaseUrls],
   );
 
   const refreshPermissions = useCallback(async () => {
@@ -159,10 +159,7 @@ export function AiPanel({
   }, [refreshPermissions]);
 
   const handleRequestOrigin = async (providerId: AiProviderId) => {
-    const origin = getProviderOriginPermission(providerId, {
-      ollamaBaseUrl: customBaseUrl || DEFAULT_OLLAMA_BASE_URL,
-      baseUrls: effectiveBaseUrls,
-    });
+    const origin = originFor(providerId);
     if (!origin) return;
     const granted = await bridge.requestPermission({ origins: [origin] });
     setPermStatus((prev) => ({ ...prev, [providerId]: granted }));
@@ -173,10 +170,7 @@ export function AiPanel({
   };
 
   const handleRevokeOrigin = async (providerId: AiProviderId) => {
-    const origin = getProviderOriginPermission(providerId, {
-      ollamaBaseUrl: customBaseUrl || DEFAULT_OLLAMA_BASE_URL,
-      baseUrls: effectiveBaseUrls,
-    });
+    const origin = originFor(providerId);
     if (!origin) return;
     const removed = await bridge.removePermission({ origins: [origin] });
     if (removed) {
@@ -210,102 +204,138 @@ export function AiPanel({
     pushToast({ message: `Cleared ${PROVIDER_META[providerId].label} API key` });
   };
 
-  const handleBaseUrlCommit = (providerId: 'llamacpp' | 'custom', raw: string) => {
+  const handleOllamaBaseUrlCommit = (raw: string) => {
+    onUpdateField('ai', 'ollamaBaseUrl', raw.trim() || DEFAULT_OLLAMA_BASE_URL);
+  };
+
+  const handleLocalBaseUrlCommit = (
+    providerId: 'llamacpp' | 'custom',
+    raw: string,
+  ): string | null => {
     const trimmed = raw.trim();
     if (!trimmed) {
-      setUrlError(providerId === 'custom' ? null : 'Enter an http:// or https:// server address.');
       if (providerId === 'custom') {
         const nextBaseUrls = { ...ai.baseUrls };
         delete nextBaseUrls.custom;
         onUpdateField('ai', 'baseUrls', nextBaseUrls);
-      } else {
-        setBaseUrlDrafts((prev) => ({ ...prev, llamacpp: DEFAULT_LLAMACPP_BASE_URL }));
-        onUpdateField('ai', 'baseUrls', {
-          ...ai.baseUrls,
-          llamacpp: DEFAULT_LLAMACPP_BASE_URL,
-        });
-        setUrlError(null);
+        return null;
       }
-      return;
+      setBaseUrlDrafts((prev) => ({ ...prev, llamacpp: DEFAULT_LLAMACPP_BASE_URL }));
+      onUpdateField('ai', 'baseUrls', {
+        ...ai.baseUrls,
+        llamacpp: DEFAULT_LLAMACPP_BASE_URL,
+      });
+      return null;
     }
     const valid = validateServerBaseUrl(trimmed);
     if (!valid.ok) {
-      setUrlError(valid.error);
-      return;
+      return valid.error;
     }
-    setUrlError(null);
     onUpdateField('ai', 'baseUrls', {
       ...ai.baseUrls,
       [providerId]: valid.url,
     });
+    return null;
   };
 
-  const handleFindModels = async (providerId: 'llamacpp' | 'custom') => {
+  const handleFindModels = async (providerId: 'llamacpp' | 'custom'): Promise<string[]> => {
     const rawUrl = baseUrlDrafts[providerId] ?? '';
     const valid = validateServerBaseUrl(rawUrl);
     if (!valid.ok) {
-      setModelsError(valid.error);
-      setFoundModels([]);
-      return;
+      throw new Error(valid.error);
     }
     const origin = getProviderOriginPermission(providerId, { customBaseUrl: valid.url });
     if (origin && !(await bridge.hasPermission({ origins: [origin] }))) {
-      setModelsError(`Grant access to ${origin} below first.`);
-      setFoundModels([]);
-      return;
+      throw new Error(`Grant access to ${origin} below first.`);
     }
-    setModelsLoading(true);
-    setModelsError(null);
-    setFoundModels([]);
-    try {
-      const apiKey = (apiKeyDrafts[providerId] ?? secrets.apiKeys[providerId] ?? '').trim();
-      const serverName = PROVIDER_META[providerId].label;
-      const list = fetchModels
-        ? await fetchModels({
-            baseUrl: valid.url,
-            apiKey: apiKey || undefined,
-            serverName,
-            providerId,
-          })
-        : await fetchOpenAiModels(createBrowserNetAdapter(), {
-            baseUrl: valid.url,
-            apiKey: apiKey || undefined,
-            serverName,
-            providerId,
-            extensionOrigin: readExtensionOrigin(),
-          });
-      if (list.length === 0) {
-        setModelsError(`${serverName} returned no models.`);
-      } else {
-        setFoundModels(list);
-      }
-    } catch (err) {
-      setModelsError(err instanceof Error ? err.message : 'Could not reach the server.');
-    } finally {
-      setModelsLoading(false);
+    const apiKey = (apiKeyDrafts[providerId] ?? secrets.apiKeys[providerId] ?? '').trim();
+    const serverName = PROVIDER_META[providerId].label;
+    const list = fetchModels
+      ? await fetchModels({
+          baseUrl: valid.url,
+          apiKey: apiKey || undefined,
+          serverName,
+          providerId,
+        })
+      : await fetchOpenAiModels(createBrowserNetAdapter(), {
+          baseUrl: valid.url,
+          apiKey: apiKey || undefined,
+          serverName,
+          providerId,
+          extensionOrigin: readExtensionOrigin(),
+        });
+    if (list.length === 0) {
+      throw new Error(`${serverName} returned no models.`);
     }
+    return list;
   };
 
   const activeMeta = activeProvider ? PROVIDER_META[activeProvider] : null;
   const activeModel = activeProvider ? (ai.models[activeProvider] ?? '') : '';
-  const showSetupHelp = activeProvider === 'ollama' || isLocalOpenAiProvider(activeProvider);
-  const activeLocalUrl = isLocalOpenAiProvider(activeProvider)
-    ? (baseUrlDrafts[activeProvider] ?? '')
+
+  const chatMeta = chatProviderId ? PROVIDER_META[chatProviderId] : null;
+  const chatModel = chatProviderId ? (ai.chatModels[chatProviderId] ?? '') : '';
+  const chatModelFallback = chatProviderId
+    ? ai.models[chatProviderId]?.trim() || PROVIDER_META[chatProviderId].defaultModel
     : '';
-  const showCustomHttpWarning =
-    activeProvider === 'custom' && isUnencryptedRemoteUrl(activeLocalUrl);
-  const showApiKeyRow =
-    Boolean(activeMeta?.requiresApiKey) || isLocalOpenAiProvider(activeProvider);
+  const chatProviderHint =
+    ai.chatProvider === 'same'
+      ? activeProvider === 'chrome-builtin'
+        ? 'Questions use the same built-in model, which reads the text once for the first question.'
+        : 'Right after a summary, the model can continue from the text it just read, so the first answer is quicker.'
+      : chatUsesDifferentProvider
+        ? `It reads the text once itself. ${chatMeta?.privacyNote ?? ''}`
+        : 'It reads the text once itself. Uses the server address and key from above with its own model.';
+
+  const chatMissingIssues = useMemo(() => {
+    if (!ai.useChat) return { items: [] as string[], needsPermission: false };
+    if (!effectiveChatProvider) {
+      return {
+        items: ['Choose a summary provider above or pick a chat provider here to use Ask AI.'],
+        needsPermission: false,
+      };
+    }
+    const meta = PROVIDER_META[effectiveChatProvider];
+    const items: string[] = [];
+    let needsPermission = false;
+
+    if (effectiveChatProvider === 'custom') {
+      const valid = validateServerBaseUrl(baseUrlDrafts.custom ?? '');
+      if (!valid.ok) {
+        items.push('Enter a server address for Custom server to use Ask AI.');
+      }
+    }
+
+    if (meta.requiresApiKey && !secrets.apiKeys[effectiveChatProvider]) {
+      const article = /^[aeiou]/i.test(meta.label) ? 'an' : 'a';
+      items.push(`Save ${article} ${meta.label} API key to use Ask AI.`);
+    }
+
+    const origin = originFor(effectiveChatProvider);
+    if (origin && !permStatus[effectiveChatProvider]) {
+      needsPermission = true;
+      items.push(`Grant host access for ${meta.label} (${origin}) to use Ask AI.`);
+    }
+
+    return { items, needsPermission };
+  }, [
+    ai.useChat,
+    baseUrlDrafts.custom,
+    effectiveChatProvider,
+    originFor,
+    permStatus,
+    secrets.apiKeys,
+  ]);
 
   return (
     <div class="nw-opt-section-stack">
       <div class="nw-opt-page-head">
         <div>
-          <h1 class="nw-opt-title">AI summaries</h1>
+          <h1 class="nw-opt-title">AI summaries &amp; Ask AI</h1>
           <p class="nw-opt-subtitle">
-            Off until you pick a provider. Chrome&apos;s built-in model runs locally; cloud
-            providers receive the text you summarize and, if turned on, story titles and site names
-            for topics. API keys stay local, out of sync and exports.
+            Off until you pick a provider. Chrome&apos;s built-in model runs locally. Other
+            providers receive the article or thread text you summarize, your Ask AI questions, and
+            story titles for topics if turned on. API keys stay local, out of sync and exports.
           </p>
         </div>
       </div>
@@ -330,248 +360,130 @@ export function AiPanel({
           />
         </div>
 
-        {showSetupHelp && activeProvider ? (
-          <>
-            <div class="nw-setting-row nw-opt-ollama-help-bar">
-              <div class="nw-setting-info">
-                <span class="nw-setting-hint">
-                  {activeProvider === 'ollama'
-                    ? 'Ollama blocks extensions until you allow them.'
-                    : activeProvider === 'llamacpp'
-                      ? 'Run llama-server with your model, then grant access below.'
-                      : 'Use any server that supports OpenAI-style /chat/completions.'}
-                </span>
-              </div>
-              <Button
-                size="sm"
-                variant="secondary"
-                aria-expanded={showOllamaHelp}
-                aria-controls={ollamaHelpId}
-                onClick={() => setShowOllamaHelp((open) => !open)}
-              >
-                Setup help
-              </Button>
-            </div>
-            {showOllamaHelp ? (
-              activeProvider === 'ollama' ? (
-                <OllamaHelp id={ollamaHelpId} hostAccessGranted={Boolean(permStatus.ollama)} />
-              ) : (
-                <LocalServerHelp
-                  id={ollamaHelpId}
-                  provider={activeProvider}
-                  hostAccessGranted={Boolean(permStatus[activeProvider])}
-                />
-              )
-            ) : null}
-          </>
+        {activeProvider ? (
+          <ProviderConfigRows
+            provider={activeProvider}
+            scope="summary"
+            modelValue={activeModel}
+            onModelChange={(value) =>
+              onUpdateField('ai', 'models', {
+                ...ai.models,
+                [activeProvider]: value,
+              })
+            }
+            ollamaBaseUrl={customBaseUrl}
+            onOllamaBaseUrlInput={setCustomBaseUrl}
+            onOllamaBaseUrlCommit={handleOllamaBaseUrlCommit}
+            localBaseUrl={
+              activeProvider === 'llamacpp' || activeProvider === 'custom'
+                ? (baseUrlDrafts[activeProvider] ?? '')
+                : ''
+            }
+            onLocalBaseUrlInput={(p, val) => setBaseUrlDrafts((prev) => ({ ...prev, [p]: val }))}
+            onLocalBaseUrlCommit={handleLocalBaseUrlCommit}
+            apiKeyDraft={apiKeyDrafts[activeProvider] ?? ''}
+            onApiKeyDraftChange={(p, val) => setApiKeyDrafts((prev) => ({ ...prev, [p]: val }))}
+            onSaveApiKey={handleSaveApiKey}
+            onClearApiKey={handleClearApiKey}
+            hostAccessGranted={Boolean(permStatus[activeProvider])}
+            hostOrigin={originFor(activeProvider)}
+            onRequestOrigin={handleRequestOrigin}
+            onRevokeOrigin={handleRevokeOrigin}
+            onFindModels={handleFindModels}
+          />
         ) : null}
+      </section>
 
-        {activeProvider && activeMeta ? (
+      <section class="nw-setting-group" aria-label="Ask AI">
+        <div class="nw-setting-group__head">Ask AI</div>
+
+        <div class="nw-setting-row">
+          <div class="nw-setting-info">
+            <span class="nw-setting-label">Ask AI</span>
+            <span class="nw-setting-hint">
+              Ask questions about an article or thread. Sends its text and your questions to the
+              chosen chat provider.
+            </span>
+          </div>
+          <Toggle
+            checked={ai.useChat}
+            aria-label="Ask AI"
+            onChange={(v) => onUpdateField('ai', 'useChat', v)}
+          />
+        </div>
+
+        {ai.useChat ? (
           <>
-            {activeProvider === 'ollama' ? (
-              <div class="nw-setting-row">
-                <div class="nw-setting-info">
-                  <span class="nw-setting-label">Base URL</span>
-                  <span class="nw-setting-hint">Address of your Ollama server.</span>
-                </div>
-                <input
-                  type="url"
-                  class="nw-input nw-opt-text-input"
-                  aria-label="Ollama base URL"
-                  placeholder={DEFAULT_OLLAMA_BASE_URL}
-                  value={customBaseUrl}
-                  onInput={(e) => setCustomBaseUrl(e.currentTarget.value)}
-                  onChange={(e) =>
-                    onUpdateField(
-                      'ai',
-                      'ollamaBaseUrl',
-                      e.currentTarget.value.trim() || DEFAULT_OLLAMA_BASE_URL,
-                    )
-                  }
-                />
-              </div>
-            ) : null}
-
-            {isLocalOpenAiProvider(activeProvider) ? (
-              <div class="nw-setting-row nw-setting-row--stacked">
-                <div class="nw-setting-info">
-                  <span class="nw-setting-label">Server address</span>
-                  <span class="nw-setting-hint">
-                    {activeProvider === 'llamacpp'
-                      ? 'Default port is 9931. Older versions of llama.cpp used 8080.'
-                      : 'Accepts addresses with or without /v1 or /chat/completions.'}
-                  </span>
-                </div>
-                <input
-                  type="url"
-                  class="nw-input nw-opt-text-input"
-                  aria-label="Server address"
-                  placeholder={
-                    activeProvider === 'llamacpp'
-                      ? DEFAULT_LLAMACPP_BASE_URL
-                      : 'http://localhost:1234/v1'
-                  }
-                  value={activeLocalUrl}
-                  onInput={(e) => {
-                    const nextVal = e.currentTarget.value;
-                    setBaseUrlDrafts((prev) => ({ ...prev, [activeProvider]: nextVal }));
-                    setUrlError(null);
-                  }}
-                  onChange={(e) => handleBaseUrlCommit(activeProvider, e.currentTarget.value)}
-                />
-                {urlError ? (
-                  <span class="nw-setting-hint nw-opt-inline-error" role="alert">
-                    {urlError}
-                  </span>
-                ) : null}
-                {showCustomHttpWarning ? (
-                  <span class="nw-setting-hint nw-opt-inline-warning" role="alert">
-                    This address uses http:// and is not this computer or a private network address.
-                    Text and any API key travel unencrypted.
-                  </span>
-                ) : null}
-              </div>
-            ) : null}
-
-            <div class="nw-setting-row nw-setting-row--stacked">
+            <div class="nw-setting-row">
               <div class="nw-setting-info">
-                <span class="nw-setting-label">Model ({activeMeta.label})</span>
-                <span class="nw-setting-hint">
-                  {isLocalOpenAiProvider(activeProvider)
-                    ? 'Optional. Leave blank to use the first model returned by the server.'
-                    : `Leave blank to use default (${activeMeta.defaultModel}).`}
-                </span>
+                <span class="nw-setting-label">Chat provider</span>
+                <span class="nw-setting-hint">{chatProviderHint}</span>
               </div>
-              <div class="nw-opt-key-row">
-                <input
-                  type="text"
-                  class="nw-input nw-opt-text-input"
-                  aria-label="Model override"
-                  placeholder={
-                    isLocalOpenAiProvider(activeProvider)
-                      ? 'Optional (auto-detected)'
-                      : activeMeta.defaultModel
-                  }
-                  value={activeModel}
-                  onChange={(e) => {
-                    const nextModels = {
-                      ...ai.models,
-                      [activeProvider]: e.currentTarget.value.trim(),
-                    };
-                    onUpdateField('ai', 'models', nextModels);
-                  }}
-                />
-                {isLocalOpenAiProvider(activeProvider) ? (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    loading={modelsLoading}
-                    onClick={() => void handleFindModels(activeProvider)}
-                  >
-                    Find models
-                  </Button>
-                ) : null}
-              </div>
-              {modelsError ? (
-                <span class="nw-setting-hint nw-opt-inline-error" role="alert">
-                  {modelsError}
-                </span>
-              ) : null}
-              {foundModels.length > 0 ? (
-                <div class="nw-opt-model-choices" role="group" aria-label="Available models">
-                  {foundModels.map((modelId) => (
-                    <Button
-                      key={modelId}
-                      size="sm"
-                      variant={activeModel === modelId ? 'primary' : 'secondary'}
-                      onClick={() =>
-                        onUpdateField('ai', 'models', {
-                          ...ai.models,
-                          [activeProvider]: modelId,
-                        })
-                      }
-                    >
-                      {modelId}
-                    </Button>
-                  ))}
-                </div>
-              ) : null}
+              <Select
+                aria-label="Chat provider"
+                value={ai.chatProvider}
+                options={CHAT_PROVIDER_OPTIONS}
+                onChange={(v) => onUpdateField('ai', 'chatProvider', v)}
+              />
             </div>
 
-            {showApiKeyRow ? (
-              <div class="nw-setting-row nw-setting-row--stacked">
-                <div class="nw-setting-info">
-                  <span class="nw-setting-label">
-                    {isLocalOpenAiProvider(activeProvider)
-                      ? `${activeMeta.label} API key (optional)`
-                      : `${activeMeta.label} API key`}
-                  </span>
-                  <span class="nw-setting-hint">
-                    Stored in chrome.storage.local only; never synced or included in backups.
-                  </span>
-                </div>
-                <div class="nw-opt-key-row">
-                  {revealedKeys[activeProvider] ? (
-                    <input
-                      type="text"
-                      class="nw-input nw-opt-key-input"
-                      aria-label={`${activeMeta.label} API key`}
-                      data-testid="ai-api-key-input"
-                      placeholder={
-                        isLocalOpenAiProvider(activeProvider) ? 'Optional API key' : 'Enter API key'
-                      }
-                      value={apiKeyDrafts[activeProvider] ?? ''}
-                      onInput={(e) =>
-                        setApiKeyDrafts((prev) => ({
-                          ...prev,
-                          [activeProvider]: e.currentTarget.value,
-                        }))
-                      }
-                    />
-                  ) : (
-                    <input
-                      type="password"
-                      class="nw-input nw-opt-key-input"
-                      aria-label={`${activeMeta.label} API key`}
-                      data-testid="ai-api-key-input"
-                      placeholder={
-                        isLocalOpenAiProvider(activeProvider) ? 'Optional API key' : 'Enter API key'
-                      }
-                      value={apiKeyDrafts[activeProvider] ?? ''}
-                      onInput={(e) =>
-                        setApiKeyDrafts((prev) => ({
-                          ...prev,
-                          [activeProvider]: e.currentTarget.value,
-                        }))
-                      }
-                    />
-                  )}
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() =>
-                      setRevealedKeys((prev) => ({
-                        ...prev,
-                        [activeProvider]: !prev[activeProvider],
-                      }))
-                    }
-                  >
-                    {revealedKeys[activeProvider] ? 'Hide' : 'Show'}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    onClick={() => void handleSaveApiKey(activeProvider)}
-                  >
-                    Save key
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => void handleClearApiKey(activeProvider)}
-                  >
-                    Clear
-                  </Button>
+            {chatProviderId ? (
+              <ProviderConfigRows
+                provider={chatProviderId}
+                scope="chat"
+                showConnectionFields={chatUsesDifferentProvider}
+                showHostAccess={chatUsesDifferentProvider}
+                modelValue={chatModel}
+                modelFallback={chatModelFallback}
+                onModelChange={(value) =>
+                  onUpdateField('ai', 'chatModels', {
+                    ...ai.chatModels,
+                    [chatProviderId]: value,
+                  })
+                }
+                ollamaBaseUrl={customBaseUrl}
+                onOllamaBaseUrlInput={setCustomBaseUrl}
+                onOllamaBaseUrlCommit={handleOllamaBaseUrlCommit}
+                localBaseUrl={
+                  chatProviderId === 'llamacpp' || chatProviderId === 'custom'
+                    ? (baseUrlDrafts[chatProviderId] ?? '')
+                    : ''
+                }
+                onLocalBaseUrlInput={(p, val) =>
+                  setBaseUrlDrafts((prev) => ({ ...prev, [p]: val }))
+                }
+                onLocalBaseUrlCommit={handleLocalBaseUrlCommit}
+                apiKeyDraft={apiKeyDrafts[chatProviderId] ?? ''}
+                onApiKeyDraftChange={(p, val) => setApiKeyDrafts((prev) => ({ ...prev, [p]: val }))}
+                onSaveApiKey={handleSaveApiKey}
+                onClearApiKey={handleClearApiKey}
+                hostAccessGranted={Boolean(permStatus[chatProviderId])}
+                hostOrigin={originFor(chatProviderId)}
+                onRequestOrigin={handleRequestOrigin}
+                onRevokeOrigin={handleRevokeOrigin}
+                onFindModels={handleFindModels}
+              />
+            ) : null}
+
+            {chatMissingIssues.items.length > 0 ? (
+              <div class="nw-setting-row nw-opt-chat-notice" role="status">
+                <div class="nw-opt-alert nw-opt-alert--warn nw-opt-chat-notice__box">
+                  <div class="nw-opt-chat-notice__text">
+                    {chatMissingIssues.items.map((msg) => (
+                      <span key={msg}>{msg}</span>
+                    ))}
+                  </div>
+                  {chatMissingIssues.needsPermission &&
+                  effectiveChatProvider &&
+                  !chatUsesDifferentProvider ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void handleRequestOrigin(effectiveChatProvider)}
+                    >
+                      Grant access
+                    </Button>
+                  ) : null}
                 </div>
               </div>
             ) : null}
@@ -592,10 +504,7 @@ export function AiPanel({
         <div class="nw-opt-perm-list">
           {PROVIDER_ORDER.map((id) => {
             const meta = PROVIDER_META[id];
-            const origin = getProviderOriginPermission(id, {
-              ollamaBaseUrl: customBaseUrl || DEFAULT_OLLAMA_BASE_URL,
-              baseUrls: effectiveBaseUrls,
-            });
+            const origin = originFor(id);
             const granted = Boolean(permStatus[id]);
             const hasKey = Boolean(secrets.apiKeys[id]);
 

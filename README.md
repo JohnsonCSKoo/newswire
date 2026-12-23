@@ -15,6 +15,7 @@ Project site: https://johnsoncskoo.github.io/newswire/
 - **Keyboard navigation and command palette**: Move with `j` and `k`, open split view with `v`, open reader view with `r`, and open the command palette with `Ctrl+K` / `Cmd+K`.
 - **Filters, saved stories, and backup**: Filter by keywords, domains, and users; keep a Saved list; export and import settings.
 - **Optional summaries**: Off by default. Summarize articles or threads using Chrome's built-in on-device model, a local Ollama instance, or your own API key.
+- **Ask AI**: Ask questions about an article or thread next to its summary. Answers stream in and link to the comments they cite. Chat uses the summary model unless you pick another one in settings.
 - **Optional story topics**: Off by default. The same AI provider tags feed stories with topics (AI, Security, Space and 15 more, plus your own), and you choose which ones to see.
 - **Classic HN toggle**: Return to the unmodified Hacker News page at any time from the top bar.
 
@@ -44,6 +45,8 @@ Ollama blocks requests from browser extensions by default, so you need to set on
 
 Large threads use a quick single-call summary by default on local models, with a **Summarize more** button to run a full split-and-merge summary.
 
+**Ask AI** continues from the summary when both use the same model, so the model does not read the text again while it still has it in memory. A different chat model reads the text once, then reuses it for follow-up questions if the server caches prompts.
+
 ## Development
 
 ```bash
@@ -61,6 +64,7 @@ npm run lint       # Run ESLint and Prettier checks
 - **Required hosts**: `news.ycombinator.com`, `hn.algolia.com`, and `hacker-news.firebaseio.com` to render Hacker News feeds and threads.
 - **Optional site access**: Reading or caching linked articles inside Hacker News requires an optional site-access permission that Chrome requests on first use.
 - **Optional summaries**: Summaries are off by default. If you choose a cloud summary provider, only the text being summarised is sent to that provider (its host permission is requested when configured).
+- **Ask AI**: The article or comments, a saved summary if there is one, your questions, and the answers so far are sent to the chat provider you chose. Conversations are kept in memory only.
 - **Optional story topics**: Topics are off by default. While they are on, story titles and site names from the feeds you open are sent to the AI provider you chose.
 
 - **Privacy policy**: https://johnsoncskoo.github.io/newswire/privacy.html

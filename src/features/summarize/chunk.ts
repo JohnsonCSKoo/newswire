@@ -345,6 +345,15 @@ export interface MapReduceSummaryResult {
   includedComments: number;
   tokensIn?: number;
   tokensOut?: number;
+  /** Set when one call held all the text, so chat can continue from it. */
+  exchange?: PromptExchange;
+}
+
+/** A prompt as it was sent, and the raw reply. */
+export interface PromptExchange {
+  systemPrompt: string;
+  userPrompt: string;
+  reply: string;
 }
 
 /**
@@ -354,11 +363,13 @@ export interface MapReduceSummaryResult {
  */
 export async function runMapReduceThreadSummary(params: {
   storyTitle: string;
+  storyText?: string;
   plan: ThreadChunkPlan;
   provider: SummaryProvider;
   providerCtx: ProviderContext;
   model: string;
   promptOpts: PromptOptions;
+  keepPrompt?: boolean;
   signal?: AbortSignal;
   onProgress?: (text: string) => void;
 }): Promise<MapReduceSummaryResult> {
@@ -391,12 +402,17 @@ export async function runMapReduceThreadSummary(params: {
 
   if (plan.chunks.length === 1) {
     const chunk = plan.chunks[0]!;
-    const prompts = buildThreadPrompts(storyTitle, chunk.text, promptOpts);
+    const prompts = buildThreadPrompts(
+      { title: storyTitle, text: params.storyText },
+      chunk.text,
+      promptOpts,
+    );
     const res = await provider.generate(
       {
         systemPrompt: prompts.systemPrompt,
         userPrompt: prompts.userPrompt,
         model,
+        keepPrompt: params.keepPrompt,
         expectJson: !allowPlainTextFallback,
         length: promptOpts.length,
         signal,
@@ -413,6 +429,7 @@ export async function runMapReduceThreadSummary(params: {
       output,
       model: res.model,
       includedComments: chunk.comments.length,
+      exchange: { ...prompts, reply: res.text },
       tokensIn: hasTokensIn ? totalTokensIn : undefined,
       tokensOut: hasTokensOut ? totalTokensOut : undefined,
     };

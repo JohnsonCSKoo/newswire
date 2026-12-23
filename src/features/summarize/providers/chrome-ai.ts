@@ -1,5 +1,6 @@
 import {
   SummarizeError,
+  toMessages,
   type ProviderContext,
   type ProviderGenerateRequest,
   type ProviderGenerateResult,
@@ -29,12 +30,15 @@ export interface ChromeBuiltinSummarizerApi {
 export interface ChromeLanguageModelApi {
   availability(): Promise<string>;
   create(options?: {
-    initialPrompts?: Array<{ role: 'system'; content: string }>;
+    initialPrompts?: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
     signal?: AbortSignal;
-  }): Promise<{
-    prompt(input: string, options?: { signal?: AbortSignal }): Promise<string>;
-    destroy?(): void;
-  }>;
+  }): Promise<ChromeLanguageModelSession>;
+}
+
+export interface ChromeLanguageModelSession {
+  prompt(input: string, options?: { signal?: AbortSignal }): Promise<string>;
+  promptStreaming?(input: string, options?: { signal?: AbortSignal }): AsyncIterable<string>;
+  destroy?(): void;
 }
 
 export interface ChromeAiGlobalLike {
@@ -141,6 +145,8 @@ export function createChromeAiProvider(
   };
 }
 
+const CHROME_SESSION_IDLE_MS = 10 * 60_000;
+
 export function createChromePromptProvider(
   getGlobal: () => ChromeAiGlobalLike = () => globalThis as unknown as ChromeAiGlobalLike,
 ): SummaryProvider {
@@ -152,6 +158,15 @@ export function createChromePromptProvider(
       return false;
     }
   };
+  /** The last chat session. It already holds the text, so a follow-up needs no second read. */
+  let kept: { conversation: string; session: ChromeLanguageModelSession } | undefined;
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  const dropKept = () => {
+    clearTimeout(idleTimer);
+    kept?.session.destroy?.();
+    kept = undefined;
+  };
+
   return {
     id: 'chrome-builtin',
     defaultModel: 'chrome-prompt',
@@ -167,13 +182,44 @@ export function createChromePromptProvider(
           { provider: 'chrome-builtin' },
         );
       }
-      let session: Awaited<ReturnType<ChromeLanguageModelApi['create']>> | undefined;
+      const messages = toMessages(req);
+      const question = messages.pop()!.content;
+      const initialPrompts = [{ role: 'system' as const, content: req.systemPrompt }, ...messages];
+      let session: ChromeLanguageModelSession | undefined;
+      let keep = false;
       try {
-        session = await api.create({
-          initialPrompts: [{ role: 'system', content: req.systemPrompt }],
-          signal: req.signal,
-        });
-        const text = await session.prompt(req.userPrompt, { signal: req.signal });
+        if (req.onText && kept?.conversation === JSON.stringify(initialPrompts)) {
+          session = kept.session;
+          kept = undefined;
+          clearTimeout(idleTimer);
+        } else {
+          if (req.onText) dropKept();
+          // Not tied to `signal`: aborting it later would destroy a session worth keeping.
+          session = await api.create({ initialPrompts });
+        }
+        req.signal?.throwIfAborted();
+        let text = '';
+        if (req.onText && session.promptStreaming) {
+          for await (const piece of session.promptStreaming(question, { signal: req.signal })) {
+            text += piece;
+            req.onText(text);
+          }
+        } else {
+          text = await session.prompt(question, { signal: req.signal });
+          req.onText?.(text);
+        }
+        if (req.onText) {
+          keep = true;
+          kept = {
+            conversation: JSON.stringify([
+              ...initialPrompts,
+              { role: 'user', content: question },
+              { role: 'assistant', content: text },
+            ]),
+            session,
+          };
+          idleTimer = setTimeout(dropKept, CHROME_SESSION_IDLE_MS);
+        }
         return { text, model: req.model };
       } catch (cause) {
         throw new SummarizeError('provider-error', "Chrome's built-in model failed to answer.", {
@@ -181,7 +227,7 @@ export function createChromePromptProvider(
           cause,
         });
       } finally {
-        session?.destroy?.();
+        if (!keep) session?.destroy?.();
       }
     },
   };

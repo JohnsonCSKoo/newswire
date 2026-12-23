@@ -78,6 +78,7 @@ export {
   RefreshIcon,
   OfflineIcon,
   SparklesIcon,
+  MessageQuestionIcon,
   SettingsIcon,
   CheckIcon,
   CopyIcon,

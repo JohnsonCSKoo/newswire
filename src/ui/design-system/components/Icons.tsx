@@ -48,6 +48,16 @@ export function CommentIcon(props: IconProps) {
   );
 }
 
+export function MessageQuestionIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z" />
+      <path d="M10.3 8.1a2.3 2.3 0 0 1 4.4.8c0 1.4-2.2 1.7-2.2 2.7" />
+      <line x1="12.5" y1="14.3" x2="12.51" y2="14.3" />
+    </Svg>
+  );
+}
+
 export function BookmarkIcon({ filled, ...props }: IconProps & { filled?: boolean }) {
   return (
     <Svg {...props}>

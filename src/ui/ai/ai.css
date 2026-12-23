@@ -1,0 +1,494 @@
+/* Newswire AI Controls & Chat Panel Styles
+ * Shadow-DOM-safe styles using --nw-* design tokens inside @layer nw.components.
+ */
+
+@layer nw.components {
+  /* =========================================================================
+     1. SUMMARIZE & ASK AI BUTTONS + READY INDICATOR
+     ========================================================================= */
+  .nw-summarize-btn,
+  .nw-ask-ai-btn {
+    --nw-ready-cutout: var(--nw-surface);
+    gap: 6px;
+  }
+
+  .nw-inline-reader__bar .nw-summarize-btn,
+  .nw-inline-reader__bar .nw-ask-ai-btn {
+    --nw-ready-cutout: var(--nw-surface-raised);
+  }
+
+  .nw-summarize-btn__icon {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+  }
+
+  .nw-summary-ready-mark {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: var(--nw-accent);
+    flex-shrink: 0;
+    vertical-align: middle;
+  }
+
+  .nw-summarize-btn__mark {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    box-shadow: 0 0 0 1.5px var(--nw-ready-cutout);
+  }
+
+  .nw-summarize-btn[data-ready='true'] .nw-summarize-btn__icon svg {
+    fill: currentColor;
+    fill-opacity: 0.16;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .nw-summarize-btn:not(:disabled):hover,
+    .nw-ask-ai-btn:not(:disabled):hover {
+      --nw-ready-cutout: var(--nw-surface-raised);
+    }
+  }
+
+  .nw-summarize-btn[aria-pressed='true'],
+  .nw-ask-ai-btn[aria-pressed='true'] {
+    --nw-ready-cutout: var(--nw-accent-subtle);
+    background-color: var(--nw-accent-subtle);
+    border-color: var(--nw-accent);
+    color: var(--nw-text);
+  }
+
+  .nw-summarize-btn[aria-pressed='true'] .nw-summarize-btn__icon,
+  .nw-ask-ai-btn[aria-pressed='true'] svg {
+    color: var(--nw-accent);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .nw-summarize-btn[aria-pressed='true']:not(:disabled):hover,
+    .nw-ask-ai-btn[aria-pressed='true']:not(:disabled):hover {
+      background-color: var(--nw-accent-subtle);
+      border-color: var(--nw-accent);
+    }
+  }
+
+  /* =========================================================================
+     2. CHAT PANEL SHELL
+     ========================================================================= */
+  .nw-chat-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--nw-s-3);
+    min-width: 0;
+    background: var(--nw-surface-raised);
+    border: 1px solid var(--nw-border-strong);
+    border-radius: var(--nw-r-sm);
+    padding: var(--nw-s-3) var(--nw-s-4);
+    margin-bottom: var(--nw-s-4);
+    font-family: var(--nw-font-ui);
+    color: var(--nw-text);
+  }
+
+  .nw-chat-panel__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--nw-s-2);
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  .nw-chat-panel__title-group {
+    display: flex;
+    align-items: center;
+    gap: 6px var(--nw-s-2);
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    min-width: 0;
+    min-height: 28px;
+  }
+
+  .nw-chat-panel__title-group > svg {
+    flex-shrink: 0;
+  }
+
+  .nw-chat-panel__title {
+    margin: 0;
+    font-size: var(--nw-text-sm);
+    font-weight: var(--nw-weight-semibold);
+    line-height: 1.3;
+    color: var(--nw-text);
+  }
+
+  .nw-chat-panel__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--nw-s-1);
+    flex-shrink: 0;
+  }
+
+  .nw-chat-notice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--nw-s-3);
+    flex-wrap: wrap;
+    font-size: var(--nw-text-sm);
+    line-height: var(--nw-lh-ui);
+    color: var(--nw-text-muted);
+  }
+
+  .nw-chat-panel__coverage {
+    margin: -4px 0 0;
+    font-size: var(--nw-text-xs);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+    color: var(--nw-text-muted);
+  }
+
+  /* =========================================================================
+     3. CONVERSATION LOG & TURNS
+     ========================================================================= */
+  .nw-chat-log {
+    display: flex;
+    flex-direction: column;
+    gap: var(--nw-s-2);
+    min-width: 0;
+    min-height: 0;
+    max-height: min(46vh, 420px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 2px;
+  }
+
+  .nw-chat-log--empty {
+    overflow-y: visible;
+  }
+
+  .nw-chat-opening,
+  .nw-chat-waiting {
+    display: flex;
+    align-items: center;
+    gap: var(--nw-s-2);
+    font-size: var(--nw-text-sm);
+    color: var(--nw-text-muted);
+  }
+
+  .nw-chat-opening .nw-btn-spinner,
+  .nw-chat-waiting .nw-btn-spinner {
+    flex-shrink: 0;
+    color: var(--nw-text-muted);
+  }
+
+  .nw-chat-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: var(--nw-s-2);
+    margin-top: var(--nw-s-2);
+  }
+
+  /* ChatPanel sits on --nw-surface-raised, so lift skeleton contrast like SummaryPanel. */
+  .nw-chat-panel .nw-skeleton {
+    background-color: var(--nw-border);
+    background-color: color-mix(in srgb, var(--nw-border-strong) 45%, var(--nw-surface-raised));
+  }
+
+  .nw-chat-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .nw-chat-suggestion {
+    appearance: none;
+    border: 1px solid var(--nw-border);
+    border-radius: var(--nw-r-btn);
+    background: var(--nw-surface);
+    color: var(--nw-text);
+    font-family: var(--nw-font-ui);
+    font-size: var(--nw-text-xs);
+    font-weight: var(--nw-weight-medium);
+    line-height: 1.35;
+    text-align: left;
+    padding: 5px 10px;
+    max-width: 100%;
+    cursor: pointer;
+    transition:
+      background-color var(--nw-m-out) var(--nw-ease),
+      border-color var(--nw-m-out) var(--nw-ease);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .nw-chat-suggestion:hover {
+      border-color: var(--nw-border-strong);
+      background: var(--nw-bg);
+      transition-duration: var(--nw-m-in);
+    }
+  }
+
+  .nw-chat-suggestion:focus-visible {
+    outline: var(--nw-focus-w) solid var(--nw-focus);
+    outline-offset: var(--nw-focus-offset);
+    transition: none;
+  }
+
+  .nw-chat-turn {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .nw-chat-turn--user {
+    padding: var(--nw-s-2) var(--nw-s-3);
+    background: var(--nw-surface);
+    border: 1px solid var(--nw-border);
+    border-radius: var(--nw-r-sm);
+  }
+
+  .nw-chat-turn--assistant + .nw-chat-turn--user {
+    margin-top: var(--nw-s-2);
+  }
+
+  .nw-chat-turn__question {
+    margin: 0;
+    font-size: var(--nw-text-sm);
+    font-weight: var(--nw-weight-semibold);
+    line-height: 1.45;
+    color: var(--nw-text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .nw-chat-turn--assistant {
+    padding: 2px 2px var(--nw-s-1);
+    max-width: min(var(--nw-measure, 68ch), 100%);
+  }
+
+  .nw-chat-turn__stopped {
+    margin: var(--nw-s-1) 0 0;
+    font-size: var(--nw-text-xs);
+    color: var(--nw-text-muted);
+  }
+
+  .nw-chat-stream-caret {
+    display: inline-block;
+    width: 6px;
+    height: 13px;
+    margin-top: 4px;
+    border-radius: 1px;
+    background-color: var(--nw-accent);
+    vertical-align: middle;
+    animation: nw-chat-blink 950ms steps(2, start) infinite;
+  }
+
+  @keyframes nw-chat-blink {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.25;
+    }
+  }
+
+  /* =========================================================================
+     4. REPLY TYPOGRAPHY (text nodes only, scroll inside code blocks)
+     ========================================================================= */
+  .nw-chat-reply {
+    min-width: 0;
+    max-width: 100%;
+    font-size: var(--nw-text-sm);
+    line-height: var(--nw-lh-comment, 1.56);
+    color: var(--nw-text);
+    overflow-wrap: anywhere;
+  }
+
+  .nw-chat-reply__p {
+    margin: 0 0 0.65em;
+  }
+
+  .nw-chat-reply__p:last-child,
+  .nw-chat-reply__list:last-child,
+  .nw-chat-reply__pre:last-child,
+  .nw-chat-reply__heading:last-child {
+    margin-bottom: 0;
+  }
+
+  .nw-chat-reply__heading {
+    margin: 0.95em 0 0.35em;
+    font-size: var(--nw-text-sm);
+    font-weight: var(--nw-weight-semibold);
+    line-height: 1.35;
+    color: var(--nw-text);
+  }
+
+  .nw-chat-reply__heading:first-child {
+    margin-top: 0;
+  }
+
+  .nw-chat-reply__list {
+    margin: 0 0 0.65em;
+    padding-left: 1.35em;
+  }
+
+  .nw-chat-reply__list li {
+    margin-bottom: 0.3em;
+  }
+
+  .nw-chat-reply__list li:last-child {
+    margin-bottom: 0;
+  }
+
+  .nw-chat-reply__inline-code {
+    font-family: var(--nw-font-mono);
+    font-size: 0.875em;
+    letter-spacing: var(--nw-tracking-mono, -0.01em);
+    background: var(--nw-surface);
+    border: 1px solid var(--nw-border);
+    border-radius: var(--nw-r-xs);
+    padding: 0.08em 0.32em;
+    overflow-wrap: anywhere;
+  }
+
+  .nw-chat-reply__pre {
+    margin: 0.65em 0;
+    padding: var(--nw-s-2) var(--nw-s-3);
+    background: var(--nw-surface);
+    border: 1px solid var(--nw-border);
+    border-radius: var(--nw-r-xs);
+    max-width: 100%;
+    overflow-x: auto;
+    font-family: var(--nw-font-mono);
+    font-size: var(--nw-text-xs);
+    line-height: 1.48;
+    white-space: pre;
+    overflow-wrap: normal;
+  }
+
+  .nw-chat-reply__pre:focus-visible {
+    outline: var(--nw-focus-w) solid var(--nw-focus);
+    outline-offset: var(--nw-focus-offset);
+  }
+
+  .nw-chat-reply__pre code {
+    font-family: inherit;
+    font-size: inherit;
+    background: transparent;
+    border: 0;
+    padding: 0;
+  }
+
+  .nw-chat-reply__cite {
+    margin: 0 2px;
+    vertical-align: baseline;
+  }
+
+  /* =========================================================================
+     5. ERROR & COMPOSER
+     ========================================================================= */
+  .nw-chat-error.nw-state-view {
+    padding: var(--nw-s-3);
+    gap: var(--nw-s-1);
+    border-radius: var(--nw-r-sm);
+  }
+
+  .nw-chat-error .nw-state-view-title {
+    font-size: var(--nw-text-sm);
+  }
+
+  .nw-chat-error .nw-state-view-body {
+    font-size: var(--nw-text-xs);
+  }
+
+  .nw-chat-form {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--nw-s-2);
+    min-width: 0;
+    padding-top: var(--nw-s-2);
+    border-top: 1px solid var(--nw-border);
+  }
+
+  .nw-chat-form__input {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    min-height: max(32px, calc(var(--nw-touch-min) - 4px));
+    max-height: 7.5em;
+    padding: 6px 10px;
+    border: 1px solid var(--nw-border-strong);
+    border-radius: var(--nw-r-btn);
+    background: var(--nw-surface);
+    color: var(--nw-text);
+    font-family: var(--nw-font-ui);
+    font-size: var(--nw-text-sm);
+    line-height: 1.42;
+    resize: none;
+    overflow-y: auto;
+  }
+
+  .nw-chat-form__input::placeholder {
+    color: var(--nw-text-muted);
+  }
+
+  .nw-chat-form__input:focus-visible {
+    outline: var(--nw-focus-w) solid var(--nw-focus);
+    outline-offset: 1px;
+  }
+
+  .nw-chat-form__action {
+    flex: 0 0 auto;
+    min-width: 4.6em;
+    min-height: max(32px, calc(var(--nw-touch-min) - 4px));
+  }
+
+  /* =========================================================================
+     6. SIDE PANEL FULL-HEIGHT ADAPTATION & NARROW WIDTHS
+     ========================================================================= */
+  .nw-sidepanel__body > .nw-chat-panel {
+    height: 100%;
+    margin-bottom: 0;
+  }
+
+  .nw-sidepanel__body > .nw-chat-panel .nw-chat-log {
+    flex: 1 1 auto;
+    max-height: none;
+  }
+
+  @media (max-width: 640px) {
+    .nw-chat-panel {
+      padding: var(--nw-s-3);
+    }
+
+    .nw-chat-suggestion {
+      min-height: 36px;
+    }
+  }
+
+  /* =========================================================================
+     7. REDUCED MOTION
+     ========================================================================= */
+  @media (prefers-reduced-motion: reduce) {
+    .nw-chat-suggestion {
+      transition: none;
+    }
+
+    .nw-chat-stream-caret {
+      animation: none;
+    }
+  }
+
+  [data-motion='reduced'] .nw-chat-suggestion,
+  [data-motion='off'] .nw-chat-suggestion {
+    transition: none;
+  }
+
+  [data-motion='reduced'] .nw-chat-stream-caret,
+  [data-motion='off'] .nw-chat-stream-caret {
+    animation: none;
+  }
+}

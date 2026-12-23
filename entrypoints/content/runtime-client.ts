@@ -9,7 +9,14 @@
  * absent (e.g. jsdom unit tests).
  */
 
-import type { ErrorResponse, RequestMap, RequestType, ResponseOf } from '@core/messages';
+import type {
+  ChatPortEvent,
+  ChatPortRequest,
+  ErrorResponse,
+  RequestMap,
+  RequestType,
+  ResponseOf,
+} from '@core/messages';
 import {
   defaultSettings,
   migrateSettings,
@@ -27,6 +34,7 @@ import type {
   Story,
   UserNote,
 } from '@core/types';
+import { askOverPort } from '@ui/ai';
 
 export type LocalState = ResponseOf<'state.load'>;
 
@@ -42,6 +50,8 @@ export interface EarlyThemeHint {
 
 export interface RuntimeClient {
   sendMessage<T extends RequestType>(type: T, req: RequestMap[T]['req']): Promise<ResponseOf<T>>;
+  /** Streams one chat answer. The returned function stops the model. */
+  askChat(req: ChatPortRequest, onEvent: (event: ChatPortEvent) => void): () => void;
   loadSettings(): Promise<Settings>;
   saveSettings(settings: Settings): Promise<void>;
   subscribeSettings(cb: (settings: Settings) => void): () => void;
@@ -177,6 +187,7 @@ export function createRuntimeClient(): RuntimeClient {
 
   return {
     sendMessage,
+    askChat: askOverPort,
 
     async loadSettings(): Promise<Settings> {
       if (!hasChromeStorageSync()) {
@@ -273,6 +284,7 @@ export function createMemoryRuntimeClient(opts?: {
     req: RequestMap[T]['req'],
   ) => Promise<ResponseOf<T>> | ResponseOf<T>;
   onOpenOptions?: () => void;
+  onAskChat?: RuntimeClient['askChat'];
 }): RuntimeClient {
   let settings = structuredClone(opts?.settings ?? defaultSettings());
   const readStates: Record<ItemId, ReadState> = structuredClone(opts?.readStates ?? {});
@@ -289,6 +301,9 @@ export function createMemoryRuntimeClient(opts?: {
         return await opts.onMessage(type, req);
       }
       throw new Error(`Unhandled test message: ${type}`);
+    },
+    askChat(req, onEvent) {
+      return opts?.onAskChat?.(req, onEvent) ?? (() => undefined);
     },
     async loadSettings() {
       return structuredClone(settings);

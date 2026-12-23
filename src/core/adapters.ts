@@ -319,6 +319,8 @@ export interface NetResponse {
   text(): Promise<string>;
   json<T = unknown>(): Promise<T>;
   arrayBuffer(): Promise<ArrayBuffer>;
+  /** Decoded text as it arrives (streamed AI replies). Use instead of `text()`, not with it. */
+  textStream?(): AsyncIterable<string>;
 }
 
 /** Rejections from `fetch` are `NetError` carrying `info`. */

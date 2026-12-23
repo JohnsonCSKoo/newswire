@@ -114,6 +114,7 @@
 
   .nw-thread-summarize-btn {
     min-width: 11.8em;
+    max-width: 100%;
     justify-content: center;
   }
 

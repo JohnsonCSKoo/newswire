@@ -54,6 +54,10 @@ entrypoints/*   -> everything; the only place that touches chrome.* and builds r
 
 **Summaries.** `Summary` keyed by `targetKind:targetId:kind:provider:model:promptVersion:contentHash` (plus optional `:mode` and `:optionsHash` when settings vary); `points[]` carry `SummaryCitation` (`commentId`, `quote`). Optional `mode` (`'quick' | 'full'`) and `coverage` (`{ included, total }`). `AiProviderId` includes `chrome-builtin`, `openai`, `anthropic`, `google`, `openrouter`, `ollama`, `llamacpp`, `custom`. `AiSettings` includes `baseUrls`, `threadDetail` (`'auto' | 'quick' | 'full'`), and `showSavedSummaries`.
 
+**Ask AI.** `AiSettings` has `useChat`, `chatProvider` (`'same'` or an `AiProviderId`) and `chatModels`. `ChatTargetKind` is `'article' | 'thread'`; `ChatTurn` is `{ role, text }`; `ChatInfo` is `{ provider, model, coverage? }`, with `coverage` (comments for threads, words for articles) only when the model reads part of the text. The page keeps the conversation and sends all of it with each question.
+
+**Prompt reuse.** Summaries and chat share `READER_SYSTEM_PROMPT`, and the source text comes before the task. When chat uses the model that just wrote a single-call summary, it continues those exact messages, so a prompt cache can match them. Each request only adds to the end of the previous one. Changing the shared prompt or the order breaks reuse without any visible error; `src/features/chat/chat.test.ts` guards it.
+
 **Jobs.** `Job` + `JobPayload` union (`fetch-thread`, `fetch-feed`, `fetch-article`, `summarize`, `index`, `refresh`, `poll-replies`). Add a new type by extending the union and registering a handler.
 
 **Storage records and search.** `StoredStory`, `StoredThread`, `StorageUsage`, `EvictionPolicy/Report`, `SearchDoc/Filters/Hit`, `BackupChunk`.
@@ -80,13 +84,16 @@ entrypoints/*   -> everything; the only place that touches chrome.* and builds r
 - `HnApi` (team A, `core/hn/api`): feed ids, stories, `getThread` (one Algolia call, Firebase fallback), user, updates, max item, search, "other discussions of this URL".
 - `ArticlePipeline` (team D, `features/reader`): `resolve` (no network), `preflight`, `getArticle` (idempotent by url + extractor version; `persist` flag distinguishes in-memory from offline cache), `extract(html, finalUrl)` (needs a DOM, so it runs in offscreen or an extension page).
 - `Summarizer`: `availableProviders`, `summarize`, `cached`.
+- `ChatService` (`features/chat`): `prepare` (loads the text and checks the provider, asks the model nothing) and `ask` (streams one answer). Runs in the offscreen document.
 - `JobHandler` / `JobRegistry`: the feature owning a job type registers the handler; the pump (team C, `features/offline`) runs them with a lease heartbeat.
 
 ## Messages (`messages.ts`)
 
 `RequestMap` is `{ 'name': { req, res } }`; use `RequestOf<T>` / `ResponseOf<T>` helpers. Events (`EventMap`): `settings.changed`, `job.progress`, `job.finished`, `storage.changed`, `hn.layout-warning`. Messages must be structured-clone safe. The page-world HN document can never send these; only our content script and extension pages can.
 
-Currently defined requests: `job.enqueue`, `job.status`, `job.pump`, `article.get`, `article.preflight`, `summary.get` (optional `detail: 'full'`), `summary.cached` (local cache only, returns `Summary | null`), `reading.open-split`, `reading.open-sidepanel`, `headers.csp-mode` (implemented in the background in Phase 0), `feed.prefetch`. Only `headers.csp-mode` and a `ping` are implemented; the rest are contract only.
+Currently defined requests: `job.enqueue`, `job.status`, `job.pump`, `article.get`, `article.preflight`, `summary.get` (optional `detail: 'full'`), `summary.cached` (local cache only, returns `Summary | null`), `chat.prepare`, `reading.open-split`, `reading.open-sidepanel`, `headers.csp-mode` (implemented in the background in Phase 0), `feed.prefetch`. Only `headers.csp-mode` and a `ping` are implemented; the rest are contract only.
+
+Answers do not fit request/response, so each question opens a `chrome.runtime.connect` port named `CHAT_PORT` straight to the offscreen document, after `chat.prepare` has made sure it exists. The page sends one `ChatPortRequest`, gets `ChatPortEvent`s back, and closes the port to stop the model.
 
 ## Execution contexts
 

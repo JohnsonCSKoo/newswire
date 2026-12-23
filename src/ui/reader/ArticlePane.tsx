@@ -16,7 +16,6 @@ import {
 import {
   Button,
   COPY,
-  CheckIcon,
   CloseIcon,
   EmptyState,
   ErrorState,
@@ -25,9 +24,9 @@ import {
   Skeleton,
   ExternalLinkIcon,
   SidePanelIcon,
-  SparklesIcon,
   SplitIcon,
 } from '@ui/design-system';
+import { AskAiButton, SummarizeButton } from '@ui/ai';
 import { formatThreadRelativeTime } from '@ui/thread';
 import { formatPublishedDate } from './format-date';
 import { AccessPrompt } from './AccessPrompt';
@@ -66,7 +65,9 @@ export interface ArticlePaneProps {
   summaryLoading?: boolean;
   hasSummary?: boolean;
   summaryOpen?: boolean;
-  /** Optional summary panel rendered above the article body. */
+  onAskAi?: () => void;
+  chatOpen?: boolean;
+  /** Summary and chat panels rendered above the article body. */
   summarySlot?: ComponentChildren;
   onClose?: () => void;
   onCollapse?: () => void;
@@ -230,6 +231,8 @@ export function ArticlePane({
   summaryLoading = false,
   hasSummary = false,
   summaryOpen = false,
+  onAskAi,
+  chatOpen = false,
   summarySlot,
   onClose,
   onCollapse,
@@ -501,19 +504,15 @@ export function ArticlePane({
           ) : null}
 
           {onSummarize ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              class="nw-summarize-btn"
+            <SummarizeButton
               loading={summaryLoading}
-              aria-pressed={summaryOpen ? 'true' : 'false'}
-              aria-label={hasSummary ? 'Summary (saved summary available)' : undefined}
-              icon={hasSummary ? <CheckIcon size={14} /> : <SparklesIcon size={14} />}
+              hasSummary={hasSummary}
+              open={summaryOpen}
               onClick={onSummarize}
-            >
-              {summaryLoading ? COPY.summary.summarizing : hasSummary ? 'Summary' : 'Summarize'}
-            </Button>
+            />
           ) : null}
+
+          {onAskAi ? <AskAiButton open={chatOpen} onClick={onAskAi} /> : null}
 
           <div class="nw-font-controls" role="group" aria-label="Article font size">
             <button

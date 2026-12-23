@@ -12,7 +12,7 @@ import {
 import { createIdbStorage, type IdbStorage } from '@core/storage';
 import type { ArticleRecord, ItemId, Settings, Summary, Thread } from '@core/types';
 import {
-  CheckIcon,
+  COPY,
   DESIGN_SYSTEM_CSS,
   EmptyState,
   ExternalLinkIcon,
@@ -24,6 +24,15 @@ import {
   useColorScheme,
   type TabItem,
 } from '@ui/design-system';
+import {
+  AI_UI_CSS,
+  ChatPanel,
+  SummaryReadyMark,
+  askOverPort,
+  useChats,
+  type ChatClient,
+  type ChatTarget,
+} from '@ui/ai';
 import { ArticlePane, READER_UI_CSS, SummaryPanel } from '@ui/reader';
 import { THREAD_UI_CSS, ThreadView } from '@ui/thread';
 import {
@@ -35,7 +44,7 @@ import {
 } from '../shared/chrome-adapters';
 import './style.css';
 
-type PanelTab = 'comments' | 'article' | 'summary';
+type PanelTab = 'comments' | 'article' | 'summary' | 'chat';
 
 const SETTINGS_KEY = 'newswire.settings';
 const STYLE_ELEMENT_ID = 'nw-sidepanel-styles';
@@ -44,7 +53,7 @@ function ensureSidePanelStyles(): void {
   if (document.getElementById(STYLE_ELEMENT_ID)) return;
   const style = document.createElement('style');
   style.id = STYLE_ELEMENT_ID;
-  style.textContent = [DESIGN_SYSTEM_CSS, THREAD_UI_CSS, READER_UI_CSS].join('\n');
+  style.textContent = [DESIGN_SYSTEM_CSS, THREAD_UI_CSS, READER_UI_CSS, AI_UI_CSS].join('\n');
   document.head.appendChild(style);
 }
 
@@ -63,6 +72,11 @@ async function sendRequest<T extends RequestType>(
   }
   return response as RequestMap[T]['res'];
 }
+
+const CHAT_CLIENT: ChatClient = {
+  prepare: (req) => sendRequest('chat.prepare', req),
+  ask: askOverPort,
+};
 
 let cachedStoragePromise: Promise<IdbStorage> | undefined;
 function getStorage(): Promise<IdbStorage> {
@@ -357,6 +371,26 @@ function SidePanelApp() {
     loadSummary,
   ]);
 
+  const { useChat: chatEnabled, chatProvider } = effectiveSettings.ai;
+  const chatConfigured = chatProvider === 'same' ? aiConfigured : true;
+  const chatWith = useChats(CHAT_CLIENT);
+  const commentIds = useMemo(() => new Set(thread?.comments.map((c) => c.id)), [thread]);
+  /** Asked from the Article tab, chat is about the article; otherwise about the thread. */
+  const [chatAboutArticle, setChatAboutArticle] = useState(false);
+  const chatTarget: ChatTarget | undefined =
+    activeUrl && (chatAboutArticle || !target?.storyId)
+      ? { kind: 'article', id: activeUrl }
+      : target?.storyId
+        ? { kind: 'thread', id: String(target.storyId) }
+        : undefined;
+  const openChat = (aboutArticle: boolean) => {
+    setChatAboutArticle(aboutArticle);
+    setActiveTab('chat');
+  };
+  useEffect(() => {
+    if (!chatEnabled) setActiveTab((tab) => (tab === 'chat' ? 'comments' : tab));
+  }, [chatEnabled]);
+
   const handleOpenExternal = () => {
     const url =
       activeUrl ??
@@ -399,8 +433,9 @@ function SidePanelApp() {
     {
       id: 'summary',
       label: 'Summary',
-      icon: summary ? <CheckIcon size={12} /> : undefined,
+      icon: summary && !summaryLoading ? <SummaryReadyMark /> : undefined,
     },
+    ...(chatEnabled ? [{ id: 'chat' as const, label: COPY.chat.askAi }] : []),
   ];
 
   const hasTarget = Boolean(target?.storyId || activeUrl);
@@ -444,6 +479,7 @@ function SidePanelApp() {
                 error={threadError}
                 threadSettings={effectiveSettings.threads}
                 highlightedCommentId={highlightedCommentId}
+                onAskAi={chatEnabled ? () => openChat(false) : undefined}
                 onRetry={target?.storyId ? () => void loadThread(target.storyId!) : undefined}
                 onSummarize={() => {
                   setActiveTab('summary');
@@ -471,6 +507,7 @@ function SidePanelApp() {
                 onRetry={
                   activeUrl ? () => void loadArticle(activeUrl, target?.storyId, true) : undefined
                 }
+                onAskAi={chatEnabled ? () => openChat(true) : undefined}
                 onOpenNewTab={(url) => {
                   if (typeof chrome !== 'undefined' && typeof chrome.tabs?.create === 'function') {
                     void chrome.tabs.create({ url });
@@ -499,6 +536,21 @@ function SidePanelApp() {
                 onConfigure={handleOpenOptions}
                 onRefresh={() => void loadSummary(true)}
                 onSummarizeMore={() => void loadSummary({ detail: 'full' })}
+                onJumpToComment={(commentId) => {
+                  setHighlightedCommentId(commentId);
+                  setActiveTab('comments');
+                }}
+              />
+            )}
+
+            {activeTab === 'chat' && chatTarget && (
+              <ChatPanel
+                key={`${chatTarget.kind}:${chatTarget.id}`}
+                chat={chatWith(chatTarget)}
+                targetKind={chatTarget.kind}
+                configured={chatConfigured}
+                commentIds={commentIds}
+                onConfigure={handleOpenOptions}
                 onJumpToComment={(commentId) => {
                   setHighlightedCommentId(commentId);
                   setActiveTab('comments');

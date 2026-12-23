@@ -818,6 +818,28 @@ body {
   gap: 8px;
 }
 
+.nw-opt-chat-notice {
+  padding-top: 10px;
+  padding-bottom: 12px;
+}
+
+.nw-opt-chat-notice__box {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.nw-opt-chat-notice__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
 .nw-opt-ollama-help-bar .nw-setting-hint {
   margin-top: 0;
 }

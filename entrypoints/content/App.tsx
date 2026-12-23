@@ -36,6 +36,7 @@ import {
   useColorScheme,
   type CommandItem,
 } from '@ui/design-system';
+import { ChatPanel, useChats, type ChatClient, type ChatTarget } from '@ui/ai';
 import { buildDefaultCommands, FeedView, type FeedTabId } from '@ui/feed';
 import {
   InlineReader,
@@ -82,6 +83,18 @@ export interface AppProps {
   onNavigate?: (url: string) => void;
   /** Opens the first-run preset & defaults setup dialog when no setup choice is recorded yet. */
   enableFirstRunWelcome?: boolean;
+}
+
+const chatKey = (target: ChatTarget) => `${target.kind}:${target.id}`;
+
+const commentIdsByThread = new WeakMap<Thread, ReadonlySet<ItemId>>();
+function commentIdsOf(thread: Thread): ReadonlySet<ItemId> {
+  let ids = commentIdsByThread.get(thread);
+  if (!ids) {
+    ids = new Set(thread.comments.map((c) => c.id));
+    commentIdsByThread.set(thread, ids);
+  }
+  return ids;
 }
 
 interface SummaryFetchState {
@@ -423,6 +436,41 @@ export function App({
 
   const aiConfigured = effective.settings.ai.provider !== 'off';
   const inFlightSummariesRef = useRef<Set<string>>(new Set());
+
+  const { useChat: chatEnabled, chatProvider } = effective.settings.ai;
+  const chatConfigured = chatProvider === 'same' ? aiConfigured : true;
+  const [openChats, setOpenChats] = useState<Record<string, boolean>>({});
+  const chatClient = useMemo<ChatClient>(
+    () => ({ prepare: (req) => client.sendMessage('chat.prepare', req), ask: client.askChat }),
+    [client],
+  );
+  const chatWith = useChats(chatClient);
+
+  const setChatOpen = useCallback((target: ChatTarget, open: boolean) => {
+    setOpenChats((prev) => ({ ...prev, [chatKey(target)]: open }));
+  }, []);
+
+  /** Button props and panel for asking about one article or thread. */
+  const chatParts = (target: ChatTarget, thread?: Thread) => {
+    if (!chatEnabled) return { chatOpen: false, chatSlot: null };
+    const chatOpen = Boolean(openChats[chatKey(target)]);
+    return {
+      onAskAi: () => setChatOpen(target, !chatOpen),
+      chatOpen,
+      chatSlot: chatOpen ? (
+        <ChatPanel
+          key={chatKey(target)}
+          chat={chatWith(target)}
+          targetKind={target.kind}
+          configured={chatConfigured}
+          commentIds={thread ? commentIdsOf(thread) : undefined}
+          onJumpToComment={(id) => setHighlightedCommentId(id)}
+          onConfigure={() => client.openOptionsPage()}
+          onClose={() => setChatOpen(target, false)}
+        />
+      ) : null,
+    };
+  };
 
   const fetchSummary = useCallback(
     async (
@@ -1099,12 +1147,22 @@ export function App({
           }
         },
       });
+      if (chatEnabled) {
+        extra.push({
+          id: 'thread.ask-ai',
+          label: 'Ask AI about this thread',
+          group: 'Offline & AI',
+          keywords: ['ai', 'chat', 'question'],
+          onSelect: () => setChatOpen({ kind: 'thread', id: String(thread.story.id) }, true),
+        });
+      }
     }
 
     return [...extra, ...base];
   }, [
     aiConfigured,
     allPresets,
+    chatEnabled,
     client,
     effective.settings.keyboard.keymap,
     fetchSummary,
@@ -1117,6 +1175,7 @@ export function App({
     isWide,
     parsed.kind,
     parsed.thread,
+    setChatOpen,
     summaryMap,
     threadSplitOpen,
   ]);
@@ -1210,6 +1269,10 @@ export function App({
             void fetchSummary('article', url || String(story.id), true);
           }
         }}
+        // A story without a link has no article; its text is part of its thread.
+        {...chatParts(
+          url ? { kind: 'article', id: url } : { kind: 'thread', id: String(story.id) },
+        )}
         onOpenSplit={handleOpenSplitFromFeed}
         onClose={() => {
           setExpandedInlineIds((prev) => {
@@ -1248,6 +1311,7 @@ export function App({
       : undefined;
     const artSumKey = `article:${url || story.id}`;
     const artSumState = summaryMap[artSumKey];
+    const { chatSlot, ...chatButton } = chatParts({ kind: 'article', id: url });
 
     return {
       url,
@@ -1287,28 +1351,34 @@ export function App({
       summaryOpen: articleSummaryOpen,
       // Only while the panel is open, so a hidden one can be reopened mid-request.
       summaryLoading: articleSummaryOpen && Boolean(artSumState?.loading),
-      summarySlot: articleSummaryOpen ? (
-        <SummaryPanel
-          summary={artSumState?.summary ?? null}
-          targetKind="article"
-          loading={artSumState?.loading ?? false}
-          error={artSumState?.error ?? null}
-          requested={Boolean(artSumState)}
-          configured={aiConfigured}
-          autoOpened={Boolean(summaryAutoOpenMap[artSumKey])}
-          onConfigure={() => client.openOptionsPage()}
-          onRefresh={() => {
-            if (aiConfigured && !artSumState?.loading) {
-              void fetchSummary('article', url || String(story.id), true);
-            }
-          }}
-          onClose={() => {
-            dismissedSummaryRef.current.add(artSumKey);
-            setArticleSummaryOpen(false);
-          }}
-          title="Article summary"
-        />
-      ) : null,
+      ...chatButton,
+      summarySlot: (
+        <>
+          {articleSummaryOpen ? (
+            <SummaryPanel
+              summary={artSumState?.summary ?? null}
+              targetKind="article"
+              loading={artSumState?.loading ?? false}
+              error={artSumState?.error ?? null}
+              requested={Boolean(artSumState)}
+              configured={aiConfigured}
+              autoOpened={Boolean(summaryAutoOpenMap[artSumKey])}
+              onConfigure={() => client.openOptionsPage()}
+              onRefresh={() => {
+                if (aiConfigured && !artSumState?.loading) {
+                  void fetchSummary('article', url || String(story.id), true);
+                }
+              }}
+              onClose={() => {
+                dismissedSummaryRef.current.add(artSumKey);
+                setArticleSummaryOpen(false);
+              }}
+              title="Article summary"
+            />
+          ) : null}
+          {chatSlot}
+        </>
+      ),
     };
   };
 
@@ -1317,6 +1387,7 @@ export function App({
     const threadSumKey = `thread:${storyId}`;
     const threadSumState = summaryMap[threadSumKey];
     const currentCommentCount = thread.comments.filter((c) => !c.deleted && !c.dead).length;
+    const { chatSlot, ...chatButton } = chatParts({ kind: 'thread', id: String(storyId) }, thread);
 
     return (
       <>
@@ -1351,6 +1422,7 @@ export function App({
             />
           </div>
         ) : null}
+        {chatSlot ? <div class="nw-summary-drawer">{chatSlot}</div> : null}
 
         <ThreadView
           key={storyId}
@@ -1396,6 +1468,7 @@ export function App({
                   }
                 }
           }
+          {...chatButton}
           hasSummary={Boolean(threadSumState?.summary)}
           summaryOpen={threadSummaryOpen}
           summaryLoading={threadSummaryOpen && Boolean(threadSumState?.loading)}

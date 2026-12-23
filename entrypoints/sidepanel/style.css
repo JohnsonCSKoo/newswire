@@ -73,3 +73,13 @@ body,
   justify-content: center;
   min-height: 60vh;
 }
+
+/* Four tabs have to fit the panel's usual width. */
+.nw-sidepanel__tabs .nw-tab-list {
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.nw-sidepanel__tabs .nw-tab {
+  padding-inline: 10px;
+}

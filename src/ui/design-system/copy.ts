@@ -163,6 +163,43 @@ export const COPY = {
     errorLimit: (max: number) => `You can add up to ${max} custom topics.`,
   },
 
+  chat: {
+    askAi: 'Ask AI',
+    title: (kind: 'article' | 'thread') =>
+      kind === 'thread' ? 'Ask about this thread' : 'Ask about this article',
+    placeholder: (kind: 'article' | 'thread') =>
+      kind === 'thread' ? 'Ask about the discussion' : 'Ask about the article',
+    send: 'Ask',
+    stop: 'Stop',
+    stopped: 'Stopped',
+    retry: 'Try again',
+    clear: 'New chat',
+    close: 'Close chat',
+    reading: (kind: 'article' | 'thread') =>
+      kind === 'thread' ? 'Reading the thread' : 'Reading the article',
+    answering: 'Answering',
+    errorHeading: 'Could not answer.',
+    off: 'Choose an AI provider in settings to ask questions. Nothing is sent until you do.',
+    openSettings: 'Open settings',
+    suggestionsLabel: 'Suggested questions',
+    suggestions: (kind: 'article' | 'thread'): readonly string[] =>
+      kind === 'thread'
+        ? [
+            'What are the main disagreements?',
+            'What alternatives did commenters suggest?',
+            'What did commenters add beyond the post?',
+          ]
+        : [
+            'What is the main claim?',
+            'What evidence or trade-offs are given?',
+            'Explain the technical terms used',
+          ],
+    coverage: (kind: 'article' | 'thread', c: { included: number; total: number }) =>
+      kind === 'thread'
+        ? `Answers use ${c.included.toLocaleString()} of ${c.total.toLocaleString()} comments.`
+        : `Answers use the first ${c.included.toLocaleString()} of ${c.total.toLocaleString()} words.`,
+  },
+
   summary: {
     summarizing: 'Summarizing',
     summarizingArticle: 'Summarizing article',

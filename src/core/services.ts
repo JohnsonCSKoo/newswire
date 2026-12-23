@@ -8,6 +8,9 @@ import type {
   ArticleDoc,
   ArticleKind,
   ArticleRecord,
+  ChatInfo,
+  ChatTargetKind,
+  ChatTurn,
   FeedRef,
   ItemId,
   Job,
@@ -116,6 +119,31 @@ export interface Summarizer {
   cached(
     req: Pick<SummarizeRequest, 'targetKind' | 'targetId' | 'kind'>,
   ): Promise<Summary | undefined>;
+}
+
+export interface ChatRequest {
+  /** What the model reads is fixed per conversation, so refreshed data cannot change it midway. */
+  conversationId: string;
+  targetKind: ChatTargetKind;
+  targetId: string;
+  /** The conversation so far, ending with the new question. */
+  turns: ChatTurn[];
+  signal?: AbortSignal;
+  /** Called with the whole answer so far. */
+  onText?: (text: string) => void;
+}
+
+/** Owner: src/features/chat. */
+export interface ChatService {
+  /** Loads the text and checks the provider without calling it. */
+  prepare(req: Pick<ChatRequest, 'conversationId' | 'targetKind' | 'targetId'>): Promise<ChatInfo>;
+  ask(req: ChatRequest): Promise<{
+    text: string;
+    model: string;
+    tokensIn?: number;
+    tokensOut?: number;
+    tokensCached?: number;
+  }>;
 }
 
 /** One-off prompts to the AI provider the reader set up, for features other than summaries. */

@@ -14,6 +14,9 @@ import type {
   CacheEntry,
   CachePlan,
   CacheQuery,
+  ChatInfo,
+  ChatTargetKind,
+  ChatTurn,
   FeedRef,
   FilterRule,
   ItemId,
@@ -95,6 +98,12 @@ export interface RequestMap {
     res: Summary | null;
   };
 
+  /** Loads what chat will read and checks the provider. Sends nothing to the AI provider. */
+  'chat.prepare': {
+    req: { conversationId: string; targetKind: ChatTargetKind; targetId: string };
+    res: ChatInfo;
+  };
+
   /** Topic ids per story. Stories missing from `topics` have not been tagged yet. */
   'topics.get': {
     req: {
@@ -154,6 +163,35 @@ export type ResponseOf<T extends RequestType> = RequestMap[T]['res'];
 export interface ErrorResponse {
   __error: { name: string; message: string };
 }
+
+/**
+ * Name of the `chrome.runtime.connect` port that streams one answer from the offscreen document.
+ * Send `chat.prepare` first: it makes sure the offscreen document exists.
+ */
+export const CHAT_PORT = 'newswire.chat';
+
+export interface ChatPortRequest {
+  conversationId: string;
+  targetKind: ChatTargetKind;
+  targetId: string;
+  /** The conversation so far, ending with the new question. */
+  turns: ChatTurn[];
+}
+
+export type ChatPortEvent =
+  /** `text` is the whole answer so far. */
+  | { type: 'text'; text: string }
+  | {
+      type: 'done';
+      text: string;
+      model: string;
+      tokensIn?: number;
+      tokensOut?: number;
+      /** Prompt tokens the provider reports as reused. */
+      tokensCached?: number;
+    }
+  /** `code` is a `SummarizeErrorCode`, or 'unknown'. */
+  | { type: 'error'; code: string; message: string };
 
 export interface EventMap {
   'settings.changed': { settings: Settings };

@@ -610,6 +610,12 @@ export interface AiSettings {
   includeAuthorNames: boolean;
   maxCommentsInPrompt: number;
   cacheSummaries: boolean;
+  /** Show "Ask AI" beside the summary buttons. */
+  useChat: boolean;
+  /** 'same' = the provider and model used for summaries. */
+  chatProvider: AiProviderId | 'same';
+  /** Chat model per provider, when `chatProvider` is not 'same'. */
+  chatModels: Partial<Record<AiProviderId, string>>;
   /** Tag feed stories by topic. Sends titles and site names to the provider. */
   useTopics: boolean;
   /** Topic ids the reader does not want as tags. Empty = every topic is on. */
@@ -896,6 +902,25 @@ export interface Summary {
   mode?: 'quick' | 'full';
   coverage?: { included: number; total: number };
   createdAt: EpochMs;
+}
+
+// ---------------------------------------------------------------------------
+// Ask AI (chat about one article or thread)
+// ---------------------------------------------------------------------------
+
+export type ChatTargetKind = 'article' | 'thread';
+
+export interface ChatTurn {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+export interface ChatInfo {
+  provider: AiProviderId;
+  /** '' when a local server picks the model itself. */
+  model: string;
+  /** Set when the model gets only part of the text: comments of a thread, words of an article. */
+  coverage?: { included: number; total: number };
 }
 
 // ---------------------------------------------------------------------------

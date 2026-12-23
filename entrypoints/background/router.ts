@@ -52,6 +52,7 @@ const OFFSCREEN_FORWARDED_TYPES: ReadonlySet<RequestType> = new Set<RequestType>
   'article.preflight',
   'summary.get',
   'summary.cached',
+  'chat.prepare',
   'topics.get',
   'feed.prefetch',
   'cache.plan.start',

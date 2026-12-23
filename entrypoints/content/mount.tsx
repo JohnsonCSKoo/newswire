@@ -4,6 +4,7 @@ import { resolveEffective, validateCustomCss } from '@core/settings';
 import type { ParsedPage, Settings } from '@core/types';
 import { DESIGN_SYSTEM_CSS, injectFonts } from '@ui/design-system';
 import { FEED_UI_CSS } from '@ui/feed';
+import { AI_UI_CSS } from '@ui/ai';
 import { READER_UI_CSS } from '@ui/reader';
 import { THREAD_UI_CSS } from '@ui/thread';
 import { App } from './App';
@@ -162,6 +163,7 @@ export function mountShell(options: MountShellOptions = {}): MountedShell {
     FEED_UI_CSS,
     THREAD_UI_CSS,
     READER_UI_CSS,
+    AI_UI_CSS,
   ].join('\n');
   shadow.append(baseStyle);
 

@@ -74,19 +74,24 @@
           a normal request, including your IP address.
         </li>
         <li>
-          <strong>An AI provider:</strong> only when you pick one and ask for a summary or turn on
-          story topics.
+          <strong>An AI provider:</strong> only when you pick one and ask for a summary, ask a
+          question with Ask AI, or turn on story topics.
         </li>
       </ul>
-      <h2>AI summaries</h2>
+      <h2>AI summaries and Ask AI</h2>
       <p>
-        AI summaries are off until you pick a provider. Chrome's built-in model runs on your device
+        AI features are off until you pick a provider. Chrome's built-in model runs on your device
         and sends nothing. Ollama, llama.cpp, and custom servers send text to the address you enter,
         by default your own computer for Ollama and llama.cpp, plus your API key if you add one.
         With Anthropic, OpenAI, Google, or OpenRouter, the article title and text or the comments
-        being summarized are sent directly from your browser to that provider with your API key to
-        authenticate. Commenter names are left out unless you turn that on. Each provider handles
-        requests under its own terms and privacy policy.
+        you summarize or ask about are sent directly from your browser to that provider with your
+        API key to authenticate. Commenter names are left out unless you turn that on. Each provider
+        handles requests under its own terms and privacy policy.
+      </p>
+      <p>
+        Ask AI sends the article or comments, a saved summary if there is one, your questions, and
+        the answers so far to the provider picked for chat, which is the summary provider unless you
+        choose another. Conversations are kept in memory while the page is open and are not saved.
       </p>
       <p>
         Story topics are off until you turn them on. While they are on, the titles and site names of

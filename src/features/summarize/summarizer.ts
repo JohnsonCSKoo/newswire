@@ -32,6 +32,8 @@ import {
   planThreadChunks,
   runMapReduceArticleSummary,
   runMapReduceThreadSummary,
+  type PromptExchange,
+  type ThreadChunkOptions,
 } from './chunk';
 import { DEFAULT_OLLAMA_BASE_URL, hasProviderPermission } from './permissions';
 import {
@@ -71,6 +73,9 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   includeAuthorNames: false,
   maxCommentsInPrompt: DEFAULT_MAX_COMMENTS_IN_PROMPT,
   cacheSummaries: true,
+  useChat: true,
+  chatProvider: 'same',
+  chatModels: {},
   useTopics: false,
   topicsOff: [],
   customTopics: [],
@@ -107,7 +112,76 @@ export function resolveThreadDetailMode(
   return isLocalSummaryProvider(providerId) ? 'quick' : 'full';
 }
 
+/** How much of a thread one summary reads. Chat uses the same rule, so its text matches. */
+export function threadPlanOptions(
+  providerId: AiProviderId,
+  ai: AiSettings,
+  mode: 'quick' | 'full',
+): ThreadChunkOptions {
+  if (mode === 'full') {
+    return {
+      maxTokensPerChunk: getChunkBudgetForProvider(providerId),
+      maxComments: ai.maxCommentsInPrompt,
+      includeAuthorNames: ai.includeAuthorNames,
+    };
+  }
+  // Chrome's built-in model has the smallest context window.
+  const quickTokens =
+    providerId === 'chrome-builtin' ? DEFAULT_MAX_TOKENS_PER_CHUNK : QUICK_THREAD_MAX_TOKENS;
+  return {
+    maxTokensPerChunk: quickTokens,
+    maxTotalTokens: quickTokens,
+    maxComments: Number.MAX_SAFE_INTEGER,
+    maxCommentChars: QUICK_MAX_COMMENT_CHARS,
+    includeAuthorNames: ai.includeAuthorNames,
+  };
+}
+
+const DEFAULT_PROVIDERS = createDefaultProviders();
+
+function modelFor(
+  providerId: AiProviderId,
+  models: AiSettings['models'],
+  provider: SummaryProvider = DEFAULT_PROVIDERS[providerId],
+): string {
+  return models[providerId]?.trim() || provider.defaultModel;
+}
+
+/** The provider and model that answer questions, or undefined when none is set up. */
+export function resolveChatModel(
+  ai: AiSettings,
+): { provider: AiProviderId; model: string } | undefined {
+  const provider = ai.chatProvider === 'same' ? ai.provider : ai.chatProvider;
+  if (provider === 'off') return undefined;
+  const models =
+    ai.chatProvider === 'same' ? ai.models : { ...ai.models, ...withoutBlanks(ai.chatModels) };
+  return { provider, model: modelFor(provider, models) };
+}
+
+function withoutBlanks(models: AiSettings['chatModels']): AiSettings['chatModels'] {
+  return Object.fromEntries(Object.entries(models).filter(([, model]) => model.trim()));
+}
+
+/** Whether chat runs on the model that writes summaries, and so can continue from what it read. */
+function chatContinuesSummary(ai: AiSettings, providerId: AiProviderId, model: string): boolean {
+  if (!ai.useChat || providerId === 'chrome-builtin') return false;
+  const chat = resolveChatModel(ai);
+  return chat?.provider === providerId && chat.model === model;
+}
+
+/** A summary prompt that held all of its text in one call. */
+export interface SummaryExchange extends PromptExchange {
+  targetKind: SummarizeRequest['targetKind'];
+  targetId: string;
+  provider: AiProviderId;
+  /** As configured, which can differ from the name the provider answers with. */
+  model: string;
+  coverage?: Summary['coverage'];
+}
+
 export interface SummarizerOptions {
+  /** Called when chat could continue from a summary instead of reading the text again. */
+  onExchange?: (exchange: SummaryExchange) => void;
   /** Override AI settings on top of stored settings (useful for tests or per-call config). */
   aiSettings?: Partial<AiSettings>;
   /** Override provider implementations. */
@@ -139,6 +213,7 @@ export function resolveAiSettings(
       ...storedAi?.baseUrls,
       ...override?.baseUrls,
     },
+    chatModels: { ...storedAi?.chatModels, ...override?.chatModels },
   };
 }
 
@@ -158,6 +233,7 @@ async function computeThreadContentHash(
   const parts: string[] = [
     `story:${thread.story.id}`,
     `title:${thread.story.title}`,
+    ...(thread.story.text ? [`text:${thread.story.text}`] : []),
     subtreeRootId !== undefined ? `root:${subtreeRootId}` : 'root:all',
   ];
   for (const c of comments) {
@@ -170,7 +246,7 @@ async function computeThreadContentHash(
 }
 
 /** Checks address, host permission and API key before any network call. */
-async function assertProviderReady(
+export async function assertProviderReady(
   services: Services,
   provider: SummaryProvider,
   aiSettings: AiSettings,
@@ -178,11 +254,9 @@ async function assertProviderReady(
 ): Promise<void> {
   const providerId = provider.id;
   if (providerId === 'custom' && !(customBaseUrl || aiSettings.baseUrls?.custom?.trim())) {
-    throw new SummarizeError(
-      'invalid-request',
-      'Enter a server address in AI settings before summarizing.',
-      { provider: providerId },
-    );
+    throw new SummarizeError('invalid-request', 'Enter a server address in AI settings first.', {
+      provider: providerId,
+    });
   }
 
   const permOk = await hasProviderPermission(services.platform, providerId, {
@@ -366,6 +440,10 @@ export function createSummarizer(services: Services, opts?: SummarizerOptions): 
 
       const providerCtx = makeProviderContext(providerId, aiSettings);
       const allowPlainTextFallback = providerId === 'chrome-builtin';
+      // Chrome's Summarizer API summarizes all of its input, so instructions go beside it.
+      const taskPlacement = providerId === 'chrome-builtin' ? 'system' : 'after-content';
+      const keepPrompt = chatContinuesSummary(aiSettings, providerId, model);
+      let exchange: PromptExchange | undefined;
 
       let summaryText: string;
       let points: Summary['points'];
@@ -381,6 +459,7 @@ export function createSummarizer(services: Services, opts?: SummarizerOptions): 
           length: aiSettings.summaryLength,
           outputLanguage: aiSettings.outputLanguage,
           customInstruction: aiSettings.promptArticle,
+          taskPlacement,
         };
         const articleBody =
           req.article!.text || req.article!.blocks.map((b) => b.text).join('\n\n');
@@ -423,6 +502,7 @@ export function createSummarizer(services: Services, opts?: SummarizerOptions): 
               systemPrompt: prompts.systemPrompt,
               userPrompt: prompts.userPrompt,
               model,
+              keepPrompt,
               expectJson: !allowPlainTextFallback,
               length: aiSettings.summaryLength,
               signal: req.signal,
@@ -431,6 +511,7 @@ export function createSummarizer(services: Services, opts?: SummarizerOptions): 
             providerCtx,
           );
           const parsed = parseSummaryResponse(res.text, { allowPlainTextFallback });
+          exchange = { ...prompts, reply: res.text };
           summaryText = parsed.text;
           points = parsed.points;
           resolvedModel = res.model;
@@ -443,29 +524,20 @@ export function createSummarizer(services: Services, opts?: SummarizerOptions): 
           length: aiSettings.summaryLength,
           outputLanguage: aiSettings.outputLanguage,
           customInstruction: aiSettings.promptThread,
+          taskPlacement,
         };
-        const isQuick = requestedMode === 'quick';
-        // Chrome's built-in model has the smallest context window.
-        const quickTokens =
-          providerId === 'chrome-builtin' ? DEFAULT_MAX_TOKENS_PER_CHUNK : QUICK_THREAD_MAX_TOKENS;
-        const plan = planThreadChunks(
-          targetComments ?? [],
-          isQuick
-            ? {
-                maxTokensPerChunk: quickTokens,
-                maxTotalTokens: quickTokens,
-                maxComments: Number.MAX_SAFE_INTEGER,
-                maxCommentChars: QUICK_MAX_COMMENT_CHARS,
-                includeAuthorNames: aiSettings.includeAuthorNames,
-              }
-            : {
-                maxTokensPerChunk: opts?.maxTokensPerChunk ?? getChunkBudgetForProvider(providerId),
-                maxComments: aiSettings.maxCommentsInPrompt,
-                includeAuthorNames: aiSettings.includeAuthorNames,
-              },
-        );
+        const mode = requestedMode ?? 'full';
+        const plan = planThreadChunks(targetComments ?? [], {
+          ...threadPlanOptions(providerId, aiSettings, mode),
+          ...(mode === 'full' && opts?.maxTokensPerChunk
+            ? { maxTokensPerChunk: opts.maxTokensPerChunk }
+            : {}),
+        });
         const res = await runMapReduceThreadSummary({
           storyTitle: req.thread!.story.title,
+          // A summary of one branch is not about the post.
+          ...(req.targetKind === 'thread' ? { storyText: req.thread!.story.text } : {}),
+          keepPrompt,
           plan,
           provider,
           providerCtx,
@@ -474,6 +546,7 @@ export function createSummarizer(services: Services, opts?: SummarizerOptions): 
           signal: req.signal,
           onProgress: req.onProgress,
         });
+        exchange = res.exchange;
         summaryText = res.output.text;
         points = res.output.points;
         resolvedModel = res.model;
@@ -481,6 +554,17 @@ export function createSummarizer(services: Services, opts?: SummarizerOptions): 
         coverage = { included: res.includedComments, total: plan.totalComments };
         tokensIn = res.tokensIn;
         tokensOut = res.tokensOut;
+      }
+
+      if (exchange && keepPrompt) {
+        opts?.onExchange?.({
+          ...exchange,
+          targetKind: req.targetKind,
+          targetId: req.targetId,
+          provider: providerId,
+          model,
+          coverage,
+        });
       }
 
       const summary: Summary = {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { AiProviderId, ItemId, Summary, SummaryTargetKind } from '@core/types';
+import type { ItemId, Summary, SummaryTargetKind } from '@core/types';
 import { stripInlineCitations } from '@features/summarize/prompts';
 import {
   Button,
@@ -12,6 +12,7 @@ import {
   SparklesIcon,
   Tag,
 } from '@ui/design-system';
+import { modelLabel } from '@ui/ai';
 
 const SLOW_SUMMARY_MS = 10_000;
 
@@ -42,25 +43,6 @@ export interface SummaryPanelProps {
   onJumpToComment?: (commentId: ItemId) => void;
   title?: string;
   class?: string;
-}
-
-const PROVIDER_LABELS: Record<AiProviderId, string> = {
-  'chrome-builtin': 'Chrome built-in',
-  openai: 'OpenAI',
-  anthropic: 'Anthropic',
-  google: 'Google',
-  openrouter: 'OpenRouter',
-  ollama: 'Ollama',
-  llamacpp: 'llama.cpp',
-  custom: 'Custom server',
-};
-
-function formatProviderBadge(summary: Summary): string {
-  const provider = PROVIDER_LABELS[summary.provider] ?? summary.provider;
-  // llama.cpp names a model by its file path; the file name is enough.
-  const model =
-    summary.provider === 'llamacpp' ? summary.model.split(/[\\/]/).pop() : summary.model;
-  return model ? `${provider} · ${model}` : provider;
 }
 
 function formatSummarizedAge(createdAt: number, nowMs: number): string {
@@ -249,7 +231,7 @@ export function SummaryPanel({
           <h3 class="nw-summary-panel__title">{heading}</h3>
           {summary ? (
             <Tag tone="default" data-testid="summary-provider-badge">
-              {formatProviderBadge(summary)}
+              {modelLabel(summary.provider, summary.model)}
             </Tag>
           ) : null}
         </div>

@@ -1,8 +1,10 @@
 import { NetError } from '@core/adapters';
 import { estimateTokens } from '../chunk';
 import { DEFAULT_OLLAMA_BASE_URL, hasProviderPermission } from '../permissions';
+import { streamJsonLines, withoutThinking } from './stream';
 import {
   SummarizeError,
+  toMessages,
   type ProviderContext,
   type ProviderGenerateRequest,
   type ProviderGenerateResult,
@@ -12,7 +14,9 @@ import {
 export const OLLAMA_DEFAULT_MODEL = 'llama3.2';
 const OLLAMA_MIN_CTX = 8192;
 const OLLAMA_MAX_CTX = 16384;
-const OLLAMA_OUTPUT_RESERVE = 2048;
+const OLLAMA_CTX_STEP = 4096;
+/** Room for the reply and for the questions that may follow it. */
+const OLLAMA_OUTPUT_RESERVE = 4096;
 
 interface OllamaResponse {
   model?: string;
@@ -20,6 +24,8 @@ interface OllamaResponse {
   message?: { role?: string; content?: string };
   response?: string;
   prompt_eval_count?: number;
+  prompt_eval_cached_count?: number;
+  error?: string;
   eval_count?: number;
 }
 
@@ -35,9 +41,13 @@ function buildOllamaUrl(baseUrl: string, endpoint: 'chat' | 'generate'): string 
   return `${trimmed}/api/${endpoint}`;
 }
 
+/**
+ * Depends only on the first message of a conversation: Ollama reloads the model, and forgets
+ * everything it has read, whenever `num_ctx` changes.
+ */
 export function computeOllamaNumCtx(systemPrompt: string, userPrompt: string): number {
   const needed = estimateTokens(systemPrompt) + estimateTokens(userPrompt) + OLLAMA_OUTPUT_RESERVE;
-  const rounded = Math.ceil(needed / OLLAMA_MIN_CTX) * OLLAMA_MIN_CTX;
+  const rounded = Math.ceil(needed / OLLAMA_CTX_STEP) * OLLAMA_CTX_STEP;
   return Math.min(OLLAMA_MAX_CTX, Math.max(OLLAMA_MIN_CTX, rounded));
 }
 
@@ -76,14 +86,14 @@ export function createOllamaProvider(opts?: OllamaProviderOptions): SummaryProvi
             }
           : {
               model,
-              stream: false,
-              options: { num_ctx: numCtx },
+              stream: Boolean(req.onText),
+              options: {
+                num_ctx: numCtx,
+                ...(req.maxTokens ? { num_predict: req.maxTokens } : {}),
+              },
               ...(includeThink ? { think: false } : {}),
               ...(req.expectJson ? { format: 'json' } : {}),
-              messages: [
-                { role: 'system', content: req.systemPrompt },
-                { role: 'user', content: req.userPrompt },
-              ],
+              messages: [{ role: 'system', content: req.systemPrompt }, ...toMessages(req)],
             };
 
       const displayBaseUrl = baseUrl.replace(/\/+$/, '');
@@ -95,7 +105,7 @@ export function createOllamaProvider(opts?: OllamaProviderOptions): SummaryProvi
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify(buildBody(includeThink)),
             signal: req.signal,
-            timeoutMs: 120_000,
+            timeoutMs: req.onText ? 300_000 : 120_000,
             allowPrivate: true,
           });
         } catch (cause) {
@@ -139,10 +149,31 @@ export function createOllamaProvider(opts?: OllamaProviderOptions): SummaryProvi
         });
       }
 
-      let data: OllamaResponse;
+      let data: OllamaResponse = {};
       try {
-        data = await res.json<OllamaResponse>();
+        if (req.onText) {
+          let raw = '';
+          for await (const part of streamJsonLines<OllamaResponse>(res)) {
+            if (part.error) {
+              throw new SummarizeError('provider-error', 'Ollama stopped before finishing.', {
+                provider: 'ollama',
+              });
+            }
+            raw += part.message?.content ?? '';
+            data = { ...part, message: { content: withoutThinking(raw) } };
+            if (part.message?.content) req.onText(withoutThinking(raw));
+          }
+        } else {
+          data = await res.json<OllamaResponse>();
+        }
       } catch (cause) {
+        if (cause instanceof SummarizeError) throw cause;
+        if (cause instanceof NetError) {
+          throw new SummarizeError('network', 'The connection to Ollama was lost.', {
+            provider: 'ollama',
+            cause,
+          });
+        }
         throw new SummarizeError('parse-error', 'Ollama returned invalid JSON.', {
           provider: 'ollama',
           cause,
@@ -154,7 +185,7 @@ export function createOllamaProvider(opts?: OllamaProviderOptions): SummaryProvi
         if (data.done_reason === 'length') {
           throw new SummarizeError(
             'provider-error',
-            'The model ran out of room before writing a summary. Try a model without thinking or a shorter summary.',
+            'The model ran out of room before it could answer. Try a model without thinking, or ask for less.',
             { provider: 'ollama' },
           );
         }
@@ -170,6 +201,7 @@ export function createOllamaProvider(opts?: OllamaProviderOptions): SummaryProvi
         model: data.model || model,
         tokensIn: data.prompt_eval_count,
         tokensOut: data.eval_count,
+        tokensCached: data.prompt_eval_cached_count,
       };
     },
   };

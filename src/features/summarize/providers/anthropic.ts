@@ -1,8 +1,10 @@
 import { NetError } from '@core/adapters';
 import { hasProviderPermission } from '../permissions';
+import { streamSse } from './stream';
 import {
   DEFAULT_MAX_OUTPUT_TOKENS,
   SummarizeError,
+  toMessages,
   type ProviderContext,
   type ProviderGenerateRequest,
   type ProviderGenerateResult,
@@ -17,8 +19,57 @@ interface AnthropicResponse {
   model?: string;
   stop_reason?: string;
   content?: Array<{ type?: string; text?: string }>;
-  usage?: { input_tokens?: number; output_tokens?: number };
+  usage?: AnthropicUsage;
   error?: { type?: string; message?: string };
+}
+
+interface AnthropicUsage {
+  input_tokens?: number;
+  output_tokens?: number;
+  cache_read_input_tokens?: number;
+  cache_creation_input_tokens?: number;
+}
+
+interface AnthropicStreamEvent {
+  type?: string;
+  message?: AnthropicResponse;
+  delta?: { type?: string; text?: string; stop_reason?: string };
+  usage?: AnthropicUsage;
+}
+
+async function readStream(
+  events: AsyncIterable<AnthropicStreamEvent>,
+  onText: (text: string) => void,
+): Promise<AnthropicResponse> {
+  let text = '';
+  let out: AnthropicResponse = {};
+  for await (const event of events) {
+    if (event.type === 'message_start') out = { ...event.message };
+    if (event.type === 'content_block_delta' && event.delta?.type === 'text_delta') {
+      text += event.delta.text ?? '';
+      onText(text);
+    }
+    if (event.type === 'message_delta') {
+      out.stop_reason = event.delta?.stop_reason ?? out.stop_reason;
+      out.usage = { ...out.usage, ...event.usage };
+    }
+    if (event.type === 'error') {
+      throw new SummarizeError('provider-error', 'Anthropic stopped before finishing.', {
+        provider: 'anthropic',
+      });
+    }
+  }
+  return { ...out, content: [{ type: 'text', text }] };
+}
+
+/** `input_tokens` leaves out whatever was read from or written to the prompt cache. */
+function totalInputTokens(usage: AnthropicUsage | undefined): number | undefined {
+  if (usage?.input_tokens === undefined) return undefined;
+  return (
+    usage.input_tokens +
+    (usage.cache_read_input_tokens ?? 0) +
+    (usage.cache_creation_input_tokens ?? 0)
+  );
 }
 
 function parseRetryAfter(headerValue: string | undefined): number | undefined {
@@ -74,10 +125,12 @@ export function createAnthropicProvider(opts?: { apiUrl?: string }): SummaryProv
             model,
             max_tokens: req.maxTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
             system: req.systemPrompt,
-            messages: [{ role: 'user', content: req.userPrompt }],
+            messages: toMessages(req),
+            ...(req.keepPrompt ? { cache_control: { type: 'ephemeral' } } : {}),
+            ...(req.onText ? { stream: true } : {}),
           }),
           signal: req.signal,
-          timeoutMs: 60_000,
+          timeoutMs: req.onText ? 300_000 : 60_000,
         });
       } catch (cause) {
         if (cause instanceof NetError) {
@@ -117,8 +170,17 @@ export function createAnthropicProvider(opts?: { apiUrl?: string }): SummaryProv
 
       let data: AnthropicResponse;
       try {
-        data = await res.json<AnthropicResponse>();
+        data = req.onText
+          ? await readStream(streamSse<AnthropicStreamEvent>(res), req.onText)
+          : await res.json<AnthropicResponse>();
       } catch (cause) {
+        if (cause instanceof SummarizeError) throw cause;
+        if (cause instanceof NetError) {
+          throw new SummarizeError('network', 'The connection to Anthropic was lost.', {
+            provider: 'anthropic',
+            cause,
+          });
+        }
         throw new SummarizeError('parse-error', 'Anthropic returned invalid JSON.', {
           provider: 'anthropic',
           cause,
@@ -126,7 +188,7 @@ export function createAnthropicProvider(opts?: { apiUrl?: string }): SummaryProv
       }
 
       if (data.stop_reason === 'refusal') {
-        throw new SummarizeError('provider-error', 'Claude declined to summarise this text.', {
+        throw new SummarizeError('provider-error', 'Claude declined to answer for this text.', {
           provider: 'anthropic',
         });
       }
@@ -148,8 +210,9 @@ export function createAnthropicProvider(opts?: { apiUrl?: string }): SummaryProv
       return {
         text,
         model: data.model || model,
-        tokensIn: data.usage?.input_tokens,
+        tokensIn: totalInputTokens(data.usage),
         tokensOut: data.usage?.output_tokens,
+        tokensCached: data.usage?.cache_read_input_tokens,
       };
     },
   };

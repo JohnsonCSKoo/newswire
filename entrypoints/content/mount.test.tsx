@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHnParser } from '@core/hn/parse';
 import { BUILTIN_PRESETS, DEFAULT_PRESET_ID, defaultSettings } from '@core/settings';
@@ -8,7 +9,7 @@ import type { FilterRule } from '@core/types';
 import { clearToasts } from '@ui/design-system';
 import { executeActionHref, submitReplyForm } from './hn-actions';
 import { ACTIVE_CLASS, HOST_ID, mountShell, type MountedShell } from './mount';
-import { createMemoryRuntimeClient } from './runtime-client';
+import { createMemoryRuntimeClient, type RuntimeClient } from './runtime-client';
 
 type MemoryClientOptions = NonNullable<Parameters<typeof createMemoryRuntimeClient>[0]>;
 type OnMessage = NonNullable<MemoryClientOptions['onMessage']>;
@@ -1013,7 +1014,84 @@ describe('feed split workspace & first-run setup', () => {
       expect(panel()).toBeNull();
     });
 
-    it('auto-opens saved summaries without scrolling, stays hidden after close, shows tick and toggles all buttons', async () => {
+    it('asks about a thread, shows replies as text and stops when the panel closes', async () => {
+      const parsed = threadHtml();
+      const stop = vi.fn();
+      let emit!: Parameters<RuntimeClient['askChat']>[1];
+      const onAskChat = vi.fn<RuntimeClient['askChat']>((_req, onEvent) => {
+        emit = onEvent;
+        return stop;
+      });
+      const onMessage = vi.fn(async (type: string) =>
+        type === 'chat.prepare'
+          ? { provider: 'ollama', model: 'gemma4:12b', coverage: { included: 3, total: 9 } }
+          : null,
+      );
+      const settings = defaultSettings();
+      settings.overrides.ai = { provider: 'ollama' };
+      mounted = mountShell({
+        parsed,
+        client: createMemoryRuntimeClient({
+          settings,
+          onMessage: onMessage as unknown as OnMessage,
+          onAskChat,
+        }),
+      });
+      await settle();
+
+      const askBtn = $('.nw-thread-header .nw-ask-ai-btn') as HTMLButtonElement;
+      expect(askBtn.textContent?.trim()).toBe('Ask AI');
+      await click(askBtn);
+      const panel = () => $('.nw-chat-panel');
+      expect(panel()?.textContent).toContain('3 of 9 comments');
+      expect(onAskChat).not.toHaveBeenCalled();
+
+      const type = async (text: string) => {
+        const box = panel()!.querySelector('textarea')!;
+        await act(async () => {
+          box.value = text;
+          box.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        await act(async () => {
+          box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        });
+        await settle();
+      };
+      await type('Which one?');
+      expect(onAskChat.mock.calls[0]![0]).toMatchObject({
+        targetKind: 'thread',
+        targetId: '8863',
+        turns: [{ role: 'user', text: 'Which one?' }],
+      });
+      await act(async () => emit({ type: 'done', text: 'This <b>one</b>.', model: 'm' }));
+      expect(panel()?.querySelector('.nw-chat-log b')).toBeNull();
+      expect(panel()?.textContent).toContain('This <b>one</b>.');
+
+      await type('And now?');
+      await act(async () => emit({ type: 'text', text: 'Half' }));
+      await click(askBtn);
+      expect(panel()).toBeNull();
+      expect(stop).toHaveBeenCalledOnce();
+
+      // The conversation is still there when the panel opens again.
+      await click(askBtn);
+      expect(panel()?.textContent).toContain('And now?');
+      expect(panel()?.textContent).toContain('Half');
+    });
+
+    it('hides Ask AI when it is turned off', async () => {
+      const settings = defaultSettings();
+      settings.overrides.ai = { provider: 'ollama', useChat: false };
+      mounted = mountShell({
+        parsed: threadHtml(),
+        client: createMemoryRuntimeClient({ settings, onMessage: async () => null as never }),
+      });
+      await settle();
+      expect($('.nw-thread-summarize-btn')).toBeTruthy();
+      expect($('.nw-ask-ai-btn')).toBeNull();
+    });
+
+    it('auto-opens saved summaries without scrolling, stays hidden after close, marks and toggles all buttons', async () => {
       const savedThreadSummary = {
         key: 'thread:8863:tldr:ollama:gemma4_e2b:v2:h',
         targetKind: 'thread',
@@ -1071,10 +1149,10 @@ describe('feed split workspace & first-run setup', () => {
         // Never calls summary.get automatically.
         expect(onMessage.mock.calls.filter(([type]) => type === 'summary.get')).toHaveLength(0);
 
-        // Thread button shows tick, "Summary", aria-label, aria-pressed="true", and toggles closed.
+        // Thread button keeps its name, says a summary is ready, has aria-pressed="true", and toggles closed.
         const threadBtn = $('.nw-thread-summarize-btn') as HTMLButtonElement;
-        expect(threadBtn.textContent?.trim()).toBe('Summary');
-        expect(threadBtn.getAttribute('aria-label')).toContain('saved summary');
+        expect(threadBtn.textContent?.trim()).toBe('Summarize thread');
+        expect(threadBtn.getAttribute('aria-label')).toContain('summary ready');
         expect(threadBtn.getAttribute('aria-pressed')).toBe('true');
         await click(threadBtn);
         expect($('.nw-summary-drawer')).toBeNull();
@@ -1088,16 +1166,16 @@ describe('feed split workspace & first-run setup', () => {
         await click(buttonIn('.nw-summary-drawer', 'Hide summary'));
         expect($('.nw-summary-drawer')).toBeNull();
 
-        // Article button shows tick, "Summary", aria-label, aria-pressed="true", and toggles closed.
+        // Article button keeps its name, says a summary is ready, has aria-pressed="true", and toggles closed.
         const artBtn = $('.nw-article-toolbar .nw-summarize-btn') as HTMLButtonElement;
-        expect(artBtn.textContent?.trim()).toBe('Summary');
-        expect(artBtn.getAttribute('aria-label')).toContain('saved summary');
+        expect(artBtn.textContent?.trim()).toBe('Summarize');
+        expect(artBtn.getAttribute('aria-label')).toContain('summary ready');
         expect(artBtn.getAttribute('aria-pressed')).toBe('true');
         await click(artBtn);
         expect($('.nw-article-scroll .nw-summary-panel')).toBeNull();
         expect(artBtn.getAttribute('aria-pressed')).toBe('false');
 
-        // Inline reader: no summary.cached lookup until expanded, then shows tick and toggles.
+        // Inline reader: no summary.cached lookup until expanded, then marks the button and toggles.
         mounted.unmount();
         const inlineSettings = defaultSettings();
         inlineSettings.overrides.ai = { provider: 'off', showSavedSummaries: true };
@@ -1120,8 +1198,8 @@ describe('feed split workspace & first-run setup', () => {
           'Saved article summary text.',
         );
         const inlineSumBtn = $('.nw-inline-reader .nw-summarize-btn') as HTMLButtonElement;
-        expect(inlineSumBtn.textContent?.trim()).toBe('Summary');
-        expect(inlineSumBtn.getAttribute('aria-label')).toContain('saved summary');
+        expect(inlineSumBtn.textContent?.trim()).toBe('Summarize');
+        expect(inlineSumBtn.getAttribute('aria-label')).toContain('summary ready');
         expect(inlineSumBtn.getAttribute('aria-pressed')).toBe('true');
         await click(inlineSumBtn);
         expect($('.nw-inline-reader .nw-summary-panel')).toBeNull();
